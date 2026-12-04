@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from itertools import combinations
 
 import numpy as np
@@ -51,6 +52,8 @@ _KEYPOINT_ALIASES: dict[str, str] = {
 def normalize_keypoint_name(raw_name: str) -> str:
     """Normalize raw COCO/dataset keypoint labels to one of CANONICAL_KEYPOINTS."""
     cleaned = raw_name.strip().lower().replace("-", "_").replace(" ", "_")
+    # Strip leading numeric prefixes like "1_wither" or "8_Height_top" from Acme AI JSONs.
+    cleaned = re.sub(r"^\d+_", "", cleaned)
     while "__" in cleaned:
         cleaned = cleaned.replace("__", "_")
     if cleaned not in _KEYPOINT_ALIASES:

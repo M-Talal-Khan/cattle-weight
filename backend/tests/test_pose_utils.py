@@ -74,3 +74,35 @@ def test_bm_pixels_to_cm_and_yolo_pose_format() -> None:
     tokens = line.split()
     assert len(tokens) == 5 + 3 * len(CANONICAL_KEYPOINTS)
     assert tokens[0] == "0"
+
+
+def test_exact_b3_and_b4_coco_keypoint_names() -> None:
+    b3_names = [
+        "1_wither",
+        "2_pinbone",
+        "3_shoulderbone",
+        "5_front_girth_bottom",
+        "4_front_girth_top",
+        "9_Height_bottom",
+        "8_Height_top",
+        "7_rear_girth_bottom",
+        "6_rear_girth_top",
+    ]
+    b4_names = [
+        "1_wither",
+        "2_pinbone",
+        "3_shoulderbone",
+        "4_front_girth_top",
+        "5_front_girth_bottom",
+        "6_rear_girth_top",
+        "7_rear_girth_bottom",
+        "8_Height_top",
+        "9_Height_bottom",
+    ]
+    vals = list(_synthetic_cow_keypoints().values())
+    b3_dict = {name: vals[i] for i, name in enumerate(b3_names)}
+    b4_dict = {name: vals[i] for i, name in enumerate(b4_names)}
+    # Mapping by name resolves both swapped B3 and canonical B4 cleanly.
+    f_b3 = extract_pose_features(b3_dict, scale_factor=1.0)
+    f_b4 = extract_pose_features(b4_dict, scale_factor=1.0)
+    assert len(f_b3) == 44 and len(f_b4) == 44
