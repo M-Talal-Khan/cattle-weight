@@ -48,3 +48,14 @@ def test_detect_sticker_returns_not_found_on_blank_image() -> None:
     res = detect_sticker(blank)
     assert res.found is False
     assert res.scale_factor == 0.0
+
+
+def test_detect_sticker_maps_radius_back_from_high_res_image() -> None:
+    high_res = np.zeros((2400, 3200, 3), dtype=np.uint8)
+    cv2.circle(high_res, center=(1600, 1200), radius=120, color=(0, 140, 255), thickness=-1)
+
+    res = detect_sticker(high_res, user_sticker_cm=4.4, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.radius_px == pytest.approx(120.0, abs=4.0)
+    assert res.center_xy is not None
+    assert res.center_xy[0] == pytest.approx(1600.0, abs=6.0)

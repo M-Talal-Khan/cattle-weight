@@ -157,21 +157,37 @@ def detect_sticker(
     min_area_px: float = 50.0,
     min_circularity: float = 0.70,
     use_hough_fallback: bool = True,
+    max_work_dim: int = 1024,
 ) -> StickerDetection:
     """Detect a circular reference sticker in a BGR image and compute scale factor s.
 
     Args:
         image_bgr: Input image in OpenCV BGR uint8 format.
         hsv_ranges: Optional list of (lower_hsv, upper_hsv) tuples. Defaults to bright
-            orange/red/yellow sticker ranges (tunable per batch on Kaggle).
+            orange/red/yellow/green sticker ranges (tunable per batch on Kaggle).
         user_sticker_cm: Physical diameter (cm) of the sticker in this image.
         training_sticker_cm: Reference training sticker diameter (cm) (B3≈4.4, B4≈10.0).
-        min_area_px: Minimum blob area in pixels to reject speckles.
+        min_area_px: Minimum blob area in pixels (at working resolution) to reject speckles.
         min_circularity: Minimum circularity 4*pi*A/P^2 in [0, 1].
         use_hough_fallback: Fall back to Canny + HoughCircles when HSV mask finds nothing.
+        max_work_dim: Downscale large images to this max dimension for ~16x faster DIP/Hough,
+            then map radius_px and center_xy back to original image pixels.
     """
     if image_bgr.ndim != 3 or image_bgr.shape[2] != 3:
         raise ValueError("Expected BGR image with shape (H, W, 3).")
+
+    h_orig, w_orig = image_bgr.shape[:2]
+    longest = max(h_orig, w_orig)
+    inv_resize = 1.0
+    work_bgr = image_bgr
+    if max_work_dim > 0 and longest > max_work_dim:
+        resize_ratio = max_work_dim / float(longest)
+        inv_resize = 1.0 / resize_ratio
+        work_bgr = cv2.resize(
+            image_bgr,
+            (max(1, int(round(w_orig * resize_ratio))), max(1, int(round(h_orig * resize_ratio)))),
+            interpolation=cv2.INTER_AREA,
+        )
 
     if hsv_ranges is None:
         # Bright red/orange/yellow/green sticker defaults; tuned in 01_sticker.ipynb.
@@ -181,7 +197,7 @@ def detect_sticker(
             ((35, 90, 80), (85, 255, 255)),
         ]
 
-    hsv = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2HSV)
+    hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
     combined_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
     for lower, upper in hsv_ranges:
         part = cv2.inRange(hsv, np.array(lower, dtype=np.uint8), np.array(upper, dtype=np.uint8))
@@ -194,11 +210,30 @@ def detect_sticker(
         min_area_px=min_area_px,
         min_circularity=min_circularity,
     )
-    if result.found or not use_hough_fallback:
+    if not result.found and use_hough_fallback:
+        result = _hough_fallback(
+            work_bgr,
+            user_sticker_cm=user_sticker_cm,
+            training_sticker_cm=training_sticker_cm,
+        )
+
+    if not result.found or inv_resize == 1.0:
         return result
 
-    return _hough_fallback(
-        image_bgr,
-        user_sticker_cm=user_sticker_cm,
-        training_sticker_cm=training_sticker_cm,
+    orig_radius = result.radius_px * inv_resize
+    orig_area = result.area_px * (inv_resize**2)
+    orig_center = (
+        (result.center_xy[0] * inv_resize, result.center_xy[1] * inv_resize)
+        if result.center_xy is not None
+        else None
+    )
+    target_r = compute_target_radius_px(user_sticker_cm, training_sticker_cm)
+    return StickerDetection(
+        found=True,
+        center_xy=orig_center,
+        radius_px=orig_radius,
+        area_px=orig_area,
+        circularity=result.circularity,
+        scale_factor=target_r / orig_radius,
+        method=result.method,
     )
