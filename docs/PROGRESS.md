@@ -1,20 +1,26 @@
 # Progress
-Last updated: 2026-12-04 16:21 PKT
-Current phase / day: Phase 0, 1-Day Sprint (DIP Core Ready -> Kaggle Data & Training)
+Last updated: 2026-12-04 16:34 PKT
+Current phase / day: Phase 0 — Full Pipeline Ready for Kaggle Training (Nothing Cut)
 
 ## Done
 - **Task 1 Complete:** Repository skeleton, shared memory docs, FastAPI + SQLModel backend, `docker-compose.yml` verified live, Ruff & pytest clean, GitHub Actions CI green (`M-Talal-Khan/cattle-weight`)
-- Implemented and unit-tested `pipeline/sticker.py` (HSV thresholding, morphology, circularity filter, Hough fallback, area-equivalent radius, target scale factor) — 4 synthetic tests passing
-- Implemented and unit-tested `pipeline/features.py` (34 2D shape features: BC, HM, SDCPC, CH, BAS, CCS + scale-normalization rules) — 3 synthetic shape tests passing
+- **Full DIP & ML Pipeline (`backend/src/cattle_weight/pipeline/`):**
+  - `sticker.py` + synthetic tests (HSV thresholding, morphology, circularity, Hough fallback, area-equivalent radius, scaling)
+  - `features.py` + synthetic 2D & 3D tests (34 2D mask features + 24 3D point cloud features)
+  - `pointcloud.py` + synthetic tests (pinhole projection, z-inversion/normalization, 2% downsampling, Otsu z-cleaning)
+  - `pose_utils.py` + tests (44 pose features: 8 BM + 36 KPD, alias-safe mapping by keypoint name)
+  - `regression.py` + tests (NMI > 0 filtering, Heart Girth baseline, OLS, LASSO, Random Forest, `RegressionBundle`)
+  - `predict.py` wired into FastAPI `lifespan` + `/api/v1/predict` (supports both stub mode and trained 2D/3D pipeline)
+- **All 7 Kaggle Notebooks (`ml/`):** `00_data_split` through `06_regression` ready (full uncut Paper 1 pipeline)
+- **Flutter App (`app/`):** `CattleWeight` (`com.talal.cattleweight`) scaffolded with Home, Capture, Result, and Settings screens (`flutter analyze` clean, `flutter test` 2/2 passed; commit `6b6903b`)
 
 ## In progress
-- 1-Day Sprint: exact next step: confirm 1-day cuts (cut Depth Pro as future work + confirm YOLOv8-pose vs. MMPose) and start Kaggle `00_data_split.ipynb` + `02_yolo_seg.ipynb`
+- Model Training on Kaggle: exact next step: Talal runs `ml/00_data_split.ipynb` → `06_regression.ipynb` on Kaggle with the Acme AI 12k dataset attached (and pastes `00_data_split` output if any filename regex or mask RGB needs adjusting)
 
 ## Blockers / open questions
-- Confirm cutting **Depth Pro** (Cut #1, report as future work) to fit 1-day deadline
-- Confirm **YOLOv8-pose** (recommended) vs. MMPose for keypoint stage
-- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before Android build)
+- After Kaggle model training completes: deploy `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`, then continue Flutter app enhancements + add user management and authentication.
+- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before Android APK builds).
 
 ## Notes for the next session
-- All 11 `pytest` tests and `ruff` checks pass locally.
-- Kaggle Notebooks will clone `https://github.com/M-Talal-Khan/cattle-weight.git` using a GitHub token stored in **Kaggle Secrets** and run `pip install -e backend/`.
+- All backend `pytest` tests and `ruff` checks pass locally; `flutter analyze` and `flutter test` pass.
+- Do NOT download the ~48 GB Acme AI dataset locally — all training runs on Kaggle Notebooks cloning `M-Talal-Khan/cattle-weight`.

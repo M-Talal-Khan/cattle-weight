@@ -11,7 +11,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from cattle_weight.pipeline.features import extract_2d_mask_features
+from cattle_weight.pipeline.features import (
+    extract_2d_mask_features,
+    extract_3d_pointcloud_features,
+)
+from cattle_weight.pipeline.pointcloud import process_depth_to_cleaned_cloud
 from cattle_weight.pipeline.pose_utils import (
     bm_pixels_to_cm,
     extract_pose_features,
@@ -55,6 +59,7 @@ SegPredictor = Callable[[np.ndarray], list[SegInstance]]
 PosePredictor = Callable[
     [np.ndarray, tuple[float, float, float, float]], dict[str, tuple[float, float]]
 ]
+DepthPredictor = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, float]]
 
 
 def predict_stub(sticker_diameter_cm: float, model_version: str = "stub_v0") -> PredictionOutput:
@@ -103,6 +108,11 @@ def has_trained_models(models_dir: Path) -> bool:
         and (models_dir / "pose_best.pt").is_file()
         and (models_dir / "regression_bundle.joblib").is_file()
     )
+
+
+def _bundle_needs_3d(bundle: RegressionBundle) -> bool:
+    prefixes = ("sdcpc3d_", "ch3d_", "bas3d_", "ccs3d_")
+    return any(feat.startswith(prefixes) for feat in bundle.selected_features)
 
 
 def _render_overlay_png_base64(
@@ -196,10 +206,10 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
         h, w = image_bgr.shape[:2]
-        x1 = max(0, int(math_floor(bbox_xyxy[0])))
-        y1 = max(0, int(math_floor(bbox_xyxy[1])))
-        x2 = min(w, int(math_ceil(bbox_xyxy[2])))
-        y2 = min(h, int(math_ceil(bbox_xyxy[3])))
+        x1 = max(0, int(np.floor(bbox_xyxy[0])))
+        y1 = max(0, int(np.floor(bbox_xyxy[1])))
+        x2 = min(w, int(np.ceil(bbox_xyxy[2])))
+        y2 = min(h, int(np.ceil(bbox_xyxy[3])))
         crop = image_bgr[y1:y2, x1:x2]
         if crop.size == 0:
             crop = image_bgr
@@ -216,16 +226,39 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
     return _predict
 
 
-def math_floor(val: float) -> int:
-    return int(np.floor(val))
+def _build_depth_pro_predictor() -> DepthPredictor:
+    import torch
+    from PIL import Image
+    from transformers import DepthProForDepthEstimation, DepthProImageProcessorFast
 
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    processor = DepthProImageProcessorFast.from_pretrained("apple/DepthPro-hf")
+    model = (
+        DepthProForDepthEstimation.from_pretrained("apple/DepthPro-hf", torch_dtype=dtype)
+        .to(device)
+        .eval()
+    )
 
-def math_ceil(val: float) -> int:
-    return int(np.ceil(val))
+    def _predict(image_bgr: np.ndarray, cow_mask: np.ndarray) -> tuple[np.ndarray, float]:
+        masked_bgr = image_bgr.copy()
+        masked_bgr[cow_mask == 0] = 0
+        pil_rgb = Image.fromarray(cv2.cvtColor(masked_bgr, cv2.COLOR_BGR2RGB))
+        inputs = processor(images=pil_rgb, return_tensors="pt").to(device)
+        with torch.inference_mode():
+            outputs = model(**inputs)
+        post = processor.post_process_depth_estimation(
+            outputs, target_sizes=[(pil_rgb.height, pil_rgb.width)]
+        )[0]
+        depth_np = post["predicted_depth"].detach().cpu().numpy().astype(np.float32)
+        focal = float(post["focal_length"])
+        return depth_np, focal
+
+    return _predict
 
 
 class CattleWeightPipeline:
-    """End-to-end 2D DIP + YOLOv8-seg + YOLOv8-pose + LASSO cattle weight pipeline."""
+    """End-to-end DIP + YOLOv8-seg + YOLOv8-pose + Depth Pro + LASSO cattle weight pipeline."""
 
     def __init__(
         self,
@@ -233,18 +266,26 @@ class CattleWeightPipeline:
         seg_predictor: SegPredictor,
         pose_predictor: PosePredictor,
         bundle: RegressionBundle,
+        depth_predictor: DepthPredictor | None = None,
     ) -> None:
         self.seg_predictor = seg_predictor
         self.pose_predictor = pose_predictor
         self.bundle = bundle
+        self.depth_predictor = depth_predictor
 
     @classmethod
     def from_model_dir(cls, models_dir: Path) -> CattleWeightPipeline:
-        """Load trained YOLO-seg, YOLO-pose, and LASSO bundle from disk."""
+        """Load trained YOLO-seg, YOLO-pose, LASSO bundle, and Depth Pro (if 3D features used)."""
         bundle = load_bundle(models_dir / "regression_bundle.joblib")
         seg_predictor = _build_yolo_seg_predictor(models_dir / "seg_best.pt")
         pose_predictor = _build_yolo_pose_predictor(models_dir / "pose_best.pt")
-        return cls(seg_predictor=seg_predictor, pose_predictor=pose_predictor, bundle=bundle)
+        depth_predictor = _build_depth_pro_predictor() if _bundle_needs_3d(bundle) else None
+        return cls(
+            seg_predictor=seg_predictor,
+            pose_predictor=pose_predictor,
+            bundle=bundle,
+            depth_predictor=depth_predictor,
+        )
 
     def predict_image(self, image_bgr: np.ndarray, sticker_diameter_cm: float) -> PredictionOutput:
         """Run full single-image weight estimation and return API-ready PredictionOutput."""
@@ -286,10 +327,19 @@ class CattleWeightPipeline:
         keypoints = self.pose_predictor(image_bgr, main_bbox)
         t_pose = int(round((time.perf_counter() - t2) * 1000))
 
+        t_depth = 0
+        feats_3d: dict[str, float] = {}
+        if self.depth_predictor is not None and _bundle_needs_3d(self.bundle):
+            td0 = time.perf_counter()
+            depth_map, focal = self.depth_predictor(image_bgr, main_mask)
+            cleaned_cloud = process_depth_to_cleaned_cloud(depth_map, main_mask, focal)
+            feats_3d = extract_3d_pointcloud_features(cleaned_cloud)
+            t_depth = int(round((time.perf_counter() - td0) * 1000))
+
         t3 = time.perf_counter()
         mask_feats = extract_2d_mask_features(main_mask, scale_factor=sticker.scale_factor)
         pose_feats = extract_pose_features(keypoints, scale_factor=sticker.scale_factor)
-        combined = {**mask_feats, **pose_feats}
+        combined = {**mask_feats, **pose_feats, **feats_3d}
         t_features = int(round((time.perf_counter() - t3) * 1000))
 
         t4 = time.perf_counter()
@@ -322,7 +372,7 @@ class CattleWeightPipeline:
                 "sticker": t_sticker,
                 "segmentation": t_seg,
                 "pose": t_pose,
-                "depth": 0,
+                "depth": t_depth,
                 "features": t_features,
                 "regression": t_reg,
             },

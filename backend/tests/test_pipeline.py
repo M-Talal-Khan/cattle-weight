@@ -7,7 +7,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cattle_weight.pipeline.features import extract_2d_mask_features
+from cattle_weight.pipeline.features import (
+    extract_2d_mask_features,
+    extract_3d_pointcloud_features,
+)
+from cattle_weight.pipeline.pointcloud import process_depth_to_cleaned_cloud
 from cattle_weight.pipeline.pose_utils import extract_pose_features
 from cattle_weight.pipeline.predict import CattleWeightPipeline, PipelineError, is_valid_png_base64
 from cattle_weight.pipeline.regression import fit_lasso_bundle
@@ -36,14 +40,23 @@ def _synthetic_scene() -> tuple[np.ndarray, np.ndarray, dict[str, tuple[float, f
     return img, mask, keypoints
 
 
-def _fit_dummy_bundle(mask: np.ndarray, kpts: dict[str, tuple[float, float]]):
+def _fit_dummy_bundle(
+    mask: np.ndarray,
+    kpts: dict[str, tuple[float, float]],
+    *,
+    include_3d: bool = False,
+):
     rng = np.random.default_rng(1)
+    depth = np.full(mask.shape, 3.2, dtype=np.float32)
     rows = []
     targets = []
     for scale in np.linspace(2.5, 5.5, 40):
         f_mask = extract_2d_mask_features(mask, scale_factor=float(scale))
         f_pose = extract_pose_features(kpts, scale_factor=float(scale))
         row = {**f_mask, **f_pose}
+        if include_3d:
+            cloud = process_depth_to_cleaned_cloud(depth, mask, focal_length_px=500.0)
+            row.update(extract_3d_pointcloud_features(cloud))
         rows.append(row)
         targets.append(0.45 * row["bm_heart_girth"] + rng.normal(0.0, 0.5))
     df = pd.DataFrame(rows)
@@ -53,10 +66,12 @@ def _fit_dummy_bundle(mask: np.ndarray, kpts: dict[str, tuple[float, float]]):
 
 def test_pipeline_end_to_end_and_overlay() -> None:
     img, mask, kpts = _synthetic_scene()
-    bundle = _fit_dummy_bundle(mask, kpts)
+    bundle = _fit_dummy_bundle(mask, kpts, include_3d=True)
+    depth_map = np.full(mask.shape, 3.2, dtype=np.float32)
     pipeline = CattleWeightPipeline(
         seg_predictor=lambda _: [(mask, (80.0, 90.0, 360.0, 230.0))],
         pose_predictor=lambda _img, _bbox: kpts,
+        depth_predictor=lambda _img, _mask: (depth_map, 500.0),
         bundle=bundle,
     )
 

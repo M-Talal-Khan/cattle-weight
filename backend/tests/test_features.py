@@ -8,7 +8,10 @@ import cv2
 import numpy as np
 import pytest
 
-from cattle_weight.pipeline.features import extract_2d_mask_features
+from cattle_weight.pipeline.features import (
+    extract_2d_mask_features,
+    extract_3d_pointcloud_features,
+)
 
 
 def test_2d_features_on_synthetic_circle() -> None:
@@ -51,3 +54,19 @@ def test_2d_features_rejects_empty_mask() -> None:
     empty = np.zeros((64, 64), dtype=np.uint8)
     with pytest.raises(ValueError, match="no foreground contour"):
         extract_2d_mask_features(empty)
+
+
+def test_3d_features_on_synthetic_box_point_cloud() -> None:
+    # Dense 1.0 x 0.5 x 0.4 m box surface/grid -> known hull volume = 0.20 m^3, area = 2.2 m^2
+    xs = np.linspace(-0.5, 0.5, 10)
+    ys = np.linspace(-0.25, 0.25, 10)
+    zs = np.linspace(-0.4, 0.0, 8)
+    gx, gy, gz = np.meshgrid(xs, ys, zs)
+    pts = np.column_stack([gx.ravel(), gy.ravel(), gz.ravel()])
+
+    feats = extract_3d_pointcloud_features(pts)
+    assert len(feats) == 24
+    assert feats["ch3d_volume"] == pytest.approx(0.20, rel=1e-2)
+    assert feats["ch3d_surface_area"] == pytest.approx(2.20, rel=1e-2)
+    assert feats["ch3d_solidity_xy"] == pytest.approx(1.0, abs=0.05)
+    assert feats["sdcpc3d_max"] > feats["sdcpc3d_mean"] > 0.0
