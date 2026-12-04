@@ -7,7 +7,19 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+import cv2
+import numpy as np
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlmodel import Session, select
 
@@ -24,7 +36,7 @@ from cattle_weight.api.schemas import (
     StickerInfo,
     TimingMs,
 )
-from cattle_weight.pipeline.predict import predict_stub
+from cattle_weight.pipeline.predict import PipelineError, predict_stub
 
 router = APIRouter(prefix="/api/v1", tags=["v1"])
 
@@ -87,6 +99,7 @@ def health(
 
 @router.post("/predict", response_model=PredictResponse)
 async def predict(
+    request: Request,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     image: UploadFile = File(...),
@@ -94,26 +107,40 @@ async def predict(
     animal_id: int | None = Form(default=None),
     actual_kg: float | None = Form(default=None, gt=0.0),
 ) -> PredictResponse:
-    """Estimate cattle weight from a side-view image (stub pipeline in Phase 0 setup)."""
+    """Estimate cattle weight from a side-view photo (uses trained models if mounted, else stub)."""
     if animal_id is not None and session.get(Animal, animal_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
 
     raw_bytes = await image.read()
-    _, ext = _validate_and_load_image(raw_bytes, settings.max_upload_mb)
+    pil_rgb, ext = _validate_and_load_image(raw_bytes, settings.max_upload_mb)
     stored_filename = _save_upload(settings.upload_dir, raw_bytes, ext)
 
-    stub = predict_stub(
-        sticker_diameter_cm=sticker_diameter_cm,
-        model_version=settings.model_version,
-    )
+    pipeline = getattr(request.app.state, "pipeline", None)
+    if pipeline is not None:
+        image_bgr = cv2.cvtColor(np.asarray(pil_rgb), cv2.COLOR_RGB2BGR)
+        try:
+            prediction = pipeline.predict_image(
+                image_bgr=image_bgr,
+                sticker_diameter_cm=sticker_diameter_cm,
+            )
+        except PipelineError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
+    else:
+        prediction = predict_stub(
+            sticker_diameter_cm=sticker_diameter_cm,
+            model_version=settings.model_version,
+        )
 
     record = Measurement(
         animal_id=animal_id,
         image_path=stored_filename,
-        predicted_kg=stub.weight_kg,
+        predicted_kg=prediction.weight_kg,
         actual_kg=actual_kg,
         sticker_cm=sticker_diameter_cm,
-        model_version=stub.model_version,
+        model_version=prediction.model_version,
     )
     session.add(record)
     session.commit()
@@ -122,12 +149,12 @@ async def predict(
     return PredictResponse(
         measurement_id=record.id,
         animal_id=record.animal_id,
-        weight_kg=stub.weight_kg,
-        sticker=StickerInfo(**stub.sticker),
-        measurements_cm=MeasurementsCm(**stub.measurements_cm),
-        overlay_png_base64=stub.overlay_png_base64,
-        timing_ms=TimingMs(**stub.timing_ms),
-        model_version=stub.model_version,
+        weight_kg=prediction.weight_kg,
+        sticker=StickerInfo(**prediction.sticker),
+        measurements_cm=MeasurementsCm(**prediction.measurements_cm),
+        overlay_png_base64=prediction.overlay_png_base64,
+        timing_ms=TimingMs(**prediction.timing_ms),
+        model_version=prediction.model_version,
     )
 
 

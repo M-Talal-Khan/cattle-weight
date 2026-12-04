@@ -1,0 +1,109 @@
+"""End-to-end pipeline unit tests with mocked YOLO predictors and synthetic DIP inputs."""
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+import pandas as pd
+import pytest
+
+from cattle_weight.pipeline.features import extract_2d_mask_features
+from cattle_weight.pipeline.pose_utils import extract_pose_features
+from cattle_weight.pipeline.predict import CattleWeightPipeline, PipelineError, is_valid_png_base64
+from cattle_weight.pipeline.regression import fit_lasso_bundle
+
+
+def _synthetic_scene() -> tuple[np.ndarray, np.ndarray, dict[str, tuple[float, float]]]:
+    img = np.zeros((320, 480, 3), dtype=np.uint8)
+    # Cow body rectangle + orange circular sticker on flank
+    cv2.rectangle(img, (80, 90), (360, 230), (90, 80, 70), thickness=-1)
+    cv2.circle(img, (210, 150), 25, (0, 140, 255), thickness=-1)
+
+    mask = np.zeros((320, 480), dtype=np.uint8)
+    cv2.rectangle(mask, (80, 90), (360, 230), 255, thickness=-1)
+
+    keypoints = {
+        "withers": (140.0, 90.0),
+        "pin_bone": (340.0, 95.0),
+        "shoulder_bone": (105.0, 150.0),
+        "front_girth_top": (170.0, 90.0),
+        "front_girth_bottom": (170.0, 230.0),
+        "rear_girth_top": (290.0, 92.0),
+        "rear_girth_bottom": (290.0, 228.0),
+        "height_top": (140.0, 90.0),
+        "height_bottom": (140.0, 270.0),
+    }
+    return img, mask, keypoints
+
+
+def _fit_dummy_bundle(mask: np.ndarray, kpts: dict[str, tuple[float, float]]):
+    rng = np.random.default_rng(1)
+    rows = []
+    targets = []
+    for scale in np.linspace(2.5, 5.5, 40):
+        f_mask = extract_2d_mask_features(mask, scale_factor=float(scale))
+        f_pose = extract_pose_features(kpts, scale_factor=float(scale))
+        row = {**f_mask, **f_pose}
+        rows.append(row)
+        targets.append(0.45 * row["bm_heart_girth"] + rng.normal(0.0, 0.5))
+    df = pd.DataFrame(rows)
+    bundle, _ = fit_lasso_bundle(df, np.array(targets), model_version="lasso_unit_v1")
+    return bundle
+
+
+def test_pipeline_end_to_end_and_overlay() -> None:
+    img, mask, kpts = _synthetic_scene()
+    bundle = _fit_dummy_bundle(mask, kpts)
+    pipeline = CattleWeightPipeline(
+        seg_predictor=lambda _: [(mask, (80.0, 90.0, 360.0, 230.0))],
+        pose_predictor=lambda _img, _bbox: kpts,
+        bundle=bundle,
+    )
+
+    out = pipeline.predict_image(img, sticker_diameter_cm=4.4)
+    assert out.weight_kg > 50.0
+    assert out.sticker["found"] is True
+    assert out.model_version == "lasso_unit_v1"
+    assert is_valid_png_base64(out.overlay_png_base64)
+    assert set(out.measurements_cm.keys()) == {
+        "heart_girth",
+        "body_length",
+        "withers_height",
+        "hip_height",
+    }
+
+
+def test_pipeline_raises_sticker_cow_and_multiple_cow_errors() -> None:
+    img, mask, kpts = _synthetic_scene()
+    bundle = _fit_dummy_bundle(mask, kpts)
+
+    blank = np.zeros_like(img)
+    p_ok = CattleWeightPipeline(
+        seg_predictor=lambda _: [(mask, (80.0, 90.0, 360.0, 230.0))],
+        pose_predictor=lambda _img, _bbox: kpts,
+        bundle=bundle,
+    )
+    with pytest.raises(PipelineError) as exc_sticker:
+        p_ok.predict_image(blank, sticker_diameter_cm=4.4)
+    assert exc_sticker.value.code == "STICKER_NOT_FOUND"
+
+    p_no_cow = CattleWeightPipeline(
+        seg_predictor=lambda _: [],
+        pose_predictor=lambda _img, _bbox: kpts,
+        bundle=bundle,
+    )
+    with pytest.raises(PipelineError) as exc_cow:
+        p_no_cow.predict_image(img, sticker_diameter_cm=4.4)
+    assert exc_cow.value.code == "COW_NOT_FOUND"
+
+    p_two_cows = CattleWeightPipeline(
+        seg_predictor=lambda _: [
+            (mask, (80.0, 90.0, 360.0, 230.0)),
+            (mask.copy(), (10.0, 10.0, 200.0, 200.0)),
+        ],
+        pose_predictor=lambda _img, _bbox: kpts,
+        bundle=bundle,
+    )
+    with pytest.raises(PipelineError) as exc_multi:
+        p_two_cows.predict_image(img, sticker_diameter_cm=4.4)
+    assert exc_multi.value.code == "MULTIPLE_COWS"

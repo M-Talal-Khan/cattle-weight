@@ -25,6 +25,7 @@ services:
       - "8000:8000"
     volumes:
       - uploads_data:/app/uploads
+      - ./models:/app/models
     depends_on:
       db:
         condition: service_healthy

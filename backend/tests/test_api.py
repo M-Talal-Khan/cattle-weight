@@ -114,3 +114,20 @@ def test_animals_duplicate_tag_returns_409(client: TestClient) -> None:
     assert first.status_code == 201
     second = client.post("/api/v1/animals", json={"tag": "COW-002"})
     assert second.status_code == 409
+
+
+def test_predict_maps_pipeline_error_to_422(client: TestClient) -> None:
+    from cattle_weight.pipeline.predict import PipelineError
+
+    class _FailingPipeline:
+        def predict_image(self, image_bgr: object, sticker_diameter_cm: float) -> object:
+            raise PipelineError("STICKER_NOT_FOUND", "No sticker found.")
+
+    client.app.state.pipeline = _FailingPipeline()
+    response = client.post(
+        "/api/v1/predict",
+        data={"sticker_diameter_cm": "5.0"},
+        files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "STICKER_NOT_FOUND"

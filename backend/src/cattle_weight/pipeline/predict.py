@@ -1,9 +1,24 @@
-"""Stub and inference entrypoints for cattle weight estimation."""
+"""Stub and production inference orchestration for cattle weight estimation."""
 
 from __future__ import annotations
 
 import base64
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from cattle_weight.pipeline.features import extract_2d_mask_features
+from cattle_weight.pipeline.pose_utils import (
+    bm_pixels_to_cm,
+    extract_pose_features,
+    keypoints_array_to_dict,
+)
+from cattle_weight.pipeline.regression import RegressionBundle, load_bundle
+from cattle_weight.pipeline.sticker import detect_sticker
 
 # Valid 1x1 transparent PNG so mobile clients can decode the stub overlay safely.
 _STUB_OVERLAY_PNG_BASE64 = (
@@ -11,9 +26,18 @@ _STUB_OVERLAY_PNG_BASE64 = (
 )
 
 
+class PipelineError(Exception):
+    """Domain error raised when sticker or cow detection fails on an input image."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 @dataclass(frozen=True)
-class StubPrediction:
-    """Container matching the final /api/v1/predict response payload."""
+class PredictionOutput:
+    """Container matching the /api/v1/predict response payload."""
 
     weight_kg: float
     sticker: dict[str, float | bool]
@@ -23,16 +47,21 @@ class StubPrediction:
     model_version: str
 
 
-def predict_stub(sticker_diameter_cm: float, model_version: str = "stub_v0") -> StubPrediction:
-    """Return a deterministic fake weight response matching the production schema.
+# Backwards-compatible alias for earlier stub imports.
+StubPrediction = PredictionOutput
 
-    Args:
-        sticker_diameter_cm: Physical diameter of the reference sticker in cm.
-        model_version: Model version tag reported by the API.
-    """
+SegInstance = tuple[np.ndarray, tuple[float, float, float, float]]
+SegPredictor = Callable[[np.ndarray], list[SegInstance]]
+PosePredictor = Callable[
+    [np.ndarray, tuple[float, float, float, float]], dict[str, tuple[float, float]]
+]
+
+
+def predict_stub(sticker_diameter_cm: float, model_version: str = "stub_v0") -> PredictionOutput:
+    """Return a deterministic fake weight response matching the production schema."""
     reference_cm = 4.4
     scale_factor = round(100.0 * (sticker_diameter_cm / reference_cm) / 30.0, 2)
-    return StubPrediction(
+    return PredictionOutput(
         weight_kg=268.4,
         sticker={
             "found": True,
@@ -65,3 +94,237 @@ def is_valid_png_base64(payload: str) -> bool:
     except Exception:
         return False
     return raw.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def has_trained_models(models_dir: Path) -> bool:
+    """Return True if all trained artifacts required for real inference exist."""
+    return (
+        (models_dir / "seg_best.pt").is_file()
+        and (models_dir / "pose_best.pt").is_file()
+        and (models_dir / "regression_bundle.joblib").is_file()
+    )
+
+
+def _render_overlay_png_base64(
+    image_bgr: np.ndarray,
+    cow_mask: np.ndarray,
+    sticker_center: tuple[float, float] | None,
+    sticker_radius_px: float,
+    keypoints: dict[str, tuple[float, float]],
+) -> str:
+    """Render segmentation contour, sticker circle, and anatomical measurements as base64 PNG."""
+    canvas = image_bgr.copy()
+    mask_bool = cow_mask > 0
+    green_tint = np.zeros_like(canvas)
+    green_tint[:, :] = (0, 200, 0)
+    canvas[mask_bool] = cv2.addWeighted(canvas, 0.72, green_tint, 0.28, 0)[mask_bool]
+
+    contours, _ = cv2.findContours(
+        mask_bool.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+    if contours:
+        cv2.drawContours(canvas, contours, -1, (0, 255, 0), 2)
+
+    if sticker_center is not None and sticker_radius_px > 0:
+        cx, cy = int(round(sticker_center[0])), int(round(sticker_center[1]))
+        cv2.circle(canvas, (cx, cy), max(2, int(round(sticker_radius_px))), (255, 220, 0), 2)
+
+    line_pairs = [
+        ("front_girth_top", "front_girth_bottom"),
+        ("rear_girth_top", "rear_girth_bottom"),
+        ("shoulder_bone", "pin_bone"),
+        ("withers", "height_bottom"),
+        ("pin_bone", "height_bottom"),
+    ]
+    for a, b in line_pairs:
+        if a in keypoints and b in keypoints:
+            pa = (int(round(keypoints[a][0])), int(round(keypoints[a][1])))
+            pb = (int(round(keypoints[b][0])), int(round(keypoints[b][1])))
+            cv2.line(canvas, pa, pb, (0, 215, 255), 2)
+
+    for pt in keypoints.values():
+        px, py = int(round(pt[0])), int(round(pt[1]))
+        cv2.circle(canvas, (px, py), 4, (0, 0, 255), -1)
+
+    h, w = canvas.shape[:2]
+    if w > 800:
+        scale = 800.0 / w
+        canvas = cv2.resize(
+            canvas, (800, max(1, int(round(h * scale)))), interpolation=cv2.INTER_AREA
+        )
+
+    ok, encoded = cv2.imencode(".png", canvas)
+    if not ok:
+        return _STUB_OVERLAY_PNG_BASE64
+    return base64.b64encode(encoded.tobytes()).decode("ascii")
+
+
+def _build_yolo_seg_predictor(weights_path: Path) -> SegPredictor:
+    from ultralytics import YOLO
+
+    model = YOLO(str(weights_path))
+
+    def _predict(image_bgr: np.ndarray) -> list[SegInstance]:
+        results = model.predict(image_bgr, retina_masks=True, verbose=False)
+        if not results:
+            return []
+        res = results[0]
+        if res.masks is None or res.boxes is None:
+            return []
+        masks_np = res.masks.data.cpu().numpy()
+        boxes_np = res.boxes.xyxy.cpu().numpy()
+        classes_np = res.boxes.cls.cpu().numpy().astype(int)
+        instances: list[SegInstance] = []
+        for idx, cls_id in enumerate(classes_np):
+            if cls_id != 0:
+                continue
+            mask = (masks_np[idx] > 0.5).astype(np.uint8)
+            x1, y1, x2, y2 = (float(v) for v in boxes_np[idx])
+            instances.append((mask, (x1, y1, x2, y2)))
+        return instances
+
+    return _predict
+
+
+def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
+    from ultralytics import YOLO
+
+    model = YOLO(str(weights_path))
+
+    def _predict(
+        image_bgr: np.ndarray,
+        bbox_xyxy: tuple[float, float, float, float],
+    ) -> dict[str, tuple[float, float]]:
+        h, w = image_bgr.shape[:2]
+        x1 = max(0, int(math_floor(bbox_xyxy[0])))
+        y1 = max(0, int(math_floor(bbox_xyxy[1])))
+        x2 = min(w, int(math_ceil(bbox_xyxy[2])))
+        y2 = min(h, int(math_ceil(bbox_xyxy[3])))
+        crop = image_bgr[y1:y2, x1:x2]
+        if crop.size == 0:
+            crop = image_bgr
+            x1, y1 = 0, 0
+        results = model.predict(crop, verbose=False)
+        if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
+            raise PipelineError(
+                "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
+            )
+        pts_xy = results[0].keypoints.xy[0].cpu().numpy()
+        pts_full = pts_xy + np.array([[float(x1), float(y1)]])
+        return keypoints_array_to_dict(pts_full)
+
+    return _predict
+
+
+def math_floor(val: float) -> int:
+    return int(np.floor(val))
+
+
+def math_ceil(val: float) -> int:
+    return int(np.ceil(val))
+
+
+class CattleWeightPipeline:
+    """End-to-end 2D DIP + YOLOv8-seg + YOLOv8-pose + LASSO cattle weight pipeline."""
+
+    def __init__(
+        self,
+        *,
+        seg_predictor: SegPredictor,
+        pose_predictor: PosePredictor,
+        bundle: RegressionBundle,
+    ) -> None:
+        self.seg_predictor = seg_predictor
+        self.pose_predictor = pose_predictor
+        self.bundle = bundle
+
+    @classmethod
+    def from_model_dir(cls, models_dir: Path) -> CattleWeightPipeline:
+        """Load trained YOLO-seg, YOLO-pose, and LASSO bundle from disk."""
+        bundle = load_bundle(models_dir / "regression_bundle.joblib")
+        seg_predictor = _build_yolo_seg_predictor(models_dir / "seg_best.pt")
+        pose_predictor = _build_yolo_pose_predictor(models_dir / "pose_best.pt")
+        return cls(seg_predictor=seg_predictor, pose_predictor=pose_predictor, bundle=bundle)
+
+    def predict_image(self, image_bgr: np.ndarray, sticker_diameter_cm: float) -> PredictionOutput:
+        """Run full single-image weight estimation and return API-ready PredictionOutput."""
+        t0 = time.perf_counter()
+        sticker = detect_sticker(
+            image_bgr,
+            user_sticker_cm=sticker_diameter_cm,
+            training_sticker_cm=self.bundle.training_sticker_cm,
+        )
+        t_sticker = int(round((time.perf_counter() - t0) * 1000))
+        if not sticker.found:
+            raise PipelineError(
+                "STICKER_NOT_FOUND",
+                "Sticker not visible. Retake the photo with the sticker facing the camera.",
+            )
+
+        t1 = time.perf_counter()
+        instances = self.seg_predictor(image_bgr)
+        t_seg = int(round((time.perf_counter() - t1) * 1000))
+        if not instances:
+            raise PipelineError(
+                "COW_NOT_FOUND",
+                "No cow detected. Take a side view with the whole animal in frame.",
+            )
+
+        # Sort cow masks by area; reject if a second large animal (>35% of main area) appears.
+        ranked = sorted(instances, key=lambda item: int(np.count_nonzero(item[0])), reverse=True)
+        main_mask, main_bbox = ranked[0]
+        main_area = int(np.count_nonzero(main_mask))
+        if main_area == 0:
+            raise PipelineError(
+                "COW_NOT_FOUND",
+                "No cow detected. Take a side view with the whole animal in frame.",
+            )
+        if len(ranked) > 1 and int(np.count_nonzero(ranked[1][0])) >= 0.35 * main_area:
+            raise PipelineError("MULTIPLE_COWS", "Photograph one animal at a time.")
+
+        t2 = time.perf_counter()
+        keypoints = self.pose_predictor(image_bgr, main_bbox)
+        t_pose = int(round((time.perf_counter() - t2) * 1000))
+
+        t3 = time.perf_counter()
+        mask_feats = extract_2d_mask_features(main_mask, scale_factor=sticker.scale_factor)
+        pose_feats = extract_pose_features(keypoints, scale_factor=sticker.scale_factor)
+        combined = {**mask_feats, **pose_feats}
+        t_features = int(round((time.perf_counter() - t3) * 1000))
+
+        t4 = time.perf_counter()
+        raw_weight = self.bundle.predict_row(combined)
+        weight_kg = max(10.0, round(float(raw_weight), 1))
+        t_reg = int(round((time.perf_counter() - t4) * 1000))
+
+        measurements_cm = bm_pixels_to_cm(
+            pose_feats,
+            training_sticker_cm=self.bundle.training_sticker_cm,
+        )
+        overlay_b64 = _render_overlay_png_base64(
+            image_bgr=image_bgr,
+            cow_mask=main_mask,
+            sticker_center=sticker.center_xy,
+            sticker_radius_px=sticker.radius_px,
+            keypoints=keypoints,
+        )
+
+        return PredictionOutput(
+            weight_kg=weight_kg,
+            sticker={
+                "found": True,
+                "radius_px": round(sticker.radius_px, 2),
+                "scale_factor": round(sticker.scale_factor, 2),
+            },
+            measurements_cm=measurements_cm,
+            overlay_png_base64=overlay_b64,
+            timing_ms={
+                "sticker": t_sticker,
+                "segmentation": t_seg,
+                "pose": t_pose,
+                "depth": 0,
+                "features": t_features,
+                "regression": t_reg,
+            },
+            model_version=self.bundle.model_version,
+        )

@@ -10,14 +10,19 @@ from fastapi import FastAPI
 from cattle_weight.api.config import get_settings
 from cattle_weight.api.db import init_db
 from cattle_weight.api.routes import router as v1_router
+from cattle_weight.pipeline.predict import CattleWeightPipeline, has_trained_models
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    """Initialize database tables and upload storage on startup."""
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Initialize database tables, upload directory, and trained models if present."""
     settings = get_settings()
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     init_db()
+    if has_trained_models(settings.models_dir):
+        app.state.pipeline = CattleWeightPipeline.from_model_dir(settings.models_dir)
+    else:
+        app.state.pipeline = None
     yield
 
 
