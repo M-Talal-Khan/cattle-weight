@@ -1,19 +1,21 @@
 # Progress
-Last updated: 2026-12-04 15:52 PKT
+Last updated: 2026-12-04 15:56 PKT
 Current phase / day: Phase 0, Task 1 (Project Setup)
 
 ## Done
 - Initialized repository skeleton, `.gitignore`, `.env.example`, and `README.md` (commit `8121074`)
+- Added `AGENTS.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, and `docs/ROADMAP.md` (commit `9220e3a`)
+- Built FastAPI + SQLModel backend skeleton (`/api/v1/health`, `/api/v1/predict` stub, `/api/v1/animals`), `pyproject.toml` with Ruff config, `requirements*.txt`, and `pytest` suite (`4 passed`), plus `docker-compose.yml` and `.github/workflows/ci.yml`
 
 ## In progress
-- Task 1 (Project Setup): exact next step: build FastAPI backend skeleton (`backend/`) and Docker Compose (`docker-compose.yml`), then verify stack, ruff, and CI
+- Task 1 (Project Setup): exact next step: start Docker Desktop, run `docker compose up --build -d` and verify `/api/v1/health` + `/api/v1/predict`, then create private GitHub repo `ZaidKhalid-15/cattle-weight` and push `main` to verify CI green
 
 ## Blockers / open questions
-- Docker Desktop daemon was not running when checked (`dockerDesktopLinuxEngine` pipe not found); needs to be started before `docker compose up`
-- Private GitHub repo `ZaidKhalid-15/cattle-weight` not created/pushed yet (`gh` CLI not installed locally)
-- `flutter doctor` noted unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before building Android app)
+- Docker Desktop daemon is not running (`dockerDesktopLinuxEngine` pipe missing); waiting for Docker Desktop to be started before live container verification
+- Private GitHub repo `ZaidKhalid-15/cattle-weight` needs to be created on GitHub (`gh` CLI not installed) before pushing `main`
+- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed later before Android builds)
 
 ## Notes for the next session
-- Local Python `py -3.13` and `3.10.11` are installed; Docker uses `python:3.11-slim`.
-- Antigravity automatically discovers and loads root `AGENTS.md` (confirmed via `agy-customizations` rules documentation).
-- User switched to AUTO-style command execution for setup ("run commands urself just tell me what you did") and wants to move quickly toward building the ML/DIP pipeline once Task 1 is complete.
+- Local `backend/.venv` (Python 3.13) is set up and verified (`pytest`: 4 passed; `ruff check` and `ruff format --check`: clean).
+- Docker image uses `python:3.11-slim`.
+- App identity recorded in `AGENTS.md` and `docs/DECISIONS.md`: `CattleWeight` (`com.talal.cattleweight`).
