@@ -1,0 +1,50 @@
+"""Synthetic shape tests for DIP sticker detection and scale calculation."""
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+import pytest
+
+from cattle_weight.pipeline.sticker import compute_target_radius_px, detect_sticker
+
+
+def test_compute_target_radius_matches_guide_example() -> None:
+    target_r = compute_target_radius_px(user_sticker_cm=6.0, training_sticker_cm=4.4)
+    assert target_r == pytest.approx(136.3636, rel=1e-3)
+    assert (target_r / 30.0) == pytest.approx(4.5454, rel=1e-3)
+
+
+def test_detect_sticker_on_synthetic_circle_and_noise() -> None:
+    img = np.zeros((300, 400, 3), dtype=np.uint8)
+    # Bright orange sticker in BGR: (B=0, G=140, R=255)
+    cv2.circle(img, center=(210, 140), radius=30, color=(0, 140, 255), thickness=-1)
+    # Small stray noise speck (should be removed by morphological open / min_area_px)
+    cv2.rectangle(img, (20, 20), (23, 23), (0, 140, 255), thickness=-1)
+    # Non-circular distracting bar (high aspect ratio, low circularity)
+    cv2.rectangle(img, (30, 220), (180, 232), (0, 140, 255), thickness=-1)
+
+    res = detect_sticker(img, user_sticker_cm=6.0, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.method == "contour"
+    assert res.radius_px == pytest.approx(30.0, abs=1.5)
+    assert res.circularity > 0.85
+    assert res.scale_factor == pytest.approx(136.3636 / res.radius_px, rel=1e-2)
+
+
+def test_detect_sticker_hough_fallback_on_grayscale_circle() -> None:
+    img = np.full((240, 240, 3), 40, dtype=np.uint8)
+    # Neutral white circle (low HSV saturation so HSV mask misses it, Hough catches it)
+    cv2.circle(img, center=(120, 120), radius=28, color=(230, 230, 230), thickness=-1)
+
+    res = detect_sticker(img, user_sticker_cm=4.4, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.method == "hough"
+    assert res.radius_px == pytest.approx(28.0, abs=2.5)
+
+
+def test_detect_sticker_returns_not_found_on_blank_image() -> None:
+    blank = np.zeros((160, 160, 3), dtype=np.uint8)
+    res = detect_sticker(blank)
+    assert res.found is False
+    assert res.scale_factor == 0.0

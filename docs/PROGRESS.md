@@ -1,17 +1,20 @@
 # Progress
-Last updated: 2026-12-04 16:14 PKT
-Current phase / day: Phase 0, Day 1 (DIP Core + Kaggle Data Prep)
+Last updated: 2026-12-04 16:21 PKT
+Current phase / day: Phase 0, 1-Day Sprint (DIP Core Ready -> Kaggle Data & Training)
 
 ## Done
-- **Task 1 Complete:** Repository skeleton, shared memory docs, FastAPI + SQLModel backend (`/api/v1/health`, `/api/v1/predict` stub, `/api/v1/animals`), `docker-compose.yml` verified live, Ruff & pytest (`4 passed`), pushed to `M-Talal-Khan/cattle-weight`, GitHub Actions CI green (commits `8121074`..`81e02ff`)
-- Added DIP dependencies (`numpy==2.2.6`, `opencv-python-headless==4.11.0.86`, `scipy==1.15.3`) to `backend/requirements.txt`
+- **Task 1 Complete:** Repository skeleton, shared memory docs, FastAPI + SQLModel backend, `docker-compose.yml` verified live, Ruff & pytest clean, GitHub Actions CI green (`M-Talal-Khan/cattle-weight`)
+- Implemented and unit-tested `pipeline/sticker.py` (HSV thresholding, morphology, circularity filter, Hough fallback, area-equivalent radius, target scale factor) — 4 synthetic tests passing
+- Implemented and unit-tested `pipeline/features.py` (34 2D shape features: BC, HM, SDCPC, CH, BAS, CCS + scale-normalization rules) — 3 synthetic shape tests passing
 
 ## In progress
-- Day 1.1 (Sticker detection & scaling): exact next step: implement `backend/src/cattle_weight/pipeline/sticker.py` and synthetic circle/ellipse tests in `backend/tests/test_sticker.py`
+- 1-Day Sprint: exact next step: confirm 1-day cuts (cut Depth Pro as future work + confirm YOLOv8-pose vs. MMPose) and start Kaggle `00_data_split.ipynb` + `02_yolo_seg.ipynb`
 
 ## Blockers / open questions
-- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before building the Android app on Day 2/3)
+- Confirm cutting **Depth Pro** (Cut #1, report as future work) to fit 1-day deadline
+- Confirm **YOLOv8-pose** (recommended) vs. MMPose for keypoint stage
+- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before Android build)
 
 ## Notes for the next session
-- All GPU/dataset work runs on **Kaggle Notebooks** (never download the ~48 GB dataset locally).
+- All 11 `pytest` tests and `ruff` checks pass locally.
 - Kaggle Notebooks will clone `https://github.com/M-Talal-Khan/cattle-weight.git` using a GitHub token stored in **Kaggle Secrets** and run `pip install -e backend/`.
