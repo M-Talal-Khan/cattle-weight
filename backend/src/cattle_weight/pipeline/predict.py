@@ -196,6 +196,17 @@ def _build_yolo_seg_predictor(weights_path: Path) -> SegPredictor:
     return _predict
 
 
+def _box_iou(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])
+    area_b = max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    return inter / max(area_a + area_b - inter, 1e-6)
+
+
 def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
     from ultralytics import YOLO
 
@@ -205,23 +216,19 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
         image_bgr: np.ndarray,
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
-        h, w = image_bgr.shape[:2]
-        x1 = max(0, int(np.floor(bbox_xyxy[0])))
-        y1 = max(0, int(np.floor(bbox_xyxy[1])))
-        x2 = min(w, int(np.ceil(bbox_xyxy[2])))
-        y2 = min(h, int(np.ceil(bbox_xyxy[3])))
-        crop = image_bgr[y1:y2, x1:x2]
-        if crop.size == 0:
-            crop = image_bgr
-            x1, y1 = 0, 0
-        results = model.predict(crop, verbose=False)
+        # Predict on full image (matching 03_pose training) and pick instance overlapping main_bbox.
+        results = model.predict(image_bgr, verbose=False)
         if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
             raise PipelineError(
                 "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
             )
-        pts_xy = results[0].keypoints.xy[0].cpu().numpy()
-        pts_full = pts_xy + np.array([[float(x1), float(y1)]])
-        return keypoints_array_to_dict(pts_full)
+        best_idx = 0
+        if results[0].boxes is not None and len(results[0].boxes.xyxy) > 1:
+            boxes = results[0].boxes.xyxy.cpu().numpy()
+            ious = [_box_iou(bbox_xyxy, tuple(float(v) for v in bx)) for bx in boxes]
+            best_idx = int(np.argmax(ious))
+        pts_xy = results[0].keypoints.xy[best_idx].cpu().numpy()
+        return keypoints_array_to_dict(pts_xy)
 
     return _predict
 
