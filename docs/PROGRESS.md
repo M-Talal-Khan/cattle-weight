@@ -8,11 +8,11 @@ Current phase / day: Phase 0, Task 1 (Project Setup)
 - Built FastAPI + SQLModel backend skeleton (`/api/v1/health`, `/api/v1/predict` stub, `/api/v1/animals`), `pyproject.toml` with Ruff config, `requirements*.txt`, and `pytest` suite (`4 passed`), plus `docker-compose.yml` and `.github/workflows/ci.yml`
 
 ## In progress
-- Task 1 (Project Setup): exact next step: start Docker Desktop, run `docker compose up --build -d` and verify `/api/v1/health` + `/api/v1/predict`, then create private GitHub repo `ZaidKhalid-15/cattle-weight` and push `main` to verify CI green
+- Task 1 (Project Setup): exact next step: start Docker Desktop, run `docker compose up --build -d` and verify `/api/v1/health` + `/api/v1/predict`, then create private GitHub repo `cattle-weight` and push `main` to verify CI green
 
 ## Blockers / open questions
 - Docker Desktop daemon is not running (`dockerDesktopLinuxEngine` pipe missing); waiting for Docker Desktop to be started before live container verification
-- Private GitHub repo `ZaidKhalid-15/cattle-weight` needs to be created on GitHub (`gh` CLI not installed) before pushing `main`
+- Private GitHub repo `cattle-weight` needs to be created on GitHub (`gh` CLI not installed) and remote URL provided before pushing `main`
 - `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed later before Android builds)
 
 ## Notes for the next session

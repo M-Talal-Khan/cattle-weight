@@ -4,7 +4,7 @@
 - **Goal:** Estimate cattle weight (kg) from a single side-view photo containing a circular reference sticker.
 - **Pipeline:** Sticker detection & scaling (DIP) → YOLOv8-seg → Pose keypoints → Depth Pro + point cloud (DIP) → Shape features (DIP) → NMI filtering → LASSO regression → FastAPI backend → Flutter app (`CattleWeight`, `com.talal.cattleweight`).
 - **Specification:** `docs/Cattle_Weight_Project_Guide.md` (figures in `docs/figures/`). Read relevant sections before implementing any stage.
-- **GitHub:** `ZaidKhalid-15/cattle-weight` (private).
+- **GitHub:** Private `cattle-weight` repository under Talal's GitHub account.
 
 ## 2. Overrides (Supersede the Guide)
 - **Timeline:** 7 days full-time (not 3 weeks).
