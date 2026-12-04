@@ -190,11 +190,11 @@ def detect_sticker(
         )
 
     if hsv_ranges is None:
-        # Bright red/orange/yellow/green sticker defaults; tuned in 01_sticker.ipynb.
+        # Measured B3/B4 dataset sticker HSV (p50 H=34, S=76-82, V=227-247) + orange/red.
         hsv_ranges = [
+            ((10, 40, 135), (48, 255, 255)),
             ((0, 90, 80), (25, 255, 255)),
             ((165, 90, 80), (179, 255, 255)),
-            ((35, 90, 80), (85, 255, 255)),
         ]
 
     hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
