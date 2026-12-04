@@ -1,21 +1,22 @@
 # Progress
-Last updated: 2026-12-04 15:56 PKT
-Current phase / day: Phase 0, Task 1 (Project Setup)
+Last updated: 2026-12-04 16:04 PKT
+Current phase / day: Phase 0, Task 1 Complete (awaiting GitHub push + Day 1 Plan approval)
 
 ## Done
 - Initialized repository skeleton, `.gitignore`, `.env.example`, and `README.md` (commit `8121074`)
 - Added `AGENTS.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, and `docs/ROADMAP.md` (commit `9220e3a`)
-- Built FastAPI + SQLModel backend skeleton (`/api/v1/health`, `/api/v1/predict` stub, `/api/v1/animals`), `pyproject.toml` with Ruff config, `requirements*.txt`, and `pytest` suite (`4 passed`), plus `docker-compose.yml` and `.github/workflows/ci.yml`
+- Built FastAPI + SQLModel backend skeleton (`/api/v1/health`, `/api/v1/predict` stub, `/api/v1/animals`), Ruff config, `pytest` suite (`4 passed`), `docker-compose.yml`, and `.github/workflows/ci.yml` (commits `fcb0686`, `13ebeeb`, `d96b0a5`)
+- Removed placeholder GitHub username from memory files (commit `0832154`)
+- Verified live Docker Compose stack (`db` PostgreSQL 16 healthy, `backend` up on port 8000): `GET /api/v1/health` 200 OK (`database: connected`), `GET /docs` 200 OK, `POST /api/v1/animals` 201, `POST /api/v1/predict` 200, `GET /api/v1/animals/1` 200
 
 ## In progress
-- Task 1 (Project Setup): exact next step: start Docker Desktop, run `docker compose up --build -d` and verify `/api/v1/health` + `/api/v1/predict`, then create private GitHub repo `cattle-weight` and push `main` to verify CI green
+- Task 1 -> Task 2 transition: exact next step: push `main` to Talal's private GitHub repo to verify CI green, and get Talal's approval on `docs/PLAN.md` before starting Day 1
 
 ## Blockers / open questions
-- Docker Desktop daemon is not running (`dockerDesktopLinuxEngine` pipe missing); waiting for Docker Desktop to be started before live container verification
-- Private GitHub repo `cattle-weight` needs to be created on GitHub (`gh` CLI not installed) and remote URL provided before pushing `main`
-- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed later before Android builds)
+- Waiting for Talal's private GitHub repo URL (`cattle-weight`) so we can add `origin`, push `main`, verify CI, and enable `pip install -e backend/` from Kaggle Notebooks
+- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before building the Android app on Day 2/3)
 
 ## Notes for the next session
-- Local `backend/.venv` (Python 3.13) is set up and verified (`pytest`: 4 passed; `ruff check` and `ruff format --check`: clean).
-- Docker image uses `python:3.11-slim`.
-- App identity recorded in `AGENTS.md` and `docs/DECISIONS.md`: `CattleWeight` (`com.talal.cattleweight`).
+- All GPU/dataset work runs on **Kaggle Notebooks** (never download the ~48 GB dataset locally).
+- Kaggle Notebooks will clone the private GitHub repo using a GitHub token stored in **Kaggle Secrets** and run `pip install -e backend/`.
+- Docker Compose containers are currently running locally (`localhost:8000`).
