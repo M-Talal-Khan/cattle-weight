@@ -19,10 +19,22 @@ if (-not (Test-Path ".env")) {
     Write-Host "[OK] Created .env from .env.example" -ForegroundColor Green
 }
 
-# 2. Auto-unpack any outer .zip wrappers placed in models/ (never touches .pt files!)
+# 2. Smart handling for Kaggle/Chrome downloads in models/:
+#    Chrome often renames PyTorch .pt checkpoints to .zip (internal best/data.pkl).
+#    Rename those directly to .pt; only extract genuine outer wrapper zips (e.g. cattle_models.zip).
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 Get-ChildItem -Path "models" -Filter "*.zip" -ErrorAction SilentlyContinue | ForEach-Object {
-    Write-Host "[INFO] Extracting outer archive $($_.Name) inside models/..." -ForegroundColor Cyan
-    Expand-Archive -Path $_.FullName -DestinationPath "models" -Force
+    $zipPath = $_.FullName
+    $entries = [System.IO.Compression.ZipFile]::OpenRead($zipPath).Entries | Select-Object -ExpandProperty FullName
+    $isPytorchPt = ($entries | Where-Object { $_ -match "data\.pkl$" -or $_ -match "byteorder$" }).Count -gt 0
+    if ($isPytorchPt) {
+        $ptTarget = [System.IO.Path]::ChangeExtension($zipPath, ".pt")
+        Move-Item -Force $zipPath $ptTarget
+        Write-Host "[OK] Renamed Chrome-downloaded PyTorch checkpoint $($_.Name) -> $(Split-Path -Leaf $ptTarget)" -ForegroundColor Green
+    } else {
+        Write-Host "[INFO] Extracting outer bundle $($_.Name) inside models/..." -ForegroundColor Cyan
+        Expand-Archive -Path $zipPath -DestinationPath "models" -Force
+    }
 }
 if ((Test-Path "models\runs\seg\weights\best.pt") -and -not (Test-Path "models\seg_best.pt")) {
     Copy-Item "models\runs\seg\weights\best.pt" "models\seg_best.pt"

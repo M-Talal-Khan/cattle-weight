@@ -39,6 +39,7 @@ with zipfile.ZipFile("/kaggle/working/cattle_models.zip", "w") as zf:
 
 ---
 
-## Important Windows / WinRAR / 7-Zip Note!
-- **Outer `.zip` wrapper (`*.zip`):** If a downloaded filename ends in **`.zip`** (e.g. `cattle_models.zip`, `output.zip`, or `seg_best.pt.zip`), extract it **once** so you get the `.pt` / `.joblib` file.
-- **Do NOT extract `.pt` files themselves!** PyTorch `.pt` files use ZIP format internally, so WinRAR and 7-Zip display them with a compressed-archive icon. If you open or extract a `.pt` file and see `archive/data.pkl` + `byteorder`, **do not extract that** — keep the `.pt` file intact inside `models/`!
+## Important Chrome / Kaggle / WinRAR Note!
+- **Chrome often renames `seg_best.pt` → `seg_best.zip` and `pose_best.pt` → `pose_best.zip`!** Because PyTorch `.pt` checkpoints use ZIP headers internally (`best/data.pkl`, `best/byteorder`), browsers often save them with a `.zip` extension.
+  - **Do NOT extract `seg_best.zip` or `pose_best.zip`!** Simply rename their extension from `.zip` back to `.pt` (`seg_best.pt`, `pose_best.pt`) — or run `.\scripts\setup_local.ps1`, which inspects the header and renames them to `.pt` automatically!
+- **Outer bundle (`cattle_models.zip`):** Contains the 3 files (`seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib`) inside — extract `cattle_models.zip` once (or let `.\scripts\setup_local.ps1` unpack it automatically).
