@@ -25,23 +25,29 @@ cattle-weight/
 └── AGENTS.md
 ```
 
-## Quick Start (One-Command Local Setup)
-1. *(Optional for Real AI Inference)* Download `seg_best.pt`, `pose_best.pt`, and `regression_bundle.joblib` from Kaggle (`02`, `03`, `06`) into `models/`.
-2. Launch PostgreSQL 16 + FastAPI locally:
+## Quick Start (Recommended Hybrid Mode for Windows Laptop & Viva)
+1. Ensure `seg_best.pt`, `pose_best.pt`, and `regression_bundle.joblib` are in `models/`.
+2. **One-Command Viva Launcher** *(starts Docker Postgres + Native FastAPI with Real AI Models + opens Flutter Web in Chrome)*:
    ```powershell
-   # Windows PowerShell (add -RunWeb to also open the Web App in Chrome)
-   .\scripts\setup_local.ps1
+   .\scripts\start_demo.ps1
    ```
-   ```bash
-   # macOS / Linux
-   bash scripts/setup_local.sh
-   ```
-3. Run the unified Flutter client:
-   ```bash
+3. **Or Manual 3-Step Launch (if demonstrating each service step-by-step):**
+   ```powershell
+   # Terminal 1 — Start PostgreSQL 16 in Docker
+   docker compose stop backend; docker compose up -d db
+
+   # Terminal 2 — Start FastAPI natively in backend\.venv (loads YOLOv8 + Depth Pro + LASSO)
+   $env:DATABASE_URL="postgresql+psycopg://cattle:cattle_dev_password@localhost:5432/cattle_weight"
+   $env:MODELS_DIR="$PWD\models"; $env:UPLOAD_DIR="$PWD\uploads"
+   .\backend\.venv\Scripts\python.exe -m uvicorn cattle_weight.api.main:app --host 0.0.0.0 --port 8000
+
+   # Terminal 3 — Open the Apple HIG Flutter Web App in Chrome (or build Android APK)
    cd app
    flutter run -d chrome          # Laptop Web App (macOS/iPadOS sidebar layout)
    flutter build apk --release    # Android Mobile APK
    ```
+   *(Full-container Docker mode is also available via `.\scripts\setup_local.ps1` or `bash scripts/setup_local.sh`.)*
+
 Interactive API docs: http://localhost:8000/docs
 
 ## Documentation

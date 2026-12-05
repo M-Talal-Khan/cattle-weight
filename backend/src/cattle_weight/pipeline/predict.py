@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -262,21 +263,38 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
     return _predict
 
 
-def _build_depth_pro_predictor() -> DepthPredictor:
+def _build_depth_pro_predictor(warmup_async: bool = False) -> DepthPredictor:
     import torch
     from PIL import Image
     from transformers import DepthProForDepthEstimation, DepthProImageProcessorFast
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype = torch.float16 if device == "cuda" else torch.float32
-    processor = DepthProImageProcessorFast.from_pretrained("apple/DepthPro-hf")
-    model = (
-        DepthProForDepthEstimation.from_pretrained("apple/DepthPro-hf", torch_dtype=dtype)
-        .to(device)
-        .eval()
-    )
+    lock = threading.Lock()
+    state: dict[str, object] = {}
+
+    def _ensure_loaded() -> tuple[object, object, str]:
+        if "model" not in state:
+            with lock:
+                if "model" not in state:
+                    device = "cuda" if torch.cuda.is_available() else "cpu"
+                    dtype = torch.float16 if device == "cuda" else torch.float32
+                    proc = DepthProImageProcessorFast.from_pretrained("apple/DepthPro-hf")
+                    mdl = (
+                        DepthProForDepthEstimation.from_pretrained(
+                            "apple/DepthPro-hf", torch_dtype=dtype
+                        )
+                        .to(device)
+                        .eval()
+                    )
+                    state["processor"] = proc
+                    state["model"] = mdl
+                    state["device"] = device
+        return state["processor"], state["model"], str(state["device"])
+
+    if warmup_async:
+        threading.Thread(target=_ensure_loaded, daemon=True).start()
 
     def _predict(image_bgr: np.ndarray, cow_mask: np.ndarray) -> tuple[np.ndarray, float]:
+        processor, model, device = _ensure_loaded()
         masked_bgr = image_bgr.copy()
         masked_bgr[cow_mask == 0] = 0
         mask_work = cow_mask
@@ -287,10 +305,10 @@ def _build_depth_pro_predictor() -> DepthPredictor:
             masked_bgr = cv2.resize(masked_bgr, new_wh, interpolation=cv2.INTER_AREA)
             mask_work = cv2.resize(cow_mask, new_wh, interpolation=cv2.INTER_NEAREST)
         pil_rgb = Image.fromarray(cv2.cvtColor(masked_bgr, cv2.COLOR_BGR2RGB))
-        inputs = processor(images=pil_rgb, return_tensors="pt").to(device)
+        inputs = processor(images=pil_rgb, return_tensors="pt").to(device)  # type: ignore[operator]
         with torch.inference_mode():
-            outputs = model(**inputs)
-        post = processor.post_process_depth_estimation(
+            outputs = model(**inputs)  # type: ignore[operator]
+        post = processor.post_process_depth_estimation(  # type: ignore[attr-defined]
             outputs, target_sizes=[(pil_rgb.height, pil_rgb.width)]
         )[0]
         depth_np = post["predicted_depth"].detach().cpu().numpy().astype(np.float32)
@@ -323,12 +341,18 @@ class CattleWeightPipeline:
         self.depth_predictor = depth_predictor
 
     @classmethod
-    def from_model_dir(cls, models_dir: Path) -> CattleWeightPipeline:
+    def from_model_dir(
+        cls, models_dir: Path, *, warmup_depth_async: bool = True
+    ) -> CattleWeightPipeline:
         """Load trained YOLO-seg, YOLO-pose, LASSO bundle, and Depth Pro (if 3D features used)."""
         bundle = load_bundle(models_dir / "regression_bundle.joblib")
         seg_predictor = _build_yolo_seg_predictor(models_dir / "seg_best.pt")
         pose_predictor = _build_yolo_pose_predictor(models_dir / "pose_best.pt")
-        depth_predictor = _build_depth_pro_predictor() if _bundle_needs_3d(bundle) else None
+        depth_predictor = (
+            _build_depth_pro_predictor(warmup_async=warmup_depth_async)
+            if _bundle_needs_3d(bundle)
+            else None
+        )
         return cls(
             seg_predictor=seg_predictor,
             pose_predictor=pose_predictor,
