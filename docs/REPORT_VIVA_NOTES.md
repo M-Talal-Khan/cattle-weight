@@ -54,3 +54,14 @@ This file records our experimental findings, architectural improvements over the
   3. Connected contours, convex hull, solidity, circularity, and Canny + Hough Circle transform (`sticker.py`, `features.py`)
   4. Pinhole camera back-projection and **Otsu's histogram thresholding** on 3D depth $z$-distributions (`pointcloud.py`)
   5. Region & boundary descriptors: Hu invariant moments, centroid-distance signatures (`SDCPC`), beam-angle statistics (`BAS`), and 8-directional Freeman chain codes (`CCS`) (`features.py`).
+
+---
+
+## 4. Field Test Results & Sticker Design Lessons
+
+- **Sticker detection rate on 50 unseen B3 test-split photos (`07-demo-test`):** **49/50 (98%)** correctly locked onto the reference sticker using the multi-cue DIP detector inside the cow mask.
+- **Why our field sticker is dark yellow, >=10 cm, rigid, with a red `+` crosshair:**
+  - *Bigger (>=10 cm):* more pixels on the sticker, so a 1 px edge error is a smaller % of the radius; since weight scales ~ s^3, a 3% radius error becomes ~9% weight error.
+  - *Dark/golden yellow:* stays saturated in shade (pale yellow washes out to white) and is hue-separated from brown hide (H~20-34 vs H<18 in OpenCV HSV).
+  - *Stiff/rigid backing:* a flexible sticker bends around the curved flank and projects as a squashed ellipse with smaller visible area -> radius under-estimated -> scale and weight over-estimated. A rigid disc stays a flat, true circle.
+  - *Red crosshair:* marks the centre for the user; the detector bridges the 4 yellow quadrants with morphological closing.
