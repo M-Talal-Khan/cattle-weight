@@ -6,6 +6,7 @@
 - Kaggle pipeline: animal-grouped B3/B4 split, sticker scaling, YOLOv8-seg, pose estimation, Depth Pro point clouds (cuttable if behind), DIP shape features, NMI filtering, LASSO/OLS/RF evaluation.
 - Flutter app (`CattleWeight`, `com.talal.cattleweight`) consuming `/api/v1`.
 - University DIP report, ablation results, and live demo.
+- **Real-cow sticker calibration (later stage — agent MUST ask Talal before starting):** the dataset's training sticker size (4.4 cm) is an unverified estimate; displayed cm (e.g. heart girth ≈ 19 cm) suggest the true size is ~3–4× larger. Plan: photograph a real cow with a known-diameter sticker + tape measurements (heart girth, height, body length) and/or scale weight → solve for the true `training_sticker_cm` → update the bundle/config → re-verify with `08_custom_image_test.ipynb`.
 
 ## Phase 1 — Play Store Beta & Multi-User Foundation
 - Authentication via Firebase Auth or Supabase Auth.

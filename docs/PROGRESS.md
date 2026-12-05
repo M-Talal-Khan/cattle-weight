@@ -21,5 +21,6 @@ Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deployi
 - Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`
 
 ## Notes for the next session
+- **PENDING — ASK TALAL ABOUT REAL-COW CALIBRATION** (after model testing & app are working): training sticker 4.4 cm is unverified (displayed cm ~3–4× too small). Talal can test on a real cow: needs sticker diameter, tape measurements, and ideally scale weight. See `docs/ROADMAP.md` Phase 0.
 - **Mandatory App UX Requirement:** When building/updating the Flutter app & FastAPI endpoints, Step 1 MUST show a loader saying **`"Calculating dimensions..."`**, display the **sticker-detected preview image**, and ask the user to **approve the yellow sticker detection** before running final weight prediction!
 - Set `INSTALL_ML=true` in `.env` before `docker compose up --build -d` once `.pt` and `.joblib` files are placed in `models/`.
