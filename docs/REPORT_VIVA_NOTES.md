@@ -54,6 +54,10 @@ This file records our experimental findings, architectural improvements over the
   3. Connected contours, convex hull, solidity, circularity, and Canny + Hough Circle transform (`sticker.py`, `features.py`)
   4. Pinhole camera back-projection and **Otsu's histogram thresholding** on 3D depth $z$-distributions (`pointcloud.py`)
   5. Region & boundary descriptors: Hu invariant moments, centroid-distance signatures (`SDCPC`), beam-angle statistics (`BAS`), and 8-directional Freeman chain codes (`CCS`) (`features.py`).
+- **Why did we use Docker & Docker Compose in the architecture?**
+  1. **Zero-friction PostgreSQL 16 provisioning:** Spins up an isolated `postgres:16-alpine` instance with healthchecks and persistent volumes (`postgres_data`, `uploads_data`) in one command without manual OS-level database installation.
+  2. **Reproducibility across CI and cloud deployment:** Pins Python, OpenCV system libraries, and FastAPI in `backend/Dockerfile` so GitHub Actions CI and cloud container hosts (e.g. Hugging Face Spaces / AWS) run identical environments.
+  3. **Hybrid local demo optimization on Windows:** On CPU laptops, running PostgreSQL in Docker while running FastAPI natively in `.venv` avoids WSL2 VM memory/CPU throttling during Apple Depth Pro inference while keeping database state containerized.
 
 ---
 
