@@ -1,21 +1,24 @@
 # Progress
-Last updated: 2026-12-04 21:43 PKT
-Current phase / day: Phase 0 — Kaggle 00_data_split and 01_sticker run; preparing 02_yolo_seg
+Last updated: 2026-12-05 10:56 PKT
+Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deploying Weights + Adding Auth & Flutter)
 
 ## Done
-- **Task 1 Complete:** Repository skeleton, shared memory docs, FastAPI + SQLModel backend, `docker-compose.yml` verified live, Ruff & pytest clean, GitHub Actions CI green (`M-Talal-Khan/cattle-weight`)
-- **Full DIP & ML Pipeline (`backend/src/cattle_weight/pipeline/`):** `sticker.py`, `pointcloud.py`, `features.py` (34 2D + 24 3D), `pose_utils.py` (44 pose features with B3/B4 numbered keypoint handling), `regression.py`, `predict.py` (25/25 `pytest` passed)
-- **Flutter App (`app/`):** `CattleWeight` (`com.talal.cattleweight`) scaffolded (`flutter analyze` clean, `flutter test` 2/2 passed)
-- **Kaggle `00_data_split` Verified:** Matched 4,548 side-view images (`2,603` B3, `1,945` B4, `0` unmatched), generated animal-grouped `split.csv`, and locked exact `Pixel/` mask paths (`___fuse.png`) and RGB colors (`[255, 30, 249]` cow, `[0, 117, 255]` sticker, `[0, 255, 193]` background) into `01`–`05` notebooks
-- **Kaggle `01_sticker` Run:** User reports it completed in an interactive session without errors; output metrics and saved artifact status have not yet been verified here.
+- **All 7 Kaggle Training & Evaluation Notebooks (`00` → `06`) Completed!**
+  - `00-data-split`: 4,548 B3/B4 side-view images matched & grouped 70/15/15 split
+  - `01-sticker`: Ground-truth sticker radii + DIP validation (`scales.csv`)
+  - `02-yolo-seg`: Fine-tuned `yolov8s-seg` (`seg_best.pt`, `seg_eval.csv`)
+  - `03-pose`: Fine-tuned `yolov8s-pose` (`pose_best.pt`)
+  - `04-depth-pointcloud`: Masked Apple Depth Pro 3D point clouds (`pointclouds.zip`)
+  - `05-features`: Full 102-feature extraction (`features_pred.csv`, `features_gt.csv`)
+  - `06-regression`: NMI filtering + all 5 report experiments + `regression_bundle.joblib`
+- **Backend & DIP/ML Pipeline:** 26/26 `pytest` tests + `ruff` clean
+- **Flutter App (`app/`):** `CattleWeight` (`com.talal.cattleweight`) scaffolded & tested
 
 ## In progress
-- Kaggle Training Pipeline: exact next step: In `02_yolo_seg.ipynb`, attach the original cattle dataset and the saved `00_data_split` notebook output containing `split.csv`, select GPU T4, then run the notebook. `02_yolo_seg` does not require `01_sticker`'s `scales.csv`; report whether the smoke test/full training completes and whether `seg_best.pt` is exported.
+- Model Deployment & Auth/Flutter: exact next step: download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` (+ `regression_results.csv`, `seg_eval.csv`) from Kaggle into `models/`, verify real pipeline in Docker, and build User Management & Auth + Flutter screens
 
 ## Blockers / open questions
-- After Kaggle training (`01` → `06`) finishes: deploy `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`, then continue Flutter app enhancements + add user management and authentication.
-- `flutter doctor` reported unaccepted Android SDK licenses (`flutter doctor --android-licenses` needed before Android APK builds).
+- Waiting for Talal to drop the downloaded Kaggle artifacts into `models/` and confirm self-hosted FastAPI JWT + PostgreSQL Auth vs. external provider
 
 ## Notes for the next session
-- All backend `pytest` tests and `ruff` checks pass locally; `flutter analyze` and `flutter test` pass.
-- Do NOT download the ~48 GB Acme AI dataset locally — all training runs on Kaggle Notebooks cloning `M-Talal-Khan/cattle-weight`.
+- Set `INSTALL_ML=true` in `.env` before `docker compose up --build -d` once `.pt` and `.joblib` files are placed in `models/`.
