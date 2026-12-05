@@ -110,3 +110,25 @@ def test_detect_sticker_yellow_circle_with_red_sniper_crosshair() -> None:
     assert res.center_xy[0] == pytest.approx(float(cx), abs=2.0)
     assert res.center_xy[1] == pytest.approx(float(cy), abs=2.0)
     assert res.radius_px == pytest.approx(float(r), abs=2.5)
+
+
+def test_detect_sticker_dark_yellow_10cm_with_red_crosshair_in_shade() -> None:
+    img = np.zeros((480, 640, 3), dtype=np.uint8)
+    cow_mask = np.zeros((480, 640), dtype=np.uint8)
+    # Brown hide (HSV H~13) with a pale glare patch as a distractor
+    cv2.rectangle(img, (60, 60), (580, 400), (40, 80, 130), thickness=-1)
+    cv2.rectangle(cow_mask, (60, 60), (580, 400), 255, thickness=-1)
+    cv2.circle(img, center=(140, 120), radius=30, color=(200, 210, 220), thickness=-1)
+
+    # Large shaded dark-yellow sticker (H~23, V~92: too dark for pale-yellow range) + red crosshair
+    cx, cy, r = 360, 230, 45
+    cv2.circle(img, center=(cx, cy), radius=r, color=(0, 70, 92), thickness=-1)
+    cv2.line(img, (cx - r - 8, cy), (cx + r + 8, cy), color=(20, 20, 210), thickness=9)
+    cv2.line(img, (cx, cy - r - 8), (cx, cy + r + 8), color=(20, 20, 210), thickness=9)
+
+    res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=10.0, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.center_xy is not None
+    assert res.center_xy[0] == pytest.approx(float(cx), abs=3.0)
+    assert res.center_xy[1] == pytest.approx(float(cy), abs=3.0)
+    assert res.radius_px == pytest.approx(float(r), abs=3.5)

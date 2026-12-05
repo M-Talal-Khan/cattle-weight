@@ -367,6 +367,12 @@ def detect_sticker(
         m_yellow = cv2.inRange(
             hsv, np.array((16, 28, 100), dtype=np.uint8), np.array((54, 255, 255), dtype=np.uint8)
         )
+        # Recommended field sticker: dark/golden yellow (H~20-34, highly saturated) which stays
+        # saturated in shade (V down to ~70) where pale yellow washes out; brown hide is H<18.
+        m_dark_yellow = cv2.inRange(
+            hsv, np.array((19, 120, 70), dtype=np.uint8), np.array((36, 255, 255), dtype=np.uint8)
+        )
+        m_yellow = cv2.bitwise_or(m_yellow, m_dark_yellow)
         m_yellow_reg = cv2.bitwise_and(m_yellow, work_region)
         m_hsv_reg = cv2.bitwise_and(hsv_mask, work_region)
         tier1_masks = [
