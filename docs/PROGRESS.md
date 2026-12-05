@@ -15,10 +15,11 @@ Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deployi
 - **Flutter App (`app/`):** `CattleWeight` (`com.talal.cattleweight`) scaffolded & tested
 
 ## In progress
-- Model Deployment & Auth/Flutter: exact next step: download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` (+ `regression_results.csv`, `seg_eval.csv`) from Kaggle into `models/`, verify real pipeline in Docker, and build User Management & Auth + Flutter screens
+- Custom Cattle & Batch Testing (`07_demo_test.ipynb` + `08_custom_image_test.ipynb`), then Model Deployment + 2-Step Sticker Verification App Flow (`"Calculating dimensions..."` -> user approves yellow sticker detection -> predict weight) + User Auth
 
 ## Blockers / open questions
-- Waiting for Talal to drop the downloaded Kaggle artifacts into `models/` and confirm self-hosted FastAPI JWT + PostgreSQL Auth vs. external provider
+- Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`
 
 ## Notes for the next session
+- **Mandatory App UX Requirement:** When building/updating the Flutter app & FastAPI endpoints, Step 1 MUST show a loader saying **`"Calculating dimensions..."`**, display the **sticker-detected preview image**, and ask the user to **approve the yellow sticker detection** before running final weight prediction!
 - Set `INSTALL_ML=true` in `.env` before `docker compose up --build -d` once `.pt` and `.joblib` files are placed in `models/`.

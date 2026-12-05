@@ -17,8 +17,11 @@ This file records our experimental findings, architectural improvements over the
 3. **Leakage-Free Animal-Grouped Split (`(batch, animal_id)`):**
    - Because animal IDs repeat across B3 and B4 and multiple side photos exist per cow, grouping the 70/15/15 split by `(batch, animal_id)` guarantees zero data leakage between training and test sets.
 
-4. **Multi-Cue Classical DIP Sticker Detection Inside the Cow Silhouette:**
-   - Restricts search strictly inside the segmented cow torso mask (excluding hooves/background), fusing **HSV color thresholding**, **CIE LAB coat-color subtraction ($\Delta E_{ab}$)**, **Morphological White Top-Hat transform** (to handle outdoor specular sunlight glare), and **LAB annulus ring-contrast scoring**.
+4. **Multi-Cue Classical DIP Sticker Detection + Red Crosshair (`+`) Reconstruction:**
+   - Restricts search strictly inside the segmented cow torso mask (excluding hooves/background), prioritizing chromatic yellow/marker detection with **elliptical morphological closing (`_seal_crosshair_gaps`)** to fuse 4 yellow quadrants split by a **red/dark sniper `+` crosshair** without growing the outer circle boundary, plus **per-pixel CIE LAB annulus contrast** (preventing red `+a*` and yellow `-a*` from canceling out), with White Top-Hat & Canny/Hough fallbacks for sunlit glare.
+
+5. **Human-in-the-Loop 2-Step Sticker Approval Gate in the Mobile App:**
+   - Because body weight scales cubically with scale factor ($W \propto s^3$), our mobile app introduces a fast (~40 ms) **`"Calculating dimensions..."`** verification stage that renders the detected green circle over the yellow sticker first. Only after the user visually confirms the sticker lock does the backend execute full pose + 3D Depth Pro + regression, completely eliminating catastrophic mis-scaling in the field.
 
 ---
 

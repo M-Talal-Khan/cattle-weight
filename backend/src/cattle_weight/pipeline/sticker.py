@@ -97,7 +97,26 @@ def _annulus_lab_contrast(
     sub_lab = lab_img[y1:y2, x1:x2].astype(np.float64)
     mean_in = np.mean(sub_lab[inner_mask], axis=0)
     mean_out = np.mean(sub_lab[ring_mask], axis=0)
-    return float(np.linalg.norm(mean_in - mean_out))
+    # Per-pixel LAB distance avoids cancellation when a red crosshair (+) sits on a yellow disc.
+    per_px_dist = float(np.mean(np.linalg.norm(sub_lab[inner_mask] - mean_out, axis=1)))
+    return max(float(np.linalg.norm(mean_in - mean_out)), per_px_dist)
+
+
+def _seal_crosshair_gaps(binary_mask: np.ndarray, close_size: int = 19) -> np.ndarray:
+    """Bridge internal crosshairs (+, text, glare lines) splitting a sticker into wedges.
+
+    Drops tiny isolated specks (<12 px) first so noise never merges, then applies an
+    elliptical morphological closing (`dilate` + `erode`) which fuses adjacent sticker
+    quadrants across a red/dark crosshair without expanding the outer circle boundary.
+    """
+    mask_u8 = (binary_mask > 0).astype(np.uint8) * 255
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask_u8, connectivity=8)
+    filtered = np.zeros_like(mask_u8)
+    for lbl in range(1, num_labels):
+        if stats[lbl, cv2.CC_STAT_AREA] >= 12:
+            filtered[labels == lbl] = 255
+    k_bridge = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close_size, close_size))
+    return cv2.morphologyEx(filtered, cv2.MORPH_CLOSE, k_bridge)
 
 
 def detect_sticker_from_mask(
@@ -293,9 +312,9 @@ def detect_sticker(
 
     if hsv_ranges is None:
         hsv_ranges = [
-            ((22, 35, 140), (50, 255, 255)),
-            ((0, 145, 140), (21, 255, 255)),
-            ((165, 145, 140), (179, 255, 255)),
+            ((18, 28, 105), (52, 255, 255)),
+            ((0, 175, 130), (17, 255, 255)),
+            ((166, 145, 130), (179, 255, 255)),
         ]
 
     hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
@@ -306,62 +325,83 @@ def detect_sticker(
         part = cv2.inRange(hsv, np.array(lower, dtype=np.uint8), np.array(upper, dtype=np.uint8))
         hsv_mask = cv2.bitwise_or(hsv_mask, part)
 
-    candidate_masks: list[np.ndarray] = []
+    def _pick_best(
+        masks: list[np.ndarray],
+        *,
+        max_area_override: float | None = eff_max_area,
+        circ_floor: float = min_circularity,
+    ) -> StickerDetection:
+        best_res = StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
+        best_rnk = -1.0
+        for cmask in masks:
+            cand = detect_sticker_from_mask(
+                cmask,
+                user_sticker_cm=user_sticker_cm,
+                training_sticker_cm=training_sticker_cm,
+                min_area_px=eff_min_area,
+                max_area_px=max_area_override,
+                min_circularity=circ_floor,
+                lab_img=lab if work_region is not None else None,
+                valid_region=work_region,
+            )
+            if cand.found and cand.center_xy is not None:
+                contrast = (
+                    _annulus_lab_contrast(
+                        lab, cand.center_xy[0], cand.center_xy[1], cand.radius_px, work_region
+                    )
+                    if work_region is not None
+                    else math.log1p(cand.area_px)
+                )
+                rnk = (cand.circularity**2) * contrast
+                if rnk > best_rnk:
+                    best_rnk = rnk
+                    best_res = cand
+        return best_res
+
     if work_region is not None and int(np.count_nonzero(work_region)) > 500:
         reg_bool = work_region > 0
-        # Cue 1: HSV mask restricted to cow body
-        m_hsv = cv2.bitwise_and(hsv_mask, work_region)
-        candidate_masks.append(m_hsv)
-
-        # Cue 2: Chromatic coat-color subtraction in CIE LAB (Delta-ab from median hide color)
-        med_a = float(np.median(lab[:, :, 1][reg_bool]))
-        med_b = float(np.median(lab[:, :, 2][reg_bool]))
-        delta_ab = np.hypot(
-            lab[:, :, 1].astype(np.float32) - med_a,
-            lab[:, :, 2].astype(np.float32) - med_b,
+        cow_px = float(np.count_nonzero(reg_bool))
+        # Tier 1: Chromatic yellow/marker masks with crosshair-gap bridging (preferred)
+        max_r_est = math.sqrt((eff_max_area or 3600.0) / math.pi)
+        bridge_k = max(19, min(33, int(round(max_r_est * 0.72)) | 1))
+        m_yellow = cv2.inRange(
+            hsv, np.array((16, 28, 100), dtype=np.uint8), np.array((54, 255, 255), dtype=np.uint8)
         )
-        p96_ab = max(12.0, float(np.percentile(delta_ab[reg_bool], 96)))
-        m_chroma = ((delta_ab >= p96_ab) & reg_bool).astype(np.uint8) * 255
-        candidate_masks.append(m_chroma)
+        m_yellow_reg = cv2.bitwise_and(m_yellow, work_region)
+        m_hsv_reg = cv2.bitwise_and(hsv_mask, work_region)
+        tier1_masks = [
+            m_yellow_reg,
+            _seal_crosshair_gaps(m_yellow_reg, close_size=bridge_k),
+            m_hsv_reg,
+            _seal_crosshair_gaps(m_hsv_reg, close_size=bridge_k),
+        ]
+        result = _pick_best(tier1_masks, max_area_override=eff_max_area, circ_floor=0.70)
 
-        # Cue 3: Morphological White Top-Hat on L channel (catches sunlit pale/glared stickers)
-        max_d = max(21, int(round(2.4 * math.sqrt((eff_max_area or 2500.0) / math.pi))) | 1)
-        th_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max_d, max_d))
-        tophat = cv2.morphologyEx(lab[:, :, 0], cv2.MORPH_TOPHAT, th_kernel)
-        p96_th = max(14.0, float(np.percentile(tophat[reg_bool], 96)))
-        m_tophat = ((tophat >= p96_th) & reg_bool).astype(np.uint8) * 255
-        candidate_masks.append(m_tophat)
-        candidate_masks.append(cv2.bitwise_or(m_hsv, m_tophat))
-    else:
-        candidate_masks.append(hsv_mask)
-
-    best_result = StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
-    best_rank = -1.0
-    for cmask in candidate_masks:
-        cand = detect_sticker_from_mask(
-            cmask,
-            user_sticker_cm=user_sticker_cm,
-            training_sticker_cm=training_sticker_cm,
-            min_area_px=eff_min_area,
-            max_area_px=eff_max_area,
-            min_circularity=min_circularity,
-            lab_img=lab if work_region is not None else None,
-            valid_region=work_region,
-        )
-        if cand.found and cand.center_xy is not None:
-            contrast = (
-                _annulus_lab_contrast(
-                    lab, cand.center_xy[0], cand.center_xy[1], cand.radius_px, work_region
-                )
-                if work_region is not None
-                else math.log1p(cand.area_px)
+        # Tier 2: Sunlit/bleached fallback (top 1.8% Top-Hat & Coat-DeltaE) only if Tier 1 misses
+        if not result.found:
+            med_a = float(np.median(lab[:, :, 1][reg_bool]))
+            med_b = float(np.median(lab[:, :, 2][reg_bool]))
+            delta_ab = np.hypot(
+                lab[:, :, 1].astype(np.float32) - med_a,
+                lab[:, :, 2].astype(np.float32) - med_b,
             )
-            rank = (cand.circularity**2) * contrast
-            if rank > best_rank:
-                best_rank = rank
-                best_result = cand
+            p98_ab = max(14.0, float(np.percentile(delta_ab[reg_bool], 98.2)))
+            m_chroma = ((delta_ab >= p98_ab) & reg_bool).astype(np.uint8) * 255
 
-    result = best_result
+            max_d = max(21, int(round(2.2 * math.sqrt((cow_px * 0.03) / math.pi))) | 1)
+            th_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max_d, max_d))
+            tophat = cv2.morphologyEx(lab[:, :, 0], cv2.MORPH_TOPHAT, th_kernel)
+            p98_th = max(16.0, float(np.percentile(tophat[reg_bool], 98.2)))
+            m_tophat = ((tophat >= p98_th) & reg_bool).astype(np.uint8) * 255
+
+            glare_cap = min(eff_max_area or cow_px, cow_px * 0.032)
+            result = _pick_best(
+                [_seal_crosshair_gaps(m_chroma, 15), _seal_crosshair_gaps(m_tophat, 15)],
+                max_area_override=glare_cap,
+                circ_floor=min_circularity,
+            )
+    else:
+        result = _pick_best([hsv_mask, _seal_crosshair_gaps(hsv_mask, 19)])
     if not result.found and use_hough_fallback:
         min_r_hough = max(8, int(math.sqrt(eff_min_area / math.pi)))
         max_r_hough = (

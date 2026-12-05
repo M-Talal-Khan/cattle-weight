@@ -122,3 +122,20 @@ def test_pipeline_raises_sticker_cow_and_multiple_cow_errors() -> None:
     with pytest.raises(PipelineError) as exc_multi:
         p_two_cows.predict_image(img, sticker_diameter_cm=4.4)
     assert exc_multi.value.code == "MULTIPLE_COWS"
+
+
+def test_detect_sticker_preview_then_approved_predict() -> None:
+    img, mask, kpts = _synthetic_scene()
+    bundle = _fit_dummy_bundle(mask, kpts)
+    pipeline = CattleWeightPipeline(
+        seg_predictor=lambda _: [(mask, (80.0, 90.0, 360.0, 230.0))],
+        pose_predictor=lambda _img, _bbox: kpts,
+        bundle=bundle,
+    )
+    preview = pipeline.detect_sticker_preview(img, sticker_diameter_cm=4.4)
+    assert preview.sticker["found"] is True
+    assert is_valid_png_base64(preview.preview_png_base64)
+
+    out = pipeline.predict_image(img, sticker_diameter_cm=4.4, verified_sticker=preview.sticker_obj)
+    assert out.weight_kg > 50.0
+    assert out.sticker["radius_px"] == preview.sticker["radius_px"]

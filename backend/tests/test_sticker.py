@@ -88,3 +88,25 @@ def test_detect_sticker_finds_pale_glared_sticker_on_tan_cow_via_tophat() -> Non
     res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=4.4, training_sticker_cm=4.4)
     assert res.found is True
     assert res.radius_px == pytest.approx(22.0, abs=2.5)
+
+
+def test_detect_sticker_yellow_circle_with_red_sniper_crosshair() -> None:
+    img = np.zeros((400, 560, 3), dtype=np.uint8)
+    cow_mask = np.zeros((400, 560), dtype=np.uint8)
+    # Brown cow body + bright shoulder glare spot that must NOT distract from yellow+crosshair disc
+    cv2.rectangle(img, (70, 60), (490, 340), (70, 105, 145), thickness=-1)
+    cv2.rectangle(cow_mask, (70, 60), (490, 340), 255, thickness=-1)
+    cv2.circle(img, center=(150, 120), radius=34, color=(190, 200, 210), thickness=-1)
+
+    # Yellow circular sticker (cx=300, cy=180, r=28) cut into 4 wedges by a red sniper + crosshair
+    cx, cy, r = 300, 180, 28
+    cv2.circle(img, center=(cx, cy), radius=r, color=(35, 225, 245), thickness=-1)
+    cv2.line(img, (cx - r - 6, cy), (cx + r + 6, cy), color=(25, 25, 230), thickness=7)
+    cv2.line(img, (cx, cy - r - 6), (cx, cy + r + 6), color=(25, 25, 230), thickness=7)
+
+    res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=5.0, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.center_xy is not None
+    assert res.center_xy[0] == pytest.approx(float(cx), abs=2.0)
+    assert res.center_xy[1] == pytest.approx(float(cy), abs=2.0)
+    assert res.radius_px == pytest.approx(float(r), abs=2.5)

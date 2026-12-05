@@ -22,7 +22,7 @@ from cattle_weight.pipeline.pose_utils import (
     keypoints_array_to_dict,
 )
 from cattle_weight.pipeline.regression import RegressionBundle, load_bundle
-from cattle_weight.pipeline.sticker import detect_sticker
+from cattle_weight.pipeline.sticker import StickerDetection, detect_sticker
 
 # Valid 1x1 transparent PNG so mobile clients can decode the stub overlay safely.
 _STUB_OVERLAY_PNG_BASE64 = (
@@ -37,6 +37,16 @@ class PipelineError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+@dataclass(frozen=True)
+class StickerPreviewOutput:
+    """Fast Step-1 sticker verification payload ('Calculating dimensions...' before predicting)."""
+
+    sticker_obj: StickerDetection
+    sticker: dict[str, float | bool]
+    preview_png_base64: str
+    timing_ms: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -223,12 +233,24 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
         image_bgr: np.ndarray,
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
-        # Predict on full image (matching 03_pose) with conf=0.01 so segmented cows never drop.
+        # Predict on full image (matching 03_pose) with conf=0.01; fallback to padded bbox crop.
         results = model.predict(image_bgr, conf=0.01, verbose=False)
         if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
-            raise PipelineError(
-                "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
-            )
+            h, w = image_bgr.shape[:2]
+            x1, y1, x2, y2 = bbox_xyxy
+            pad_x, pad_y = 0.15 * (x2 - x1), 0.15 * (y2 - y1)
+            cx1, cy1 = max(0, int(x1 - pad_x)), max(0, int(y1 - pad_y))
+            cx2, cy2 = min(w, int(x2 + pad_x)), min(h, int(y2 + pad_y))
+            crop = image_bgr[cy1:cy2, cx1:cx2]
+            c_res = model.predict(crop, conf=0.001, verbose=False) if crop.size > 0 else []
+            if not c_res or c_res[0].keypoints is None or len(c_res[0].keypoints.xy) == 0:
+                raise PipelineError(
+                    "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
+                )
+            pts_xy = c_res[0].keypoints.xy[0].cpu().numpy().copy()
+            pts_xy[:, 0] += float(cx1)
+            pts_xy[:, 1] += float(cy1)
+            return keypoints_array_to_dict(pts_xy)
         best_idx = 0
         if results[0].boxes is not None and len(results[0].boxes.xyxy) > 1:
             boxes = results[0].boxes.xyxy.cpu().numpy()
@@ -314,8 +336,9 @@ class CattleWeightPipeline:
             depth_predictor=depth_predictor,
         )
 
-    def predict_image(self, image_bgr: np.ndarray, sticker_diameter_cm: float) -> PredictionOutput:
-        """Run full single-image weight estimation and return API-ready PredictionOutput."""
+    def _segment_single_cow(
+        self, image_bgr: np.ndarray
+    ) -> tuple[np.ndarray, tuple[float, float, float, float], int]:
         t1 = time.perf_counter()
         instances = self.seg_predictor(image_bgr)
         t_seg = int(round((time.perf_counter() - t1) * 1000))
@@ -324,8 +347,6 @@ class CattleWeightPipeline:
                 "COW_NOT_FOUND",
                 "No cow detected. Take a side view with the whole animal in frame.",
             )
-
-        # Sort cow masks by area; reject if a second large animal (>35% of main area) appears.
         ranked = sorted(instances, key=lambda item: int(np.count_nonzero(item[0])), reverse=True)
         main_mask, main_bbox = ranked[0]
         main_area = int(np.count_nonzero(main_mask))
@@ -336,14 +357,68 @@ class CattleWeightPipeline:
             )
         if len(ranked) > 1 and int(np.count_nonzero(ranked[1][0])) >= 0.35 * main_area:
             raise PipelineError("MULTIPLE_COWS", "Photograph one animal at a time.")
+        return main_mask, main_bbox, t_seg
 
-        # Detect sticker strictly inside the segmented cow silhouette to reject background specks.
+    def detect_sticker_preview(
+        self, image_bgr: np.ndarray, sticker_diameter_cm: float
+    ) -> StickerPreviewOutput:
+        """Step 1 ('Calculating dimensions...'): segment cow & highlight sticker for approval."""
+        main_mask, _bbox, t_seg = self._segment_single_cow(image_bgr)
         t0 = time.perf_counter()
         sticker = detect_sticker(
             image_bgr,
             region_mask=main_mask,
             user_sticker_cm=sticker_diameter_cm,
             training_sticker_cm=self.bundle.training_sticker_cm,
+        )
+        t_sticker = int(round((time.perf_counter() - t0) * 1000))
+        if not sticker.found or sticker.center_xy is None:
+            raise PipelineError(
+                "STICKER_NOT_FOUND",
+                "Sticker not visible. Retake the photo with the sticker facing the camera.",
+            )
+        preview_b64 = _render_overlay_png_base64(
+            image_bgr=image_bgr,
+            cow_mask=main_mask,
+            sticker_center=sticker.center_xy,
+            sticker_radius_px=sticker.radius_px,
+            keypoints={},
+        )
+        return StickerPreviewOutput(
+            sticker_obj=sticker,
+            sticker={
+                "found": True,
+                "center_x": round(sticker.center_xy[0], 2),
+                "center_y": round(sticker.center_xy[1], 2),
+                "radius_px": round(sticker.radius_px, 2),
+                "diameter_px": round(sticker.radius_px * 2.0, 2),
+                "scale_factor": round(sticker.scale_factor, 2),
+            },
+            preview_png_base64=preview_b64,
+            timing_ms={"segmentation": t_seg, "sticker": t_sticker},
+        )
+
+    def predict_image(
+        self,
+        image_bgr: np.ndarray,
+        sticker_diameter_cm: float,
+        *,
+        verified_sticker: StickerDetection | None = None,
+    ) -> PredictionOutput:
+        """Run full single-image weight estimation and return API-ready PredictionOutput."""
+        main_mask, main_bbox, t_seg = self._segment_single_cow(image_bgr)
+
+        # Reuse user-approved sticker if provided; otherwise run DIP sticker detector inside mask.
+        t0 = time.perf_counter()
+        sticker = (
+            verified_sticker
+            if verified_sticker is not None
+            else detect_sticker(
+                image_bgr,
+                region_mask=main_mask,
+                user_sticker_cm=sticker_diameter_cm,
+                training_sticker_cm=self.bundle.training_sticker_cm,
+            )
         )
         t_sticker = int(round((time.perf_counter() - t0) * 1000))
         if not sticker.found:

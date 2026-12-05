@@ -9,7 +9,7 @@ All GPU training and dataset preprocessing run on **Kaggle Notebooks** with the 
 2. In Kaggle, add a Secret named **`GITHUB_TOKEN`** (**Add-ons → Secrets**) and turn **Internet ON**.
 3. Use **Save Version → Save & Run All (Commit)** on each notebook so outputs are permanently saved for downstream notebooks.
 
-## Complete Notebook Reference (`00` → `07`)
+## Complete Notebook Reference (`00` → `08`)
 
 | # | File | Kaggle Name | Accelerator | Inputs to Attach (`+ Add Input`) | Saved Outputs |
 |---|---|---|---|---|---|
@@ -20,7 +20,8 @@ All GPU training and dataset preprocessing run on **Kaggle Notebooks** with the 
 | 4 | [04_depth_pointcloud.ipynb](04_depth_pointcloud.ipynb) | `04-depth-pointcloud` | `GPU T4` | Dataset (`12k~`) + `00-data-split` + `02-yolo-seg` | `pointclouds.zip`, `depth_index.csv`, `sample_depth_maps/` |
 | 5 | [05_features.ipynb](05_features.ipynb) | `05-features` | `GPU T4` | Dataset (`12k~`) + `00` + `01` + `02` + `03` + `04` | `features_pred.csv`, `features_gt.csv` |
 | 6 | [06_regression.ipynb](06_regression.ipynb) | `06-regression` | `None` (CPU) | `05-features` | `regression_bundle.joblib`, `regression_results.csv` |
-| 7 | [07_demo_test.ipynb](07_demo_test.ipynb) | `07-demo-test` | `GPU T4` | Dataset (`12k~`) + `00` + `02` + `03` + `06` | `sample_test_images/*.jpg` + visual predictions |
+| 7 | [07_demo_test.ipynb](07_demo_test.ipynb) | `07-demo-test` | `GPU T4` | Dataset (`12k~`) + `00` + `02` + `03` + `06` | Batch test on `NUM_TEST_IMAGES` unseen cows + MAE summary + `sample_test_images/*.jpg` |
+| 8 | [08_custom_image_test.ipynb](08_custom_image_test.ipynb) | `08-custom-image-test` | `GPU T4` | `02` + `03` + `06` + **your own uploaded cattle photo(s)** | 2-step: sticker preview → approve → predicted weight |
 
 ## Deploying Trained Artifacts Locally
 Download `seg_best.pt`, `pose_best.pt`, and `regression_bundle.joblib` into `models/` (gitignored), set `INSTALL_ML=true` in `.env`, and run `docker compose up --build -d`.
