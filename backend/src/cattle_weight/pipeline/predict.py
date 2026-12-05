@@ -125,19 +125,20 @@ def _render_overlay_png_base64(
     """Render segmentation contour, sticker circle, and anatomical measurements as base64 PNG."""
     canvas = image_bgr.copy()
     mask_bool = cow_mask > 0
-    green_tint = np.zeros_like(canvas)
-    green_tint[:, :] = (0, 200, 0)
-    canvas[mask_bool] = cv2.addWeighted(canvas, 0.72, green_tint, 0.28, 0)[mask_bool]
+    # Cool blue tint (BGR) so the cow's yellow sticker and magenta measurement lines stand out.
+    blue_tint = np.zeros_like(canvas)
+    blue_tint[:, :] = (230, 110, 30)
+    canvas[mask_bool] = cv2.addWeighted(canvas, 0.76, blue_tint, 0.24, 0)[mask_bool]
 
     contours, _ = cv2.findContours(
         mask_bool.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
     )
     if contours:
-        cv2.drawContours(canvas, contours, -1, (0, 255, 0), 2)
+        cv2.drawContours(canvas, contours, -1, (255, 160, 40), 2)
 
     if sticker_center is not None and sticker_radius_px > 0:
         cx, cy = int(round(sticker_center[0])), int(round(sticker_center[1]))
-        cv2.circle(canvas, (cx, cy), max(2, int(round(sticker_radius_px))), (255, 220, 0), 2)
+        cv2.circle(canvas, (cx, cy), max(2, int(round(sticker_radius_px))), (0, 255, 0), 3)
 
     line_pairs = [
         ("front_girth_top", "front_girth_bottom"),
@@ -150,11 +151,17 @@ def _render_overlay_png_base64(
         if a in keypoints and b in keypoints:
             pa = (int(round(keypoints[a][0])), int(round(keypoints[a][1])))
             pb = (int(round(keypoints[b][0])), int(round(keypoints[b][1])))
-            cv2.line(canvas, pa, pb, (0, 215, 255), 2)
+            # Skip drawing misleading lines if Ultralytics zeroed a low-conf keypoint to (0, 0).
+            if pa == (0, 0) or pb == (0, 0):
+                continue
+            cv2.line(canvas, pa, pb, (255, 0, 255), 2)
 
     for pt in keypoints.values():
         px, py = int(round(pt[0])), int(round(pt[1]))
-        cv2.circle(canvas, (px, py), 4, (0, 0, 255), -1)
+        if (px, py) == (0, 0):
+            continue
+        cv2.circle(canvas, (px, py), 5, (255, 255, 255), -1)
+        cv2.circle(canvas, (px, py), 3, (0, 0, 255), -1)
 
     h, w = canvas.shape[:2]
     if w > 800:
