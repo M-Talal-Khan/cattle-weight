@@ -92,7 +92,7 @@ def _annulus_lab_contrast(
         ring_mask = ring_mask & sub_reg
 
     if int(np.count_nonzero(inner_mask)) < 8 or int(np.count_nonzero(ring_mask)) < 8:
-        return 10.0
+        return 12.5
 
     sub_lab = lab_img[y1:y2, x1:x2].astype(np.float64)
     mean_in = np.mean(sub_lab[inner_mask], axis=0)
@@ -285,9 +285,9 @@ def detect_sticker(
         work_region = _fill_outer_silhouette(work_region)
         cow_area = float(np.count_nonzero(work_region))
         if cow_area > 500.0:
-            # Sticker is ~1%-1.6% of torso mask; allow 0.2%-5.5% to reject specks and giant patches.
-            eff_min_area = max(min_area_px, cow_area * 0.0020)
-            eff_max_area = cow_area * 0.055
+            # Sticker is ~1%-1.6% of torso mask; allow 0.15%-9.0% for real & close-up cows.
+            eff_min_area = max(min_area_px, cow_area * 0.0015)
+            eff_max_area = cow_area * 0.09
             erode_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
             work_region = cv2.erode(work_region, erode_k)
 
