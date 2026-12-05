@@ -250,7 +250,7 @@ def detect_sticker(
         part = cv2.inRange(hsv, np.array(lower, dtype=np.uint8), np.array(upper, dtype=np.uint8))
         combined_mask = cv2.bitwise_or(combined_mask, part)
 
-    # Also fuse CIE LAB yellow channel (b* > 142 with bright L > 135) for washed-out yellow stickers.
+    # Fuse CIE LAB yellow channel (b* > 142 with bright L > 135) for glared stickers.
     lab = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
     lab_yellow = cv2.inRange(
         lab, np.array([135, 0, 142], dtype=np.uint8), np.array([255, 255, 255], dtype=np.uint8)

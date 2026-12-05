@@ -216,7 +216,7 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
         image_bgr: np.ndarray,
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
-        # Predict on full image (matching 03_pose training) with lower conf=0.10 to avoid false skips.
+        # Predict on full image (matching 03_pose) with conf=0.10 to avoid false skips.
         results = model.predict(image_bgr, conf=0.10, verbose=False)
         if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
             raise PipelineError(
