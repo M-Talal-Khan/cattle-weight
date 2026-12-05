@@ -237,7 +237,7 @@ def detect_sticker(
             work_region = cv2.erode(work_region, erode_k)
 
     if hsv_ranges is None:
-        # Measured B3/B4 yellow sticker (H=24..48, median 34) + high-sat red/orange (rejects tan fur).
+        # Measured B3/B4 yellow sticker (H=24..48, median 34) + high-sat red/orange.
         hsv_ranges = [
             ((24, 45, 145), (48, 255, 255)),
             ((0, 150, 140), (22, 255, 255)),
