@@ -141,11 +141,11 @@ def _render_overlay_png_base64(
         cv2.circle(canvas, (cx, cy), max(2, int(round(sticker_radius_px))), (0, 255, 0), 3)
 
     line_pairs = [
+        ("withers", "pin_bone"),
+        ("shoulder_bone", "pin_bone"),
         ("front_girth_top", "front_girth_bottom"),
         ("rear_girth_top", "rear_girth_bottom"),
-        ("shoulder_bone", "pin_bone"),
-        ("withers", "height_bottom"),
-        ("pin_bone", "height_bottom"),
+        ("height_top", "height_bottom"),
     ]
     for a, b in line_pairs:
         if a in keypoints and b in keypoints:
@@ -257,6 +257,13 @@ def _build_depth_pro_predictor() -> DepthPredictor:
     def _predict(image_bgr: np.ndarray, cow_mask: np.ndarray) -> tuple[np.ndarray, float]:
         masked_bgr = image_bgr.copy()
         masked_bgr[cow_mask == 0] = 0
+        mask_work = cow_mask
+        h0, w0 = masked_bgr.shape[:2]
+        if w0 > 1024:
+            s_rz = 1024.0 / w0
+            new_wh = (1024, max(1, int(round(h0 * s_rz))))
+            masked_bgr = cv2.resize(masked_bgr, new_wh, interpolation=cv2.INTER_AREA)
+            mask_work = cv2.resize(cow_mask, new_wh, interpolation=cv2.INTER_NEAREST)
         pil_rgb = Image.fromarray(cv2.cvtColor(masked_bgr, cv2.COLOR_BGR2RGB))
         inputs = processor(images=pil_rgb, return_tensors="pt").to(device)
         with torch.inference_mode():
@@ -265,7 +272,13 @@ def _build_depth_pro_predictor() -> DepthPredictor:
             outputs, target_sizes=[(pil_rgb.height, pil_rgb.width)]
         )[0]
         depth_np = post["predicted_depth"].detach().cpu().numpy().astype(np.float32)
-        focal = float(post["focal_length"])
+        if depth_np.shape[:2] != cow_mask.shape[:2]:
+            depth_np = cv2.resize(
+                depth_np, (cow_mask.shape[1], cow_mask.shape[0]), interpolation=cv2.INTER_LINEAR
+            )
+            focal = float(post["focal_length"]) * (cow_mask.shape[1] / float(mask_work.shape[1]))
+        else:
+            focal = float(post["focal_length"])
         return depth_np, focal
 
     return _predict
