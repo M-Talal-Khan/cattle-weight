@@ -1,4 +1,4 @@
-# PowerShell One-Command Local Setup & Launcher for CattleWeight (Windows)
+﻿# PowerShell One-Command Local Setup & Launcher for CattleWeight (Windows)
 # Usage:
 #   .\scripts\setup_local.ps1            # Sets up .env, checks models/, starts Docker stack
 #   .\scripts\setup_local.ps1 -RunWeb    # Also launches Flutter Web in Chrome for laptop demo
@@ -19,7 +19,19 @@ if (-not (Test-Path ".env")) {
     Write-Host "[OK] Created .env from .env.example" -ForegroundColor Green
 }
 
-# 2. Check trained model artifacts in models/
+# 2. Auto-unpack any outer .zip wrappers placed in models/ (never touches .pt files!)
+Get-ChildItem -Path "models" -Filter "*.zip" -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "[INFO] Extracting outer archive $($_.Name) inside models/..." -ForegroundColor Cyan
+    Expand-Archive -Path $_.FullName -DestinationPath "models" -Force
+}
+if ((Test-Path "models\runs\seg\weights\best.pt") -and -not (Test-Path "models\seg_best.pt")) {
+    Copy-Item "models\runs\seg\weights\best.pt" "models\seg_best.pt"
+}
+if ((Test-Path "models\runs\pose\weights\best.pt") -and -not (Test-Path "models\pose_best.pt")) {
+    Copy-Item "models\runs\pose\weights\best.pt" "models\pose_best.pt"
+}
+
+# 3. Check trained model artifacts in models/
 $RequiredModels = @("seg_best.pt", "pose_best.pt", "regression_bundle.joblib")
 $MissingModels = @()
 foreach ($m in $RequiredModels) {
