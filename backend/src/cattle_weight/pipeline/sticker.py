@@ -1,4 +1,12 @@
-"""Classical DIP sticker detection and scale normalization."""
+"""Classical DIP sticker detection and scale normalization.
+
+Uses multi-cue Digital Image Processing inside the segmented cow silhouette:
+1. HSV chromatic thresholding (yellow-green dataset stickers + high-sat markers)
+2. Coat-color subtraction in CIE LAB (chromatic distance from median cow hide)
+3. Morphological White Top-Hat transform on luminance (recovers sunlit/glared stickers)
+4. Geometric filtering (area ratio, solidity, aspect ratio, circularity) + LAB annulus
+   (inner disc vs. surrounding ring) contrast scoring, with Canny + Hough fallback.
+"""
 
 from __future__ import annotations
 
@@ -40,14 +48,56 @@ def _contour_circularity(area: float, perimeter: float) -> float:
 
 
 def _fill_outer_silhouette(mask: np.ndarray) -> np.ndarray:
-    """Fill interior holes of the foreground cow mask so stickers on the flank stay included."""
+    """Fill interior holes of the cow mask and trim lower legs where hooves/ground sit."""
     mask_u8 = (mask > 0).astype(np.uint8) * 255
     contours, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     filled = np.zeros_like(mask_u8)
     if contours:
         largest = max(contours, key=cv2.contourArea)
         cv2.drawContours(filled, [largest], -1, 255, thickness=-1)
+        _, y, _, bh = cv2.boundingRect(largest)
+        # Stickers are placed on the body/flank, never on the bottom 22% (lower legs/hooves).
+        cutoff_y = y + int(round(bh * 0.78))
+        filled[cutoff_y:, :] = 0
     return filled
+
+
+def _annulus_lab_contrast(
+    lab_img: np.ndarray,
+    cx: float,
+    cy: float,
+    radius: float,
+    valid_region: np.ndarray | None,
+) -> float:
+    """Measure CIE LAB contrast between the candidate disc and its immediate outer ring."""
+    h, w = lab_img.shape[:2]
+    icx, icy = int(round(cx)), int(round(cy))
+    r_in = max(2, int(round(radius * 0.85)))
+    r_out_inner = max(r_in + 2, int(round(radius * 1.18)))
+    r_out_outer = max(r_out_inner + 3, int(round(radius * 1.65)))
+
+    y1 = max(0, icy - r_out_outer)
+    y2 = min(h, icy + r_out_outer + 1)
+    x1 = max(0, icx - r_out_outer)
+    x2 = min(w, icx + r_out_outer + 1)
+    if y2 <= y1 or x2 <= x1:
+        return 0.0
+
+    yy, xx = np.ogrid[y1:y2, x1:x2]
+    dist_sq = (xx - cx) ** 2 + (yy - cy) ** 2
+    inner_mask = dist_sq <= (r_in**2)
+    ring_mask = (dist_sq >= (r_out_inner**2)) & (dist_sq <= (r_out_outer**2))
+    if valid_region is not None:
+        sub_reg = valid_region[y1:y2, x1:x2] > 0
+        ring_mask = ring_mask & sub_reg
+
+    if int(np.count_nonzero(inner_mask)) < 8 or int(np.count_nonzero(ring_mask)) < 8:
+        return 10.0
+
+    sub_lab = lab_img[y1:y2, x1:x2].astype(np.float64)
+    mean_in = np.mean(sub_lab[inner_mask], axis=0)
+    mean_out = np.mean(sub_lab[ring_mask], axis=0)
+    return float(np.linalg.norm(mean_in - mean_out))
 
 
 def detect_sticker_from_mask(
@@ -58,8 +108,10 @@ def detect_sticker_from_mask(
     min_area_px: float = 50.0,
     max_area_px: float | None = None,
     min_circularity: float = 0.65,
+    lab_img: np.ndarray | None = None,
+    valid_region: np.ndarray | None = None,
 ) -> StickerDetection:
-    """Detect the best circular sticker blob from a precomputed binary mask."""
+    """Detect the best circular sticker blob from a binary mask."""
     mask_u8 = (binary_mask > 0).astype(np.uint8) * 255
     k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
@@ -78,42 +130,40 @@ def detect_sticker_from_mask(
         if raw_area < min_area_px or raw_area > area_cap:
             continue
         x, y, w, h = cv2.boundingRect(contour)
-        if h == 0 or not (0.50 <= (w / float(h)) <= 2.0):
+        if h == 0 or not (0.55 <= (w / float(h)) <= 1.80):
             continue
 
-        # Use convex hull to heal edge notches caused by specular sunlight glare on the sticker.
         hull = cv2.convexHull(contour)
         hull_area = float(cv2.contourArea(hull))
-        if hull_area <= 0 or (raw_area / hull_area) < 0.72:
+        if hull_area <= 0 or hull_area > area_cap or (raw_area / hull_area) < 0.74:
             continue
         perimeter = float(cv2.arcLength(hull, closed=True))
         circ = _contour_circularity(hull_area, perimeter)
         if circ < min_circularity:
             continue
 
-        # Combine circularity with log-area so a real sticker beats tiny circular noise specks.
-        score = (circ**2) * math.log1p(hull_area)
+        moments = cv2.moments(hull)
+        if moments["m00"] > 0:
+            cx = float(moments["m10"] / moments["m00"])
+            cy = float(moments["m01"] / moments["m00"])
+        else:
+            cx, cy = x + w / 2.0, y + h / 2.0
+        radius_px = math.sqrt(hull_area / math.pi)
+
+        if lab_img is not None:
+            contrast = _annulus_lab_contrast(lab_img, cx, cy, radius_px, valid_region)
+            if contrast < 12.0:
+                continue
+            score = (circ**2) * contrast
+        else:
+            score = (circ**2) * math.log1p(hull_area)
+
         if score > best_score:
-            moments = cv2.moments(hull)
-            if moments["m00"] > 0:
-                cx = float(moments["m10"] / moments["m00"])
-                cy = float(moments["m01"] / moments["m00"])
-            else:
-                cx, cy = x + w / 2.0, y + h / 2.0
-            radius_px = math.sqrt(hull_area / math.pi)
             best_score = score
             best_data = ((cx, cy), radius_px, hull_area, circ)
 
     if best_data is None:
-        return StickerDetection(
-            found=False,
-            center_xy=None,
-            radius_px=0.0,
-            area_px=0.0,
-            circularity=0.0,
-            scale_factor=0.0,
-            method="none",
-        )
+        return StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
 
     center_xy, radius_px, area, circ = best_data
     target_r = compute_target_radius_px(user_sticker_cm, training_sticker_cm)
@@ -158,7 +208,10 @@ def _hough_fallback(
     if circles is None or len(circles[0]) == 0:
         return StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
 
-    for cand in circles[0]:
+    lab_img = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
+    best_cand: tuple[float, float, float] | None = None
+    best_contrast = -1.0
+    for cand in circles[0][:8]:
         cx, cy, r = (float(v) for v in cand)
         ix, iy = int(round(cx)), int(round(cy))
         if region_mask is not None:
@@ -166,18 +219,25 @@ def _hough_fallback(
                 continue
             if region_mask[iy, ix] == 0:
                 continue
-        target_r = compute_target_radius_px(user_sticker_cm, training_sticker_cm)
-        return StickerDetection(
-            found=True,
-            center_xy=(cx, cy),
-            radius_px=r,
-            area_px=math.pi * r * r,
-            circularity=1.0,
-            scale_factor=target_r / r,
-            method="hough",
-        )
+        contrast = _annulus_lab_contrast(lab_img, cx, cy, r, region_mask)
+        if contrast > best_contrast:
+            best_contrast = contrast
+            best_cand = (cx, cy, r)
 
-    return StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
+    if best_cand is None:
+        return StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
+
+    cx, cy, r = best_cand
+    target_r = compute_target_radius_px(user_sticker_cm, training_sticker_cm)
+    return StickerDetection(
+        found=True,
+        center_xy=(cx, cy),
+        radius_px=r,
+        area_px=math.pi * r * r,
+        circularity=1.0,
+        scale_factor=target_r / r,
+        method="hough",
+    )
 
 
 def detect_sticker(
@@ -192,12 +252,7 @@ def detect_sticker(
     use_hough_fallback: bool = True,
     max_work_dim: int = 1024,
 ) -> StickerDetection:
-    """Detect a circular reference sticker in a BGR image and compute scale factor s.
-
-    When `region_mask` (the segmented cow mask) is supplied, search is restricted strictly to
-    the interior of the cow silhouette with area bounds proportional to cow area (0.12%–6%),
-    eliminating background leaves/tags and specular glare fragmentation.
-    """
+    """Detect a circular reference sticker in a BGR image and compute scale factor s."""
     if image_bgr.ndim != 3 or image_bgr.shape[2] != 3:
         raise ValueError("Expected BGR image with shape (H, W, 3).")
 
@@ -230,45 +285,90 @@ def detect_sticker(
         work_region = _fill_outer_silhouette(work_region)
         cow_area = float(np.count_nonzero(work_region))
         if cow_area > 500.0:
-            # Dataset stickers are ~1.0%-1.5% of cow mask area; allow generous 0.12%-6.5% band.
-            eff_min_area = max(min_area_px, cow_area * 0.0012)
-            eff_max_area = cow_area * 0.065
-            erode_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+            # Sticker is ~1%-1.6% of torso mask; allow 0.2%-5.5% to reject specks and giant patches.
+            eff_min_area = max(min_area_px, cow_area * 0.0020)
+            eff_max_area = cow_area * 0.055
+            erode_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
             work_region = cv2.erode(work_region, erode_k)
 
     if hsv_ranges is None:
-        # Measured B3/B4 yellow sticker (H=24..48, median 34) + high-sat red/orange.
         hsv_ranges = [
-            ((24, 45, 145), (48, 255, 255)),
-            ((0, 150, 140), (22, 255, 255)),
-            ((165, 150, 140), (179, 255, 255)),
+            ((22, 35, 140), (50, 255, 255)),
+            ((0, 145, 140), (21, 255, 255)),
+            ((165, 145, 140), (179, 255, 255)),
         ]
 
     hsv = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2HSV)
-    combined_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
+    lab = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2LAB)
+
+    hsv_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
     for lower, upper in hsv_ranges:
         part = cv2.inRange(hsv, np.array(lower, dtype=np.uint8), np.array(upper, dtype=np.uint8))
-        combined_mask = cv2.bitwise_or(combined_mask, part)
+        hsv_mask = cv2.bitwise_or(hsv_mask, part)
 
-    if work_region is not None:
-        combined_mask = cv2.bitwise_and(combined_mask, work_region)
+    candidate_masks: list[np.ndarray] = []
+    if work_region is not None and int(np.count_nonzero(work_region)) > 500:
+        reg_bool = work_region > 0
+        # Cue 1: HSV mask restricted to cow body
+        m_hsv = cv2.bitwise_and(hsv_mask, work_region)
+        candidate_masks.append(m_hsv)
 
-    min_r_hough = max(8, int(math.sqrt(eff_min_area / math.pi)))
-    max_r_hough = (
-        min(150, max(min_r_hough + 5, int(math.sqrt(eff_max_area / math.pi))))
-        if eff_max_area is not None
-        else 150
-    )
+        # Cue 2: Chromatic coat-color subtraction in CIE LAB (Delta-ab from median hide color)
+        med_a = float(np.median(lab[:, :, 1][reg_bool]))
+        med_b = float(np.median(lab[:, :, 2][reg_bool]))
+        delta_ab = np.hypot(
+            lab[:, :, 1].astype(np.float32) - med_a,
+            lab[:, :, 2].astype(np.float32) - med_b,
+        )
+        p96_ab = max(12.0, float(np.percentile(delta_ab[reg_bool], 96)))
+        m_chroma = ((delta_ab >= p96_ab) & reg_bool).astype(np.uint8) * 255
+        candidate_masks.append(m_chroma)
 
-    result = detect_sticker_from_mask(
-        combined_mask,
-        user_sticker_cm=user_sticker_cm,
-        training_sticker_cm=training_sticker_cm,
-        min_area_px=eff_min_area,
-        max_area_px=eff_max_area,
-        min_circularity=min_circularity,
-    )
+        # Cue 3: Morphological White Top-Hat on L channel (catches sunlit pale/glared stickers)
+        max_d = max(21, int(round(2.4 * math.sqrt((eff_max_area or 2500.0) / math.pi))) | 1)
+        th_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max_d, max_d))
+        tophat = cv2.morphologyEx(lab[:, :, 0], cv2.MORPH_TOPHAT, th_kernel)
+        p96_th = max(14.0, float(np.percentile(tophat[reg_bool], 96)))
+        m_tophat = ((tophat >= p96_th) & reg_bool).astype(np.uint8) * 255
+        candidate_masks.append(m_tophat)
+        candidate_masks.append(cv2.bitwise_or(m_hsv, m_tophat))
+    else:
+        candidate_masks.append(hsv_mask)
+
+    best_result = StickerDetection(False, None, 0.0, 0.0, 0.0, 0.0, "none")
+    best_rank = -1.0
+    for cmask in candidate_masks:
+        cand = detect_sticker_from_mask(
+            cmask,
+            user_sticker_cm=user_sticker_cm,
+            training_sticker_cm=training_sticker_cm,
+            min_area_px=eff_min_area,
+            max_area_px=eff_max_area,
+            min_circularity=min_circularity,
+            lab_img=lab if work_region is not None else None,
+            valid_region=work_region,
+        )
+        if cand.found and cand.center_xy is not None:
+            contrast = (
+                _annulus_lab_contrast(
+                    lab, cand.center_xy[0], cand.center_xy[1], cand.radius_px, work_region
+                )
+                if work_region is not None
+                else math.log1p(cand.area_px)
+            )
+            rank = (cand.circularity**2) * contrast
+            if rank > best_rank:
+                best_rank = rank
+                best_result = cand
+
+    result = best_result
     if not result.found and use_hough_fallback:
+        min_r_hough = max(8, int(math.sqrt(eff_min_area / math.pi)))
+        max_r_hough = (
+            min(150, max(min_r_hough + 5, int(math.sqrt(eff_max_area / math.pi))))
+            if eff_max_area is not None
+            else 150
+        )
         result = _hough_fallback(
             work_bgr,
             region_mask=work_region,

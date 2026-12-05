@@ -74,3 +74,17 @@ def test_detect_sticker_ignores_background_speck_when_region_mask_provided() -> 
     res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=4.4, training_sticker_cm=4.4)
     assert res.found is True
     assert res.radius_px == pytest.approx(24.0, abs=2.5)
+
+
+def test_detect_sticker_finds_pale_glared_sticker_on_tan_cow_via_tophat() -> None:
+    img = np.zeros((360, 480, 3), dtype=np.uint8)
+    cow_mask = np.zeros((360, 480), dtype=np.uint8)
+    # Warm tan/brown cow hide (BGR 110, 140, 175 -> HSV H~15, S~95)
+    cv2.rectangle(img, (80, 70), (410, 300), (110, 140, 175), thickness=-1)
+    cv2.rectangle(cow_mask, (80, 70), (410, 300), 255, thickness=-1)
+    # Pale washed-out sunlit yellow-white sticker (low HSV saturation S<18, bright V=242)
+    cv2.circle(img, center=(240, 160), radius=22, color=(215, 240, 242), thickness=-1)
+
+    res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=4.4, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.radius_px == pytest.approx(22.0, abs=2.5)
