@@ -65,3 +65,7 @@ This file records our experimental findings, architectural improvements over the
   - *Dark/golden yellow:* stays saturated in shade (pale yellow washes out to white) and is hue-separated from brown hide (H~20-34 vs H<18 in OpenCV HSV).
   - *Stiff/rigid backing:* a flexible sticker bends around the curved flank and projects as a squashed ellipse with smaller visible area -> radius under-estimated -> scale and weight over-estimated. A rigid disc stays a flat, true circle.
   - *Red crosshair:* marks the centre for the user; the detector bridges the 4 yellow quadrants with morphological closing.
+- **End-to-end single-image test (`07-demo-test`, 50 unseen B3 test photos, production pipeline, photos resized to 1280 px like a phone upload):**
+  - Mean error **28.66 kg**, median error **24.20 kg**, min 0.10 kg, max 179.20 kg (2 further photos skipped: no keypoints/sticker).
+  - The single 179 kg case comes from the one wrong sticker lock; removing it gives mean ~ **25.6 kg**, matching the offline benchmark (LASSO 24.27 kg, B3 test, no outliers). The median (24.2 kg) is robust to that outlier and confirms this.
+  - *Viva point:* this one failure is exactly why the app has the **2-step sticker approval** ("Calculating dimensions..." -> user confirms the green circle -> predict); a farmer would reject that photo and retake it instead of getting a 179 kg error.
