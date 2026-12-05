@@ -13,6 +13,41 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     database: str
+    mode: str = "stub"
+
+
+class RegisterRequest(BaseModel):
+    """Payload to register a new user account."""
+
+    email: str = Field(min_length=3, max_length=255)
+    full_name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=6, max_length=72)
+
+
+class LoginRequest(BaseModel):
+    """Payload to sign in with email and password."""
+
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=72)
+
+
+class UserRead(BaseModel):
+    """Serialized public user profile."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    full_name: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    """JWT token and user profile returned on register or login."""
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
 
 
 class StickerInfo(BaseModel):
@@ -21,6 +56,27 @@ class StickerInfo(BaseModel):
     found: bool
     radius_px: float
     scale_factor: float
+
+
+class StickerPreviewInfo(BaseModel):
+    """Detailed Step-1 sticker coordinates for approval & pass-through to Step 2."""
+
+    found: bool
+    center_x: float
+    center_y: float
+    radius_px: float
+    diameter_px: float
+    scale_factor: float
+
+
+class StickerPreviewResponse(BaseModel):
+    """Response for POST /api/v1/predict/sticker-preview ('Calculating dimensions...')."""
+
+    sticker: StickerPreviewInfo
+    preview_png_base64: str
+    zoom_png_base64: str
+    timing_ms: dict[str, int]
+    mode: str
 
 
 class MeasurementsCm(BaseModel):
@@ -56,6 +112,12 @@ class PredictResponse(BaseModel):
     model_version: str
 
 
+class MeasurementUpdate(BaseModel):
+    """Payload for PATCH /api/v1/measurements/{id} to record real scale weight."""
+
+    actual_kg: float = Field(gt=0.0, le=2500.0)
+
+
 class AnimalCreate(BaseModel):
     """Payload to register a new animal."""
 
@@ -79,7 +141,7 @@ class MeasurementRead(BaseModel):
 
 
 class AnimalRead(BaseModel):
-    """Serialized animal summary."""
+    """Serialized animal summary with latest weight roll-up."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -87,6 +149,9 @@ class AnimalRead(BaseModel):
     tag: str
     breed: str | None
     created_at: datetime
+    latest_weight_kg: float | None = None
+    measurement_count: int = 0
+    latest_measured_at: datetime | None = None
 
 
 class AnimalDetailRead(AnimalRead):

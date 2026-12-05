@@ -14,13 +14,15 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "Cattle Weight API"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     database_url: str = "postgresql+psycopg://cattle:cattle_dev_password@db:5432/cattle_weight"
     upload_dir: Path = Path("/app/uploads")
     models_dir: Path = Path("/app/models")
     max_upload_mb: int = 10
     default_training_sticker_cm: float = 4.4
     model_version: str = "stub_v0"
+    jwt_secret_key: str = "dev-only-cattle-weight-jwt-secret-key-2026"
+    jwt_expire_minutes: int = 10080  # 7 days
 
 
 @lru_cache

@@ -11,11 +11,11 @@ Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deployi
   - `04-depth-pointcloud`: Masked Apple Depth Pro 3D point clouds (`pointclouds.zip`)
   - `05-features`: Full 102-feature extraction (`features_pred.csv`, `features_gt.csv`)
   - `06-regression`: NMI filtering + all 5 report experiments + `regression_bundle.joblib`
-- **Backend & DIP/ML Pipeline:** 26/26 `pytest` tests + `ruff` clean
-- **Flutter App (`app/`):** `CattleWeight` (`com.talal.cattleweight`) scaffolded & tested
+- **Backend & DIP/ML Pipeline:** 32/32 `pytest` tests + `ruff` clean; includes `users` table, bcrypt + JWT Auth (`/auth/register`, `/login`, `/me`), per-user animal/measurement isolation, 2-step sticker preview (`POST /api/v1/predict/sticker-preview`), verified prediction, actual-weight `PATCH`, and CORS.
+- **Unified Apple HIG Flutter App (`app/` — Laptop Web + Android Mobile):** Light/Dark Apple HIG theme (no green), `AppLogo` placeholder (`app/lib/widgets/app_logo.dart`), Auth screen, Herd Overview + Animal Detail history, 2-step Weigh flow (`"Calculating dimensions..."` -> green sticker ring & zoomed lock approval -> Weight Result with `AI Overlay | Original` toggle & latency breakdown), Sticker Guide, Settings, and `scripts/setup_local.ps1` / `.sh`.
 
 ## In progress
-- Custom Cattle & Batch Testing (`07_demo_test.ipynb` + `08_custom_image_test.ipynb`), then Model Deployment + 2-Step Sticker Verification App Flow (`"Calculating dimensions..."` -> user approves yellow sticker detection -> predict weight) + User Auth
+- Local Model Deployment & Live Demo Verification: exact next step: download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` from Kaggle into `models/`, run `.\scripts\setup_local.ps1 -RunWeb`, and test live end-to-end weighing in Chrome / Android.
 
 ## Blockers / open questions
 - Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from functools import lru_cache
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -20,11 +20,27 @@ def get_engine(database_url: str | None = None) -> Engine:
     return create_engine(url, echo=False, pool_pre_ping=True, connect_args=connect_args)
 
 
+def _upgrade_legacy_columns(target_engine: Engine) -> None:
+    """Ensure Phase-1 user_id columns exist when upgrading an older local DB volume."""
+    inspector = inspect(target_engine)
+    for table in ("animals", "measurements"):
+        if not inspector.has_table(table):
+            continue
+        cols = {col["name"] for col in inspector.get_columns(table)}
+        if "user_id" not in cols:
+            with target_engine.begin() as conn:
+                conn.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)")
+                )
+
+
 def init_db(engine: Engine | None = None) -> None:
-    """Create database tables via SQLModel metadata (Phase 0 MVP)."""
+    """Create database tables via SQLModel metadata and apply idempotent column upgrades."""
     from cattle_weight.api import models  # noqa: F401  # ensure models are registered
 
-    SQLModel.metadata.create_all(engine or get_engine())
+    target = engine or get_engine()
+    SQLModel.metadata.create_all(target)
+    _upgrade_legacy_columns(target)
 
 
 def get_session() -> Generator[Session, None, None]:

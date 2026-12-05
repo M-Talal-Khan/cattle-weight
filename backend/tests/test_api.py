@@ -1,4 +1,4 @@
-"""API tests for /api/v1/health, /api/v1/predict stub, and /api/v1/animals."""
+"""API tests for Auth, 2-step Sticker Preview & Predict, Measurements, and User Isolation."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 from sqlmodel import Session, SQLModel, create_engine
 
 from cattle_weight.api import routes
@@ -20,8 +20,27 @@ from cattle_weight.pipeline.predict import is_valid_png_base64
 
 def _make_test_jpeg_bytes() -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (64, 64), color=(120, 80, 40)).save(buf, format="JPEG")
+    img = Image.new("RGB", (240, 180), color=(110, 85, 65))
+    draw = ImageDraw.Draw(img)
+    # Draw a bright yellow circle so classical DIP sticker preview locks onto it even in stub mode
+    draw.ellipse((100, 70, 144, 114), fill=(245, 225, 30))
+    img.save(buf, format="JPEG")
     return buf.getvalue()
+
+
+def _register_and_headers(
+    client: TestClient,
+    email: str = "talal@example.com",
+    full_name: str = "Talal Khan",
+    password: str = "secret123",
+) -> dict[str, str]:
+    resp = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "full_name": full_name, "password": password},
+    )
+    assert resp.status_code == 201
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture()
@@ -36,7 +55,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
     test_settings = Settings(
         database_url=f"sqlite:///{db_path}",
         upload_dir=upload_dir,
-        app_version="0.1.0-test",
+        app_version="0.2.0-test",
+        jwt_secret_key="unit-test-jwt-secret-key-32bytes!",
     )
 
     from cattle_weight.api import models  # noqa: F401
@@ -62,72 +82,162 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
 def test_health_ok(client: TestClient) -> None:
     response = client.get("/api/v1/health")
     assert response.status_code == 200
-    data = response.json()
-    assert data == {
+    assert response.json() == {
         "status": "ok",
-        "version": "0.1.0-test",
+        "version": "0.2.0-test",
         "database": "connected",
+        "mode": "stub",
     }
 
 
-def test_predict_stub_and_animal_linking(client: TestClient, tmp_path: Path) -> None:
-    animal_resp = client.post("/api/v1/animals", json={"tag": "COW-001", "breed": "Sahiwal"})
+def test_auth_register_login_me_and_unauthorized_guard(client: TestClient) -> None:
+    # Protected endpoints reject unauthenticated requests
+    unauth = client.get("/api/v1/animals")
+    assert unauth.status_code == 401
+
+    headers = _register_and_headers(client, email="farmer1@example.com")
+
+    # Duplicate email returns 409
+    dup = client.post(
+        "/api/v1/auth/register",
+        json={"email": "FARMER1@example.com", "full_name": "Dup", "password": "secret123"},
+    )
+    assert dup.status_code == 409
+
+    # Wrong password returns 401
+    bad_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "farmer1@example.com", "password": "wrongpassword"},
+    )
+    assert bad_login.status_code == 401
+
+    # Valid login + /auth/me
+    ok_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "farmer1@example.com", "password": "secret123"},
+    )
+    assert ok_login.status_code == 200
+    me = client.get("/api/v1/auth/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["email"] == "farmer1@example.com"
+
+
+def test_two_step_sticker_preview_predict_and_actual_weight_patch(
+    client: TestClient, tmp_path: Path
+) -> None:
+    headers = _register_and_headers(client)
+    animal_resp = client.post(
+        "/api/v1/animals",
+        json={"tag": "COW-001", "breed": "Sahiwal"},
+        headers=headers,
+    )
     assert animal_resp.status_code == 201
     animal_id = animal_resp.json()["id"]
 
+    img_bytes = _make_test_jpeg_bytes()
+
+    # Step 1: Sticker preview ("Calculating dimensions...")
+    prev_resp = client.post(
+        "/api/v1/predict/sticker-preview",
+        data={"sticker_diameter_cm": "10.0"},
+        files={"image": ("cow.jpg", img_bytes, "image/jpeg")},
+        headers=headers,
+    )
+    assert prev_resp.status_code == 200
+    prev = prev_resp.json()
+    assert prev["sticker"]["found"] is True
+    assert is_valid_png_base64(prev["preview_png_base64"])
+    assert is_valid_png_base64(prev["zoom_png_base64"])
+
+    # Step 2: Approved predict passing verified sticker coordinates
     predict_resp = client.post(
         "/api/v1/predict",
-        data={"sticker_diameter_cm": "6.0", "animal_id": str(animal_id)},
-        files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+        data={
+            "sticker_diameter_cm": "10.0",
+            "animal_id": str(animal_id),
+            "verified_center_x": str(prev["sticker"]["center_x"]),
+            "verified_center_y": str(prev["sticker"]["center_y"]),
+            "verified_radius_px": str(prev["sticker"]["radius_px"]),
+        },
+        files={"image": ("cow.jpg", img_bytes, "image/jpeg")},
+        headers=headers,
     )
     assert predict_resp.status_code == 200
     body = predict_resp.json()
     assert body["animal_id"] == animal_id
-    assert body["measurement_id"] is not None
-    assert body["weight_kg"] > 0
-    assert body["sticker"]["found"] is True
+    measurement_id = body["measurement_id"]
+    assert measurement_id is not None
     assert is_valid_png_base64(body["overlay_png_base64"])
-    assert body["model_version"] == "stub_v0"
+
+    # Patch actual scale weight
+    patch_resp = client.patch(
+        f"/api/v1/measurements/{measurement_id}",
+        json={"actual_kg": 255.4},
+        headers=headers,
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["actual_kg"] == 255.4
 
     saved_files = list((tmp_path / "uploads").iterdir())
     assert len(saved_files) == 1
 
-    detail_resp = client.get(f"/api/v1/animals/{animal_id}")
+    # Animal summary reflects latest weight and measurement count
+    animals_list = client.get("/api/v1/animals", headers=headers).json()
+    assert animals_list[0]["measurement_count"] == 1
+    assert animals_list[0]["latest_weight_kg"] == body["weight_kg"]
+
+    detail_resp = client.get(f"/api/v1/animals/{animal_id}", headers=headers)
     assert detail_resp.status_code == 200
-    detail = detail_resp.json()
-    assert len(detail["measurements"]) == 1
-    assert detail["measurements"][0]["predicted_kg"] == body["weight_kg"]
+    assert detail_resp.json()["measurements"][0]["actual_kg"] == 255.4
+
+
+def test_cross_user_isolation_and_per_user_unique_tags(client: TestClient) -> None:
+    headers_a = _register_and_headers(client, email="user_a@example.com")
+    headers_b = _register_and_headers(client, email="user_b@example.com")
+
+    # User A creates COW-100; duplicate for User A fails, but User B can also create COW-100
+    r_a1 = client.post("/api/v1/animals", json={"tag": "COW-100"}, headers=headers_a)
+    assert r_a1.status_code == 201
+    r_a_dup = client.post("/api/v1/animals", json={"tag": "COW-100"}, headers=headers_a)
+    assert r_a_dup.status_code == 409
+
+    r_b1 = client.post("/api/v1/animals", json={"tag": "COW-100"}, headers=headers_b)
+    assert r_b1.status_code == 201
+
+    # User B cannot access User A's animal ID
+    animal_a_id = r_a1.json()["id"]
+    forbidden = client.get(f"/api/v1/animals/{animal_a_id}", headers=headers_b)
+    assert forbidden.status_code == 404
 
 
 def test_predict_rejects_invalid_image(client: TestClient) -> None:
+    headers = _register_and_headers(client)
     response = client.post(
         "/api/v1/predict",
         data={"sticker_diameter_cm": "5.0"},
         files={"image": ("not_an_image.txt", b"hello world", "text/plain")},
+        headers=headers,
     )
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "INVALID_IMAGE"
-
-
-def test_animals_duplicate_tag_returns_409(client: TestClient) -> None:
-    first = client.post("/api/v1/animals", json={"tag": "COW-002"})
-    assert first.status_code == 201
-    second = client.post("/api/v1/animals", json={"tag": "COW-002"})
-    assert second.status_code == 409
 
 
 def test_predict_maps_pipeline_error_to_422(client: TestClient) -> None:
     from cattle_weight.pipeline.predict import PipelineError
 
     class _FailingPipeline:
-        def predict_image(self, image_bgr: object, sticker_diameter_cm: float) -> object:
+        bundle = type("B", (), {"training_sticker_cm": 4.4})()
+
+        def predict_image(self, **kwargs: object) -> object:
             raise PipelineError("STICKER_NOT_FOUND", "No sticker found.")
 
+    headers = _register_and_headers(client)
     client.app.state.pipeline = _FailingPipeline()
     response = client.post(
         "/api/v1/predict",
         data={"sticker_diameter_cm": "5.0"},
         files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+        headers=headers,
     )
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "STICKER_NOT_FOUND"

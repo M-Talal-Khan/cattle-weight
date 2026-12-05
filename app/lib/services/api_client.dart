@@ -5,21 +5,25 @@ import 'package:dio/dio.dart';
 import '../models/prediction.dart';
 
 class ApiException implements Exception {
-  ApiException(this.code, this.message);
+  ApiException(this.code, this.message, {this.statusCode});
 
   final String code;
   final String message;
+  final int? statusCode;
+
+  bool get isUnauthorized => statusCode == 401;
 
   @override
-  String toString() => '$code: $message';
+  String toString() => message;
 }
 
 class ApiClient {
-  ApiClient(String baseUrl) : _dio = _buildDio(baseUrl);
+  ApiClient(String baseUrl, {String? bearerToken})
+      : _dio = _buildDio(baseUrl, bearerToken);
 
   final Dio _dio;
 
-  static Dio _buildDio(String baseUrl) {
+  static Dio _buildDio(String baseUrl, String? bearerToken) {
     final normalized = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
@@ -27,8 +31,12 @@ class ApiClient {
       BaseOptions(
         baseUrl: normalized,
         connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 120),
         sendTimeout: const Duration(seconds: 60),
+        headers: {
+          if (bearerToken != null && bearerToken.isNotEmpty)
+            'Authorization': 'Bearer $bearerToken',
+        },
       ),
     );
   }
@@ -42,23 +50,131 @@ class ApiClient {
     }
   }
 
+  Future<AuthSession> register({
+    required String email,
+    required String fullName,
+    required String password,
+  }) async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/auth/register',
+        data: {
+          'email': email.trim(),
+          'full_name': fullName.trim(),
+          'password': password,
+        },
+      );
+      return AuthSession.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/auth/login',
+        data: {
+          'email': email.trim(),
+          'password': password,
+        },
+      );
+      return AuthSession.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<UserProfile> getMe() async {
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>('/api/v1/auth/me');
+      return UserProfile.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<StickerPreviewResult> stickerPreview({
+    required Uint8List imageBytes,
+    required String filename,
+    required double stickerDiameterCm,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        'image': MultipartFile.fromBytes(imageBytes, filename: filename),
+        'sticker_diameter_cm': stickerDiameterCm.toString(),
+      });
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/predict/sticker-preview',
+        data: form,
+      );
+      return StickerPreviewResult.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<PredictionResult> predict({
     required Uint8List imageBytes,
     required String filename,
     required double stickerDiameterCm,
     int? animalId,
+    double? actualKg,
+    double? verifiedCenterX,
+    double? verifiedCenterY,
+    double? verifiedRadiusPx,
   }) async {
     try {
       final form = FormData.fromMap({
         'image': MultipartFile.fromBytes(imageBytes, filename: filename),
         'sticker_diameter_cm': stickerDiameterCm.toString(),
         if (animalId != null) 'animal_id': animalId.toString(),
+        if (actualKg != null && actualKg > 0) 'actual_kg': actualKg.toString(),
+        if (verifiedCenterX != null)
+          'verified_center_x': verifiedCenterX.toString(),
+        if (verifiedCenterY != null)
+          'verified_center_y': verifiedCenterY.toString(),
+        if (verifiedRadiusPx != null)
+          'verified_radius_px': verifiedRadiusPx.toString(),
       });
       final resp = await _dio.post<Map<String, dynamic>>(
         '/api/v1/predict',
         data: form,
       );
       return PredictionResult.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<MeasurementRecord> updateMeasurementActualWeight({
+    required int measurementId,
+    required double actualKg,
+  }) async {
+    try {
+      final resp = await _dio.patch<Map<String, dynamic>>(
+        '/api/v1/measurements/$measurementId',
+        data: {'actual_kg': actualKg},
+      );
+      return MeasurementRecord.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<List<MeasurementRecord>> listMeasurements({int limit = 50}) async {
+    try {
+      final resp = await _dio.get<List<dynamic>>(
+        '/api/v1/measurements',
+        queryParameters: {'limit': limit},
+      );
+      final items = resp.data ?? [];
+      return items
+          .map((e) => MeasurementRecord.fromJson(e as Map<String, dynamic>))
+          .toList();
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -103,6 +219,7 @@ class ApiClient {
   }
 
   ApiException _mapError(DioException e) {
+    final code = e.response?.statusCode;
     final data = e.response?.data;
     if (data is Map<String, dynamic>) {
       final detail = data['detail'];
@@ -110,15 +227,17 @@ class ApiClient {
         return ApiException(
           detail['code'] as String? ?? 'API_ERROR',
           detail['message'] as String? ?? 'Request failed.',
+          statusCode: code,
         );
       }
       if (detail is String) {
-        return ApiException('API_ERROR', detail);
+        return ApiException('API_ERROR', detail, statusCode: code);
       }
     }
     return ApiException(
       'NETWORK_ERROR',
-      e.message ?? 'Could not reach server. Check server URL in Settings.',
+      'Could not reach server. Verify the backend is running and check Settings.',
+      statusCode: code,
     );
   }
 }

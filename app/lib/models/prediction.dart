@@ -1,3 +1,43 @@
+class UserProfile {
+  const UserProfile({
+    required this.id,
+    required this.email,
+    required this.fullName,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String email;
+  final String fullName;
+  final DateTime createdAt;
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    return UserProfile(
+      id: json['id'] as int,
+      email: json['email'] as String,
+      fullName: json['full_name'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
+
+class AuthSession {
+  const AuthSession({
+    required this.accessToken,
+    required this.user,
+  });
+
+  final String accessToken;
+  final UserProfile user;
+
+  factory AuthSession.fromJson(Map<String, dynamic> json) {
+    return AuthSession(
+      accessToken: json['access_token'] as String,
+      user: UserProfile.fromJson(json['user'] as Map<String, dynamic>),
+    );
+  }
+}
+
 class StickerInfo {
   const StickerInfo({
     required this.found,
@@ -14,6 +54,64 @@ class StickerInfo {
       found: json['found'] as bool? ?? false,
       radiusPx: (json['radius_px'] as num?)?.toDouble() ?? 0.0,
       scaleFactor: (json['scale_factor'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class StickerPreviewInfo {
+  const StickerPreviewInfo({
+    required this.found,
+    required this.centerX,
+    required this.centerY,
+    required this.radiusPx,
+    required this.diameterPx,
+    required this.scaleFactor,
+  });
+
+  final bool found;
+  final double centerX;
+  final double centerY;
+  final double radiusPx;
+  final double diameterPx;
+  final double scaleFactor;
+
+  factory StickerPreviewInfo.fromJson(Map<String, dynamic> json) {
+    return StickerPreviewInfo(
+      found: json['found'] as bool? ?? false,
+      centerX: (json['center_x'] as num?)?.toDouble() ?? 0.0,
+      centerY: (json['center_y'] as num?)?.toDouble() ?? 0.0,
+      radiusPx: (json['radius_px'] as num?)?.toDouble() ?? 0.0,
+      diameterPx: (json['diameter_px'] as num?)?.toDouble() ?? 0.0,
+      scaleFactor: (json['scale_factor'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class StickerPreviewResult {
+  const StickerPreviewResult({
+    required this.sticker,
+    required this.previewPngBase64,
+    required this.zoomPngBase64,
+    required this.timingMs,
+    required this.mode,
+  });
+
+  final StickerPreviewInfo sticker;
+  final String previewPngBase64;
+  final String zoomPngBase64;
+  final Map<String, int> timingMs;
+  final String mode;
+
+  factory StickerPreviewResult.fromJson(Map<String, dynamic> json) {
+    final rawTiming = json['timing_ms'] as Map<String, dynamic>? ?? {};
+    return StickerPreviewResult(
+      sticker: StickerPreviewInfo.fromJson(
+        json['sticker'] as Map<String, dynamic>? ?? {},
+      ),
+      previewPngBase64: json['preview_png_base64'] as String? ?? '',
+      zoomPngBase64: json['zoom_png_base64'] as String? ?? '',
+      timingMs: rawTiming.map((k, v) => MapEntry(k, (v as num).toInt())),
+      mode: json['mode'] as String? ?? 'stub',
     );
   }
 }
@@ -61,6 +159,8 @@ class PredictionResult {
   final String overlayPngBase64;
   final Map<String, int> timingMs;
   final String modelVersion;
+
+  int get totalLatencyMs => timingMs.values.fold(0, (a, b) => a + b);
 
   factory PredictionResult.fromJson(Map<String, dynamic> json) {
     final rawTiming = json['timing_ms'] as Map<String, dynamic>? ?? {};
@@ -122,6 +222,9 @@ class Animal {
     required this.tag,
     this.breed,
     required this.createdAt,
+    this.latestWeightKg,
+    this.measurementCount = 0,
+    this.latestMeasuredAt,
     this.measurements = const [],
   });
 
@@ -129,15 +232,23 @@ class Animal {
   final String tag;
   final String? breed;
   final DateTime createdAt;
+  final double? latestWeightKg;
+  final int measurementCount;
+  final DateTime? latestMeasuredAt;
   final List<MeasurementRecord> measurements;
 
   factory Animal.fromJson(Map<String, dynamic> json) {
     final rawMeasurements = json['measurements'] as List<dynamic>? ?? [];
+    final rawLatestAt = json['latest_measured_at'] as String?;
     return Animal(
       id: json['id'] as int,
       tag: json['tag'] as String,
       breed: json['breed'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      latestWeightKg: (json['latest_weight_kg'] as num?)?.toDouble(),
+      measurementCount: (json['measurement_count'] as num?)?.toInt() ?? 0,
+      latestMeasuredAt:
+          rawLatestAt != null ? DateTime.parse(rawLatestAt) : null,
       measurements: rawMeasurements
           .map((e) => MeasurementRecord.fromJson(e as Map<String, dynamic>))
           .toList(),
