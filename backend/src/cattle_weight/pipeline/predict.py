@@ -216,8 +216,8 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
         image_bgr: np.ndarray,
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
-        # Predict on full image (matching 03_pose training) and pick instance overlapping main_bbox.
-        results = model.predict(image_bgr, verbose=False)
+        # Predict on full image (matching 03_pose training) with lower conf=0.10 to avoid false skips.
+        results = model.predict(image_bgr, conf=0.10, verbose=False)
         if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
             raise PipelineError(
                 "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
@@ -296,19 +296,6 @@ class CattleWeightPipeline:
 
     def predict_image(self, image_bgr: np.ndarray, sticker_diameter_cm: float) -> PredictionOutput:
         """Run full single-image weight estimation and return API-ready PredictionOutput."""
-        t0 = time.perf_counter()
-        sticker = detect_sticker(
-            image_bgr,
-            user_sticker_cm=sticker_diameter_cm,
-            training_sticker_cm=self.bundle.training_sticker_cm,
-        )
-        t_sticker = int(round((time.perf_counter() - t0) * 1000))
-        if not sticker.found:
-            raise PipelineError(
-                "STICKER_NOT_FOUND",
-                "Sticker not visible. Retake the photo with the sticker facing the camera.",
-            )
-
         t1 = time.perf_counter()
         instances = self.seg_predictor(image_bgr)
         t_seg = int(round((time.perf_counter() - t1) * 1000))
@@ -329,6 +316,21 @@ class CattleWeightPipeline:
             )
         if len(ranked) > 1 and int(np.count_nonzero(ranked[1][0])) >= 0.35 * main_area:
             raise PipelineError("MULTIPLE_COWS", "Photograph one animal at a time.")
+
+        # Detect sticker strictly inside the segmented cow silhouette to reject background specks.
+        t0 = time.perf_counter()
+        sticker = detect_sticker(
+            image_bgr,
+            region_mask=main_mask,
+            user_sticker_cm=sticker_diameter_cm,
+            training_sticker_cm=self.bundle.training_sticker_cm,
+        )
+        t_sticker = int(round((time.perf_counter() - t0) * 1000))
+        if not sticker.found:
+            raise PipelineError(
+                "STICKER_NOT_FOUND",
+                "Sticker not visible. Retake the photo with the sticker facing the camera.",
+            )
 
         t2 = time.perf_counter()
         keypoints = self.pose_predictor(image_bgr, main_bbox)

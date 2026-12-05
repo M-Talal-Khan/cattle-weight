@@ -59,3 +59,18 @@ def test_detect_sticker_maps_radius_back_from_high_res_image() -> None:
     assert res.radius_px == pytest.approx(120.0, abs=4.0)
     assert res.center_xy is not None
     assert res.center_xy[0] == pytest.approx(1600.0, abs=6.0)
+
+
+def test_detect_sticker_ignores_background_speck_when_region_mask_provided() -> None:
+    img = np.zeros((360, 480, 3), dtype=np.uint8)
+    # Perfect tiny yellow circle outside cow in background (r=7)
+    cv2.circle(img, center=(40, 40), radius=7, color=(40, 220, 240), thickness=-1)
+    # Cow mask + real yellow sticker on cow flank (r=24) with sunlit white glare spot inside
+    cow_mask = np.zeros((360, 480), dtype=np.uint8)
+    cv2.rectangle(cow_mask, (100, 80), (420, 290), 255, thickness=-1)
+    cv2.circle(img, center=(250, 180), radius=24, color=(80, 220, 235), thickness=-1)
+    cv2.circle(img, center=(246, 176), radius=8, color=(245, 248, 250), thickness=-1)
+
+    res = detect_sticker(img, region_mask=cow_mask, user_sticker_cm=4.4, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.radius_px == pytest.approx(24.0, abs=2.5)
