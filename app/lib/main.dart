@@ -178,36 +178,32 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    c.accent.withValues(alpha: 0.16),
-                                    c.indigo.withValues(alpha: 0.08),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(13),
-                                border: Border.all(
-                                  color: c.accent.withValues(alpha: 0.30),
-                                ),
+                                color: c.tertiaryFill,
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(color: c.separator),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    CupertinoIcons.sparkles,
-                                    size: 16,
-                                    color: c.cyan,
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: c.accent,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 9),
                                   Expanded(
                                     child: Text(
                                       state.inferenceMode == 'real_models'
-                                          ? 'AI Engine: Active'
-                                          : 'Mode: Demo Stub',
+                                          ? 'AI Models Ready'
+                                          : 'Demo Stub Mode',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: c.label,
+                                        color: c.secondaryLabel,
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
@@ -226,10 +222,12 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                 child: Row(
                                   children: [
                                     Container(
-                                      width: 34,
-                                      height: 34,
+                                      width: 32,
+                                      height: 32,
                                       decoration: BoxDecoration(
-                                        gradient: c.primaryGradient,
+                                        color: c.isDark
+                                            ? Colors.white12
+                                            : const Color(0xFFE2E8F0),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Center(
@@ -238,9 +236,10 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                               ? state.currentUser!.fullName[0]
                                                     .toUpperCase()
                                               : 'U',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w800,
+                                          style: TextStyle(
+                                            color: c.label,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
@@ -372,27 +371,19 @@ class _SidebarItemState extends State<_SidebarItem> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
-            gradient: widget.selected ? c.buttonGradient : null,
-            color: !widget.selected && _hovered ? c.tertiaryFill : null,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: widget.selected
-                ? [
-                    BoxShadow(
-                      color: c.accent.withValues(alpha: 0.32),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            color: widget.selected
+                ? (c.isDark ? Colors.white12 : const Color(0xFFE8ECF4))
+                : (_hovered ? c.tertiaryFill : Colors.transparent),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
               Icon(
                 widget.icon,
-                size: 19,
-                color: widget.selected ? Colors.white : c.secondaryLabel,
+                size: 17,
+                color: widget.selected ? c.label : c.secondaryLabel,
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -401,12 +392,12 @@ class _SidebarItemState extends State<_SidebarItem> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: widget.selected ? Colors.white : c.label,
-                    fontSize: 14,
+                    color: widget.selected ? c.label : c.secondaryLabel,
+                    fontSize: 13.8,
                     fontWeight: widget.selected
-                        ? FontWeight.w700
+                        ? FontWeight.w600
                         : FontWeight.w500,
-                    letterSpacing: -0.2,
+                    letterSpacing: -0.15,
                   ),
                 ),
               ),

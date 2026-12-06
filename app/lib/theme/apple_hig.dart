@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Luxury Aurora Glassmorphism palette & Inter typography system.
-/// Strictly zero green: uses Royal Indigo, Electric Violet, Sky Sapphire, Solar Gold, and Coral Rose.
+/// Restrained Hardware-Flagship Monochrome & Smoked-Glass Design System
+/// Inspired by Google Antigravity, Samsung, and OPPO web aesthetics:
+/// Deep matte obsidian, clean architectural whitespace, subtle frosted glass,
+/// crisp high-contrast actions, and zero cluttered rainbow gradients or green.
 class HigColors {
   const HigColors({
     required this.isDark,
@@ -40,33 +42,29 @@ class HigColors {
   LinearGradient get primaryGradient => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [accent, indigo, cyan],
+    colors: [accent, cyan],
   );
 
   LinearGradient get buttonGradient => LinearGradient(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-    colors: [accent, indigo],
-  );
-
-  LinearGradient get warmGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [amber, const Color(0xFFEC4899)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: isDark
+        ? [const Color(0xFFF8FAFC), const Color(0xFFE2E8F0)]
+        : [const Color(0xFF0F172A), const Color(0xFF1E293B)],
   );
 
   static const dark = HigColors(
     isDark: true,
-    canvas: Color(0xFF070B14),
-    card: Color(0x14FFFFFF),
-    cardSolid: Color(0xFF0F172A),
+    canvas: Color(0xFF090A0F),
+    card: Color(0x0FFFFFFF),
+    cardSolid: Color(0xFF12141C),
     tertiaryFill: Color(0x12FFFFFF),
-    separator: Color(0x26FFFFFF),
-    accent: Color(0xFF6366F1),
-    indigo: Color(0xFF8B5CF6),
-    cyan: Color(0xFF38BDF8),
+    separator: Color(0x1FFFFFFF),
+    accent: Color(0xFF3B82F6),
+    indigo: Color(0xFF64748B),
+    cyan: Color(0xFF60A5FA),
     amber: Color(0xFFF59E0B),
-    red: Color(0xFFF43F5E),
+    red: Color(0xFFEF4444),
     label: Color(0xFFF8FAFC),
     secondaryLabel: Color(0xFF94A3B8),
     tertiaryLabel: Color(0xFF64748B),
@@ -74,18 +72,18 @@ class HigColors {
 
   static const light = HigColors(
     isDark: false,
-    canvas: Color(0xFFF1F5FC),
-    card: Color(0xCCFFFFFF),
+    canvas: Color(0xFFF7F8FA),
+    card: Color(0xD9FFFFFF),
     cardSolid: Color(0xFFFFFFFF),
-    tertiaryFill: Color(0xFFE8EEF8),
-    separator: Color(0xFFD6E0F0),
-    accent: Color(0xFF4F46E5),
-    indigo: Color(0xFF7C3AED),
-    cyan: Color(0xFF0284C7),
+    tertiaryFill: Color(0xFFEEF1F6),
+    separator: Color(0xFFE2E6EE),
+    accent: Color(0xFF2563EB),
+    indigo: Color(0xFF475569),
+    cyan: Color(0xFF2563EB),
     amber: Color(0xFFD97706),
-    red: Color(0xFFE11D48),
-    label: Color(0xFF0F172A),
-    secondaryLabel: Color(0xFF475569),
+    red: Color(0xFFDC2626),
+    label: Color(0xFF0B0F19),
+    secondaryLabel: Color(0xFF525E71),
     tertiaryLabel: Color(0xFF94A3B8),
   );
 
@@ -123,8 +121,8 @@ class AppleHigTheme {
       textTheme: interTheme,
       scaffoldBackgroundColor: c.canvas,
       dividerColor: c.separator,
-      splashFactory: InkSparkle.splashFactory,
-      highlightColor: c.accent.withValues(alpha: 0.08),
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: c.label.withValues(alpha: 0.05),
       cupertinoOverrideTheme: CupertinoThemeData(
         brightness: c.isDark ? Brightness.dark : Brightness.light,
         primaryColor: c.accent,
@@ -139,19 +137,19 @@ class AppleHigTheme {
         centerTitle: false,
         titleTextStyle: GoogleFonts.inter(
           color: c.label,
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
+          fontSize: 16.5,
+          fontWeight: FontWeight.w600,
           letterSpacing: -0.3,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.isDark
-            ? const Color(0x14FFFFFF)
-            : const Color(0xB8EEF2FA),
+            ? const Color(0x0DFFFFFF)
+            : const Color(0xCCF1F4F9),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-        hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14.5),
+        hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14),
         labelStyle: GoogleFonts.inter(
           color: c.secondaryLabel,
           fontSize: 13.5,
@@ -160,22 +158,25 @@ class AppleHigTheme {
         prefixIconColor: c.secondaryLabel,
         suffixIconColor: c.secondaryLabel,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c.separator, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c.separator, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: c.accent, width: 1.7),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: c.isDark ? Colors.white54 : c.label,
+            width: 1.4,
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.cardSolid,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: c.separator),
         ),
       ),

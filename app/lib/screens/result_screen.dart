@@ -114,59 +114,41 @@ class _ResultScreenState extends State<ResultScreen> {
                           children: [
                             Column(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 13,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient: c.buttonGradient,
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text(
-                                    'ESTIMATED LIVE WEIGHT • ${r.modelVersion.toUpperCase()}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                    ),
+                                Text(
+                                  'ESTIMATED WEIGHT • ${r.modelVersion.toUpperCase()}',
+                                  style: TextStyle(
+                                    color: c.secondaryLabel,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.8,
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 TweenAnimationBuilder<double>(
                                   tween: Tween(begin: 0, end: r.weightKg),
-                                  duration: const Duration(milliseconds: 950),
+                                  duration: const Duration(milliseconds: 850),
                                   curve: Curves.easeOutCubic,
-                                  builder: (_, val, _) => ShaderMask(
-                                    shaderCallback: (bounds) => LinearGradient(
-                                      colors: [
-                                        c.label,
-                                        c.isDark ? c.cyan : c.accent,
+                                  builder: (_, val, _) => RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: val.toStringAsFixed(1),
+                                          style: TextStyle(
+                                            color: c.label,
+                                            fontSize: 58,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -2.0,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: ' kg',
+                                          style: TextStyle(
+                                            color: c.secondaryLabel,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
                                       ],
-                                    ).createShader(bounds),
-                                    child: RichText(
-                                      text: TextSpan(
-                                        children: [
-                                          TextSpan(
-                                            text: val.toStringAsFixed(1),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 60,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -2.0,
-                                            ),
-                                          ),
-                                          const TextSpan(
-                                            text: ' kg',
-                                            style: TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
                                     ),
                                   ),
                                 ),

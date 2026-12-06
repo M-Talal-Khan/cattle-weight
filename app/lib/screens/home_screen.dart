@@ -258,16 +258,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               Column(
                                 children: [
                                   Container(
-                                    width: 58,
-                                    height: 58,
+                                    width: 52,
+                                    height: 52,
                                     decoration: BoxDecoration(
-                                      gradient: c.primaryGradient,
-                                      borderRadius: BorderRadius.circular(16),
+                                      color: c.tertiaryFill,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: c.separator),
                                     ),
-                                    child: const Icon(
-                                      CupertinoIcons.viewfinder_circle,
-                                      color: Colors.white,
-                                      size: 30,
+                                    child: Icon(
+                                      CupertinoIcons.viewfinder,
+                                      color: c.label,
+                                      size: 26,
                                     ),
                                   ),
                                   const SizedBox(height: 16),
@@ -351,17 +352,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildAnimalRow(BuildContext context, Animal animal, HigColors c) {
     final weightBadge = animal.latestWeightKg != null
         ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
             decoration: BoxDecoration(
-              gradient: c.buttonGradient,
-              borderRadius: BorderRadius.circular(9),
+              color: c.tertiaryFill,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: c.separator),
             ),
             child: Text(
               '${animal.latestWeightKg!.toStringAsFixed(1)} kg',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: c.label,
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           )

@@ -89,9 +89,9 @@ void main() {
     await tester.tap(find.text('Create Account').first);
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('8+ chars'), findsOneWidget);
-    expect(find.text('Uppercase'), findsOneWidget);
-    expect(find.text('Symbol'), findsOneWidget);
+    expect(find.textContaining('8+ chars'), findsOneWidget);
+    expect(find.textContaining('Uppercase'), findsOneWidget);
+    expect(find.textContaining('Symbol'), findsOneWidget);
   });
 
   testWidgets('AdaptiveNavigationShell renders desktop sidebar and mobile tabs', (

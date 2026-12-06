@@ -818,19 +818,20 @@ class _PresetChip extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
-            gradient: selected ? c.buttonGradient : null,
-            color: selected ? null : c.tertiaryFill,
+            color: selected
+                ? (c.isDark ? Colors.white : const Color(0xFF0B0F19))
+                : c.tertiaryFill,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? Colors.white.withValues(alpha: 0.3) : c.separator,
-            ),
+            border: Border.all(color: c.separator),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : c.label,
+              color: selected
+                  ? (c.isDark ? const Color(0xFF090A0F) : Colors.white)
+                  : c.label,
               fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

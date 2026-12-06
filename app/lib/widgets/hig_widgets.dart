@@ -3,10 +3,35 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../theme/apple_hig.dart';
 
-/// Ambient drifting aurora mesh backdrop behind glassmorphic surfaces.
+class _Particle {
+  _Particle({
+    required this.anchorRx,
+    required this.anchorRy,
+    required this.radius,
+    required this.phase,
+    required this.speed,
+  });
+
+  final double anchorRx;
+  final double anchorRy;
+  final double radius;
+  final double phase;
+  final double speed;
+
+  double x = 0;
+  double y = 0;
+  double vx = 0;
+  double vy = 0;
+  bool initialized = false;
+}
+
+/// Antigravity-inspired interactive Mouse-Repulsion Particle Field backdrop.
+/// Particles float gently in space and noticeably push away with spring physics
+/// whenever the cursor moves across the viewport.
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
@@ -18,98 +43,201 @@ class AuroraBackground extends StatefulWidget {
 
 class _AuroraBackgroundState extends State<AuroraBackground>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
+  late final Ticker _ticker;
+  late final List<_Particle> _particles;
+  Offset? _pointer;
+  double _time = 0.0;
+  Size _lastSize = Size.zero;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 14),
-    )..repeat(reverse: true);
+    final rng = math.Random(42);
+    _particles = List.generate(115, (_) {
+      return _Particle(
+        anchorRx: rng.nextDouble(),
+        anchorRy: rng.nextDouble(),
+        radius: 1.4 + rng.nextDouble() * 1.9,
+        phase: rng.nextDouble() * math.pi * 2,
+        speed: 0.4 + rng.nextDouble() * 0.7,
+      );
+    });
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final nextTime = elapsed.inMicroseconds / 1000000.0;
+    final dt = (nextTime - _time).clamp(0.0, 0.05);
+    _time = nextTime;
+    if (_lastSize == Size.zero) return;
+
+    const repelRadius = 175.0;
+    const repelForce = 2600.0;
+    const springK = 5.2;
+    const damping = 0.86;
+
+    for (final p in _particles) {
+      final homeX =
+          p.anchorRx * _lastSize.width +
+          math.sin(_time * p.speed + p.phase) * 14.0;
+      final homeY =
+          p.anchorRy * _lastSize.height +
+          math.cos(_time * p.speed * 0.85 + p.phase) * 14.0;
+
+      if (!p.initialized) {
+        p.x = homeX;
+        p.y = homeY;
+        p.initialized = true;
+      }
+
+      var ax = (homeX - p.x) * springK;
+      var ay = (homeY - p.y) * springK;
+
+      final ptr = _pointer;
+      if (ptr != null) {
+        final dx = p.x - ptr.dx;
+        final dy = p.y - ptr.dy;
+        final distSq = dx * dx + dy * dy;
+        if (distSq > 0.1 && distSq < repelRadius * repelRadius) {
+          final dist = math.sqrt(distSq);
+          final falloff = 1.0 - (dist / repelRadius);
+          final push = repelForce * falloff * falloff;
+          ax += (dx / dist) * push;
+          ay += (dy / dist) * push;
+        }
+      }
+
+      p.vx = (p.vx + ax * dt) * damping;
+      p.vy = (p.vy + ay * dt) * damping;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: c.canvas),
-        AnimatedBuilder(
-          animation: _ctrl,
-          builder: (context, _) {
-            final t = _ctrl.value;
-            return CustomPaint(
-              painter: _AuroraPainter(progress: t, colors: c),
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerHover: (e) => _pointer = e.localPosition,
+      onPointerMove: (e) => _pointer = e.localPosition,
+      child: MouseRegion(
+        onExit: (_) => _pointer = null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _lastSize = Size(constraints.maxWidth, constraints.maxHeight);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: c.canvas),
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ParticleFieldPainter(
+                      particles: _particles,
+                      pointer: _pointer,
+                      colors: c,
+                    ),
+                  ),
+                ),
+                widget.child,
+              ],
             );
           },
         ),
-        widget.child,
-      ],
+      ),
     );
   }
 }
 
-class _AuroraPainter extends CustomPainter {
-  _AuroraPainter({required this.progress, required this.colors});
+class _ParticleFieldPainter extends CustomPainter {
+  _ParticleFieldPainter({
+    required this.particles,
+    required this.pointer,
+    required this.colors,
+  });
 
-  final double progress;
+  final List<_Particle> particles;
+  final Offset? pointer;
   final HigColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final alphaScale = colors.isDark ? 1.0 : 0.55;
-    void drawOrb(Offset center, double radius, Color color, double alpha) {
-      final paint = Paint()
+    // Very subtle architectural top-center ambient vignette (Samsung/Oppo style)
+    final glowPaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0, -0.75),
+        radius: 0.9,
+        colors: [
+          colors.accent.withValues(alpha: colors.isDark ? 0.09 : 0.05),
+          colors.canvas.withValues(alpha: 0.0),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, glowPaint);
+
+    final ptr = pointer;
+    if (ptr != null) {
+      final halo = Paint()
         ..shader = RadialGradient(
           colors: [
-            color.withValues(alpha: alpha * alphaScale),
-            color.withValues(alpha: 0.0),
+            colors.accent.withValues(alpha: colors.isDark ? 0.11 : 0.07),
+            colors.accent.withValues(alpha: 0.0),
           ],
-        ).createShader(Rect.fromCircle(center: center, radius: radius));
-      canvas.drawCircle(center, radius, paint);
+        ).createShader(Rect.fromCircle(center: ptr, radius: 190));
+      canvas.drawCircle(ptr, 190, halo);
     }
 
-    final dx = math.sin(progress * math.pi) * 45;
-    final dy = math.cos(progress * math.pi) * 35;
+    final baseDotColor = colors.isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF334155);
+    final linePaint = Paint()..strokeWidth = 0.75;
 
-    drawOrb(
-      Offset(size.width * 0.14 + dx, size.height * 0.16 + dy),
-      size.shortestSide * 0.52,
-      colors.accent,
-      0.22,
-    );
-    drawOrb(
-      Offset(size.width * 0.86 - dx, size.height * 0.24 - dy),
-      size.shortestSide * 0.46,
-      colors.indigo,
-      0.19,
-    );
-    drawOrb(
-      Offset(size.width * 0.62 + dy, size.height * 0.86 - dx * 0.6),
-      size.shortestSide * 0.48,
-      colors.cyan,
-      0.14,
-    );
-    drawOrb(
-      Offset(size.width * 0.25 - dy, size.height * 0.82 + dx * 0.5),
-      size.shortestSide * 0.36,
-      colors.amber,
-      0.10,
-    );
+    for (var i = 0; i < particles.length; i++) {
+      final p = particles[i];
+      if (!p.initialized) continue;
+
+      var boost = 0.0;
+      if (ptr != null) {
+        final d = (Offset(p.x, p.y) - ptr).distance;
+        if (d < 200) {
+          boost = (1.0 - d / 200.0);
+        }
+      }
+
+      // Draw crisp nearby particle filaments around active repulsion zone
+      if (boost > 0.12) {
+        for (var j = i + 1; j < particles.length; j++) {
+          final q = particles[j];
+          final dx = p.x - q.x;
+          final dy = p.y - q.y;
+          final distSq = dx * dx + dy * dy;
+          if (distSq < 95 * 95) {
+            final lineAlpha = (1.0 - math.sqrt(distSq) / 95.0) * boost * 0.28;
+            linePaint.color = colors.accent.withValues(alpha: lineAlpha);
+            canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
+          }
+        }
+      }
+
+      final dotAlpha = (colors.isDark ? 0.28 : 0.22) + boost * 0.55;
+      final dotColor = Color.lerp(baseDotColor, colors.accent, boost * 0.65)!
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.92));
+      canvas.drawCircle(
+        Offset(p.x, p.y),
+        p.radius + boost * 1.1,
+        Paint()..color = dotColor,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _AuroraPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.colors.isDark != colors.isDark;
+  bool shouldRepaint(covariant _ParticleFieldPainter oldDelegate) => true;
 }
 
 /// Smooth staggered entrance animation wrapper.
@@ -118,7 +246,7 @@ class FadeSlideIn extends StatelessWidget {
     super.key,
     required this.child,
     this.delayMs = 0,
-    this.offsetY = 16,
+    this.offsetY = 12,
   });
 
   final Widget child;
@@ -129,7 +257,7 @@ class FadeSlideIn extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: 460 + delayMs),
+      duration: Duration(milliseconds: 380 + delayMs),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
         return Opacity(
@@ -145,7 +273,7 @@ class FadeSlideIn extends StatelessWidget {
   }
 }
 
-/// Expressive page header with gradient eyebrow badge, title, subtitle, and actions.
+/// Clean architectural page header (no fake AI badges or gradients).
 class HigPageHeader extends StatelessWidget {
   const HigPageHeader({
     super.key,
@@ -176,45 +304,14 @@ class HigPageHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (eyebrow != null) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          c.accent.withValues(alpha: 0.20),
-                          c.indigo.withValues(alpha: 0.16),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: c.accent.withValues(alpha: 0.35),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Text(
-                      eyebrow!.toUpperCase(),
-                      style: TextStyle(
-                        color: c.isDark ? c.cyan : c.accent,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.9,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
                 Text(
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.9,
-                    height: 1.12,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.8,
+                    height: 1.15,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -223,7 +320,7 @@ class HigPageHeader extends StatelessWidget {
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 14.5,
+                      fontSize: 14,
                       height: 1.4,
                     ),
                   ),
@@ -238,7 +335,7 @@ class HigPageHeader extends StatelessWidget {
   }
 }
 
-/// True frosted glassmorphic container with BackdropFilter blur & specular border.
+/// Clean smoked-glass card with subtle BackdropFilter blur & thin hairline border.
 class HigSection extends StatefulWidget {
   const HigSection({
     super.key,
@@ -281,23 +378,19 @@ class _HigSectionState extends State<HigSection> {
       }
     }
 
-    final borderGlow = _hovered
-        ? (widget.glowColor ?? c.accent).withValues(alpha: 0.45)
-        : c.separator;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.header != null)
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 9),
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
             child: Text(
-              widget.header!.toUpperCase(),
+              widget.header!,
               style: TextStyle(
                 color: c.secondaryLabel,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.75,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
               ),
             ),
           ),
@@ -305,39 +398,22 @@ class _HigSectionState extends State<HigSection> {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
+                duration: const Duration(milliseconds: 180),
                 width: double.infinity,
                 padding: widget.padding,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: c.isDark
-                        ? [
-                            Colors.white.withValues(alpha: _hovered ? 0.10 : 0.08),
-                            Colors.white.withValues(alpha: 0.03),
-                          ]
-                        : [
-                            Colors.white.withValues(alpha: 0.88),
-                            Colors.white.withValues(alpha: 0.70),
-                          ],
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: _hovered
+                        ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
+                        : c.separator,
+                    width: 1.0,
                   ),
-                  border: Border.all(color: borderGlow, width: 1.1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (widget.glowColor ?? Colors.black).withValues(
-                        alpha: c.isDark ? (_hovered ? 0.22 : 0.16) : 0.06,
-                      ),
-                      blurRadius: _hovered ? 26 : 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,12 +425,12 @@ class _HigSectionState extends State<HigSection> {
         ),
         if (widget.footer != null)
           Padding(
-            padding: const EdgeInsets.only(left: 4, top: 8),
+            padding: const EdgeInsets.only(left: 2, top: 7),
             child: Text(
               widget.footer!,
               style: TextStyle(
-                color: c.secondaryLabel,
-                fontSize: 12.5,
+                color: c.tertiaryLabel,
+                fontSize: 12.2,
                 height: 1.4,
               ),
             ),
@@ -364,7 +440,7 @@ class _HigSectionState extends State<HigSection> {
   }
 }
 
-/// Interactive glass row with glowing icon badge.
+/// Clean minimal row without cartoon icon boxes.
 class HigRow extends StatelessWidget {
   const HigRow({
     super.key,
@@ -389,31 +465,18 @@ class HigRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final fg = destructive ? c.red : c.label;
-    final badgeColor = iconTint ?? (destructive ? c.red : c.accent);
 
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Row(
         children: [
           if (icon != null) ...[
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    badgeColor.withValues(alpha: 0.24),
-                    badgeColor.withValues(alpha: 0.10),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
-              ),
-              child: Icon(icon, size: 18, color: badgeColor),
+            Icon(
+              icon,
+              size: 18,
+              color: destructive ? c.red : c.secondaryLabel,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 13),
           ],
           Expanded(
             child: Column(
@@ -423,19 +486,19 @@ class HigRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 15,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 12.8,
-                      height: 1.3,
+                      fontSize: 12.5,
+                      height: 1.35,
                     ),
                   ),
                 ],
@@ -446,7 +509,7 @@ class HigRow extends StatelessWidget {
           if (onTap != null && trailing == null)
             Icon(
               CupertinoIcons.chevron_right,
-              size: 15,
+              size: 14,
               color: c.tertiaryLabel,
             ),
         ],
@@ -461,7 +524,7 @@ class HigRow extends StatelessWidget {
   }
 }
 
-/// Glass summary metric card with hover lift & animated numeric count-up.
+/// Restrained Samsung/Oppo-style summary card with clean typography & subtle glass.
 class HigStatCard extends StatefulWidget {
   const HigStatCard({
     super.key,
@@ -498,67 +561,37 @@ class _HigStatCardState extends State<HigStatCard> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, _hovered ? -3 : 0, 0),
+        duration: const Duration(milliseconds: 180),
+        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: c.isDark
-                      ? [
-                          widget.tint.withValues(alpha: _hovered ? 0.16 : 0.10),
-                          Colors.white.withValues(alpha: 0.03),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: 0.92),
-                          widget.tint.withValues(alpha: 0.06),
-                        ],
-                ),
+                color: c.card,
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: _hovered
-                      ? widget.tint.withValues(alpha: 0.55)
+                      ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
                       : c.separator,
-                  width: 1.1,
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: widget.tint.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(widget.icon, size: 17, color: widget.tint),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: c.secondaryLabel,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.secondaryLabel,
+                      fontSize: 12.2,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
@@ -570,7 +603,7 @@ class _HigStatCardState extends State<HigStatCard> {
                                   begin: 0,
                                   end: widget.numericValue!,
                                 ),
-                                duration: const Duration(milliseconds: 750),
+                                duration: const Duration(milliseconds: 650),
                                 curve: Curves.easeOutCubic,
                                 builder: (_, val, _) => Text(
                                   val.toStringAsFixed(widget.decimals),
@@ -578,8 +611,8 @@ class _HigStatCardState extends State<HigStatCard> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: c.label,
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: -0.8,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -593,27 +626,27 @@ class _HigStatCardState extends State<HigStatCard> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: c.label,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: -0.6,
                                 ),
                               ),
                       ),
                       if (widget.unit != null) ...[
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         Text(
                           widget.unit!,
                           style: TextStyle(
-                            color: widget.tint,
+                            color: c.secondaryLabel,
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ],
                   ),
                   if (widget.caption != null) ...[
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       widget.caption!,
                       maxLines: 1,
@@ -634,7 +667,7 @@ class _HigStatCardState extends State<HigStatCard> {
   }
 }
 
-/// Interactive gradient button with hover lift, press spring, and glow shadow.
+/// Crisp high-contrast monochrome hardware button (Antigravity / Samsung style).
 class HigButton extends StatefulWidget {
   const HigButton({
     super.key,
@@ -665,25 +698,26 @@ class _HigButtonState extends State<HigButton> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final disabled = widget.onPressed == null;
-    final scale = disabled ? 1.0 : (_pressed ? 0.97 : (_hovered ? 1.018 : 1.0));
+    final scale = disabled ? 1.0 : (_pressed ? 0.98 : (_hovered ? 1.01 : 1.0));
 
-    final Gradient? grad = disabled || widget.secondary
-        ? null
-        : (widget.destructive
-              ? LinearGradient(colors: [c.red, const Color(0xFFBE123C)])
-              : c.buttonGradient);
-
-    final Color flatBg = disabled
-        ? c.tertiaryFill
-        : (widget.destructive
-              ? c.red.withValues(alpha: 0.14)
-              : c.accent.withValues(alpha: c.isDark ? 0.15 : 0.10));
-
-    final Color fg = disabled
-        ? c.tertiaryLabel
-        : (widget.secondary
-              ? (widget.destructive ? c.red : (c.isDark ? c.label : c.accent))
-              : Colors.white);
+    final Color bg;
+    final Color fg;
+    if (disabled) {
+      bg = c.tertiaryFill;
+      fg = c.tertiaryLabel;
+    } else if (widget.destructive) {
+      bg = widget.secondary ? c.red.withValues(alpha: 0.12) : c.red;
+      fg = widget.secondary ? c.red : Colors.white;
+    } else if (widget.secondary) {
+      bg = _hovered ? c.separator : c.tertiaryFill;
+      fg = c.label;
+    } else {
+      // Primary: crisp white pill on dark mode, deep ink on light mode
+      bg = c.isDark
+          ? (_hovered ? Colors.white : const Color(0xFFF1F5F9))
+          : (_hovered ? const Color(0xFF1E293B) : const Color(0xFF0B0F19));
+      fg = c.isDark ? const Color(0xFF090A0F) : Colors.white;
+    }
 
     return MouseRegion(
       cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
@@ -699,35 +733,17 @@ class _HigButtonState extends State<HigButton> {
         onTap: widget.onPressed,
         child: AnimatedScale(
           scale: scale,
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
+          duration: const Duration(milliseconds: 120),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            height: 48,
+            duration: const Duration(milliseconds: 150),
+            height: 46,
             width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
-              gradient: grad,
-              color: grad == null ? flatBg : null,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: disabled
-                    ? c.separator
-                    : (widget.secondary
-                          ? (widget.destructive
-                                ? c.red.withValues(alpha: 0.4)
-                                : c.accent.withValues(alpha: 0.35))
-                          : Colors.white.withValues(alpha: 0.24)),
-              ),
-              boxShadow: (!disabled && !widget.secondary)
-                  ? [
-                      BoxShadow(
-                        color: (widget.destructive ? c.red : c.accent)
-                            .withValues(alpha: _hovered ? 0.42 : 0.25),
-                        blurRadius: _hovered ? 20 : 12,
-                        offset: const Offset(0, 5),
-                      ),
-                    ]
+              color: bg,
+              borderRadius: BorderRadius.circular(11),
+              border: widget.secondary
+                  ? Border.all(color: c.separator)
                   : null,
             ),
             child: Row(
@@ -735,7 +751,7 @@ class _HigButtonState extends State<HigButton> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 18, color: fg),
+                  Icon(iconOrNull(widget.icon), size: 16, color: fg),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
@@ -745,9 +761,9 @@ class _HigButtonState extends State<HigButton> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: fg,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.15,
                     ),
                   ),
                 ),
@@ -758,9 +774,11 @@ class _HigButtonState extends State<HigButton> {
       ),
     );
   }
+
+  IconData? iconOrNull(IconData? ic) => ic;
 }
 
-/// Live animated 4-bar Password Strength Detector (Zero Green!).
+/// Clean minimal 4-segment Password Strength Meter (Zero Green).
 class PasswordStrengthMeter extends StatelessWidget {
   const PasswordStrengthMeter({super.key, required this.password});
 
@@ -781,8 +799,8 @@ class PasswordStrengthMeter extends StatelessWidget {
     final (String label, Color tint) = switch (score) {
       0 || 1 => ('Weak', c.red),
       2 => ('Fair', c.amber),
-      3 => ('Good', c.cyan),
-      _ => ('Strong', c.indigo),
+      3 => ('Good', c.accent),
+      _ => ('Strong', c.label),
     };
 
     return Column(
@@ -793,21 +811,13 @@ class PasswordStrengthMeter extends StatelessWidget {
             for (var i = 0; i < 4; i++) ...[
               Expanded(
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 240),
-                  height: 5,
+                  duration: const Duration(milliseconds: 200),
+                  height: 4,
                   decoration: BoxDecoration(
                     color: (password.isNotEmpty && i < score)
                         ? tint
                         : c.separator,
                     borderRadius: BorderRadius.circular(99),
-                    boxShadow: (password.isNotEmpty && i < score)
-                        ? [
-                            BoxShadow(
-                              color: tint.withValues(alpha: 0.45),
-                              blurRadius: 6,
-                            ),
-                          ]
-                        : null,
                   ),
                 ),
               ),
@@ -818,21 +828,21 @@ class PasswordStrengthMeter extends StatelessWidget {
               password.isEmpty ? 'Strength' : label,
               style: TextStyle(
                 color: password.isEmpty ? c.tertiaryLabel : tint,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 7),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 10,
+          runSpacing: 4,
           children: [
-            _ReqChip(label: '8+ chars', met: hasLen),
-            _ReqChip(label: 'Uppercase', met: hasUpper),
-            _ReqChip(label: 'Number', met: hasDigit),
-            _ReqChip(label: 'Symbol', met: hasSpecial),
+            _ReqDot(label: '8+ chars', met: hasLen),
+            _ReqDot(label: 'Uppercase', met: hasUpper),
+            _ReqDot(label: 'Number', met: hasDigit),
+            _ReqDot(label: 'Symbol', met: hasSpecial),
           ],
         ),
       ],
@@ -840,8 +850,8 @@ class PasswordStrengthMeter extends StatelessWidget {
   }
 }
 
-class _ReqChip extends StatelessWidget {
-  const _ReqChip({required this.label, required this.met});
+class _ReqDot extends StatelessWidget {
+  const _ReqDot({required this.label, required this.met});
 
   final String label;
   final bool met;
@@ -849,51 +859,24 @@ class _ReqChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final activeColor = c.cyan;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: met
-            ? activeColor.withValues(alpha: 0.16)
-            : c.tertiaryFill,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(
-          color: met ? activeColor.withValues(alpha: 0.45) : c.separator,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            met
-                ? CupertinoIcons.checkmark_alt_circle_fill
-                : CupertinoIcons.circle,
-            size: 12,
-            color: met ? activeColor : c.tertiaryLabel,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: met ? c.label : c.tertiaryLabel,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+    return Text(
+      '${met ? "✓" : "•"} $label',
+      style: TextStyle(
+        color: met ? c.label : c.tertiaryLabel,
+        fontSize: 11.2,
+        fontWeight: met ? FontWeight.w600 : FontWeight.w400,
       ),
     );
   }
 }
 
-/// Smooth animated cubic Bezier area spline graph for cattle weights.
+/// Smooth animated cubic Bezier spline graph (restrained Cobalt/Monochrome stroke).
 class AnimatedWeightSplineChart extends StatelessWidget {
   const AnimatedWeightSplineChart({
     super.key,
     required this.values,
     this.labels = const [],
-    this.height = 175,
+    this.height = 170,
   });
 
   final List<double> values;
@@ -908,8 +891,8 @@ class AnimatedWeightSplineChart extends StatelessWidget {
         height: height,
         child: Center(
           child: Text(
-            'Weigh cattle to populate live weight trend analytics.',
-            style: TextStyle(color: c.secondaryLabel, fontSize: 13),
+            'No weight measurements recorded yet.',
+            style: TextStyle(color: c.tertiaryLabel, fontSize: 13),
           ),
         ),
       );
@@ -917,7 +900,7 @@ class AnimatedWeightSplineChart extends StatelessWidget {
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 800),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
         return SizedBox(
@@ -949,10 +932,10 @@ class _SplineChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padL = 42.0;
-    const padR = 16.0;
-    const padT = 18.0;
-    const padB = 20.0;
+    const padL = 40.0;
+    const padR = 14.0;
+    const padT = 16.0;
+    const padB = 18.0;
     final chartW = math.max(10.0, size.width - padL - padR);
     final chartH = math.max(10.0, size.height - padT - padB);
 
@@ -961,10 +944,9 @@ class _SplineChartPainter extends CustomPainter {
     final span = math.max(12.0, (maxV - minV) * 1.25);
     final baseMin = ((minV + maxV) / 2.0) - span / 2.0;
 
-    // Subtle horizontal grid lines + kg axis labels
     final gridPaint = Paint()
-      ..color = colors.separator.withValues(alpha: 0.55)
-      ..strokeWidth = 0.8;
+      ..color = colors.separator
+      ..strokeWidth = 0.7;
 
     for (var i = 0; i <= 3; i++) {
       final frac = i / 3.0;
@@ -974,11 +956,7 @@ class _SplineChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: kgVal.toStringAsFixed(0),
-          style: TextStyle(
-            color: colors.tertiaryLabel,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: colors.tertiaryLabel, fontSize: 10.5),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -988,13 +966,12 @@ class _SplineChartPainter extends CustomPainter {
     final pts = <Offset>[];
     for (var i = 0; i < values.length; i++) {
       final fx = values.length == 1 ? 0.5 : i / (values.length - 1);
-      final fy = ((values[i] - baseMin) / span).clamp(0.05, 0.95);
-      final animatedFy = fy * progress;
-      pts.add(Offset(padL + fx * chartW, padT + chartH * (1.0 - animatedFy)));
+      final fy = ((values[i] - baseMin) / span).clamp(0.05, 0.95) * progress;
+      pts.add(Offset(padL + fx * chartW, padT + chartH * (1.0 - fy)));
     }
 
     if (pts.length == 1) {
-      canvas.drawCircle(pts.first, 6, Paint()..color = colors.cyan);
+      canvas.drawCircle(pts.first, 4.5, Paint()..color = colors.accent);
       return;
     }
 
@@ -1011,34 +988,29 @@ class _SplineChartPainter extends CustomPainter {
       ..lineTo(pts.first.dx, padT + chartH)
       ..close();
 
-    final areaPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          colors.accent.withValues(alpha: 0.34 * progress),
-          colors.indigo.withValues(alpha: 0.12 * progress),
-          colors.accent.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH));
-    canvas.drawPath(fillPath, areaPaint);
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colors.accent.withValues(alpha: 0.20 * progress),
+            colors.accent.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH)),
+    );
 
-    final strokePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(
-        colors: [colors.accent, colors.indigo, colors.cyan],
-      ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH));
-    canvas.drawPath(path, strokePaint);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..color = colors.accent,
+    );
 
     for (final pt in pts) {
-      canvas.drawCircle(
-        pt,
-        6.5,
-        Paint()..color = colors.accent.withValues(alpha: 0.28),
-      );
-      canvas.drawCircle(pt, 3.8, Paint()..color = colors.cyan);
+      canvas.drawCircle(pt, 3.2, Paint()..color = colors.label);
     }
   }
 
@@ -1047,7 +1019,6 @@ class _SplineChartPainter extends CustomPainter {
       oldDelegate.progress != progress || oldDelegate.values != values;
 }
 
-/// Subtle tinted glass alert banner.
 class HigBanner extends StatelessWidget {
   const HigBanner({
     super.key,
@@ -1061,33 +1032,28 @@ class HigBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final tint = isError ? c.red : c.cyan;
+    final tint = isError ? c.red : c.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: tint.withValues(alpha: 0.36)),
+        color: tint.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: tint.withValues(alpha: 0.30)),
       ),
       child: Row(
         children: [
           Icon(
             isError
-                ? CupertinoIcons.exclamationmark_triangle_fill
-                : CupertinoIcons.sparkles,
+                ? CupertinoIcons.exclamationmark_circle
+                : CupertinoIcons.checkmark_circle,
             color: tint,
-            size: 18,
+            size: 17,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(
-                color: c.label,
-                fontSize: 13.2,
-                fontWeight: FontWeight.w500,
-                height: 1.35,
-              ),
+              style: TextStyle(color: c.label, fontSize: 13, height: 1.35),
             ),
           ),
         ],
@@ -1096,8 +1062,7 @@ class HigBanner extends StatelessWidget {
   }
 }
 
-/// Animated pulsing AI scanner modal for 'Calculating dimensions...' & 'Estimating weight...'.
-class HigLoadingCard extends StatefulWidget {
+class HigLoadingCard extends StatelessWidget {
   const HigLoadingCard({
     super.key,
     required this.title,
@@ -1108,91 +1073,38 @@ class HigLoadingCard extends StatefulWidget {
   final String? subtitle;
 
   @override
-  State<HigLoadingCard> createState() => _HigLoadingCardState();
-}
-
-class _HigLoadingCardState extends State<HigLoadingCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
           decoration: BoxDecoration(
-            color: c.cardSolid.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: c.accent.withValues(alpha: 0.45)),
-            boxShadow: [
-              BoxShadow(
-                color: c.accent.withValues(alpha: 0.28),
-                blurRadius: 32,
-              ),
-            ],
+            color: c.cardSolid.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.separator),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (_, _) => Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: c.primaryGradient,
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.accent.withValues(
-                          alpha: 0.25 + 0.35 * _pulse.value,
-                        ),
-                        blurRadius: 14 + 16 * _pulse.value,
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: CupertinoActivityIndicator(
-                      color: Colors.white,
-                      radius: 13,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+              const CupertinoActivityIndicator(radius: 13),
+              const SizedBox(height: 16),
               Text(
-                widget.title,
+                title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: c.label,
-                  fontSize: 17.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: -0.3,
                 ),
               ),
-              if (widget.subtitle != null) ...[
+              if (subtitle != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  widget.subtitle!,
+                  subtitle!,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: c.secondaryLabel,

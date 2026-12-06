@@ -3,14 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../theme/apple_hig.dart';
 
-/// Isolated, non-cropped brand mark widget for CattleWeight.
-/// When your custom logo file is ready, place it at `app/assets/logo.png`
-/// and swap the inner Icon with `Image.asset('assets/logo.png', fit: BoxFit.contain)`
-/// so it always scales cleanly with zero cropping.
+/// Clean, monochrome hardware-style brand mark (Antigravity / Samsung restraint).
+/// Replace the inner FittedBox with `Image.asset('assets/logo.png', fit: BoxFit.contain)`
+/// once your custom logo is ready — scales cleanly with zero cropping.
 class AppLogo extends StatelessWidget {
   const AppLogo({
     super.key,
-    this.size = 44,
+    this.size = 42,
     this.showWordmark = false,
   });
 
@@ -23,28 +22,16 @@ class AppLogo extends StatelessWidget {
     final mark = Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.16),
+      padding: EdgeInsets.all(size * 0.18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: c.primaryGradient,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.32),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: c.accent.withValues(alpha: 0.38),
-            blurRadius: 18,
-            spreadRadius: -2,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: c.isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0B0F19),
+        borderRadius: BorderRadius.circular(size * 0.26),
       ),
       child: FittedBox(
         fit: BoxFit.contain,
         child: Icon(
-          CupertinoIcons.viewfinder_circle,
-          color: Colors.white,
+          CupertinoIcons.viewfinder,
+          color: c.isDark ? const Color(0xFF090A0F) : Colors.white,
           size: size,
         ),
       ),
@@ -62,34 +49,25 @@ class AppLogo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ShaderMask(
-                shaderCallback: (bounds) => LinearGradient(
-                  colors: [
-                    c.label,
-                    c.isDark ? c.cyan : c.accent,
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'CattleWeight',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
+              Text(
+                'CattleWeight',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.45,
                 ),
               ),
               Text(
-                'AI Vision Scale',
+                'Vision Scale',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.secondaryLabel,
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
