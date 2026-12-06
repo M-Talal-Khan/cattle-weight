@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import math
 import re
@@ -274,7 +275,8 @@ async def sticker_preview(
     pipeline = getattr(request.app.state, "pipeline", None)
     if pipeline is not None:
         try:
-            prev = pipeline.detect_sticker_preview(
+            prev = await asyncio.to_thread(
+                pipeline.detect_sticker_preview,
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
             )
@@ -383,7 +385,8 @@ async def predict(
 
     if pipeline is not None:
         try:
-            prediction = pipeline.predict_image(
+            prediction = await asyncio.to_thread(
+                pipeline.predict_image,
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
                 verified_sticker=verified_st,

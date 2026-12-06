@@ -63,71 +63,83 @@ void main() {
     expect(parsed.totalLatencyMs, 30);
   });
 
-  testWidgets('AuthScreen renders eye toggle and live password strength meter', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Landing -> About -> AuthScreen flow renders Bento grid, eye toggle, and strength meter',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 920);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final state = AppState();
-    await state.loadSettings(fetchRemote: false);
+      final state = AppState();
+      await state.loadSettings(fetchRemote: false);
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: state,
-        child: const CattleWeightApp(),
-      ),
-    );
-    // Advance entrance animation (AuroraBackground has repeating animation, so use pump)
-    await tester.pump(const Duration(milliseconds: 600));
-
-    expect(find.byIcon(CupertinoIcons.eye), findsOneWidget);
-
-    // Switch to Create Account to verify PasswordStrengthMeter
-    await tester.tap(find.text('Create Account').first);
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.textContaining('8+ chars'), findsOneWidget);
-    expect(find.textContaining('Uppercase'), findsOneWidget);
-    expect(find.textContaining('Symbol'), findsOneWidget);
-  });
-
-  testWidgets('AdaptiveNavigationShell renders desktop sidebar and mobile tabs', (
-    tester,
-  ) async {
-    final state = AppState();
-    await state.loadSettings(fetchRemote: false);
-
-    tester.view.physicalSize = const Size(1240, 860);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: state,
-        child: MaterialApp(
-          theme: AppleHigTheme.light(),
-          darkTheme: AppleHigTheme.dark(),
-          themeMode: ThemeMode.dark,
-          home: const AdaptiveNavigationShell(),
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: const CattleWeightApp(),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
+      );
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Herd Overview'), findsWidgets);
-    expect(find.text('Sticker Guide'), findsOneWidget);
+      // Starts on Public Bento Landing Page
+      expect(
+        find.text('Estimate Cattle Weight From a Single Photograph.'),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('Sticker Guide'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Reference Sticker Guide'), findsOneWidget);
+      // Navigate to Public About Page
+      await tester.tap(find.text('About').first);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('About CattleWeight'), findsOneWidget);
 
-    // Mobile viewport (< 860 px)
-    tester.view.physicalSize = const Size(390, 844);
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Weigh'), findsOneWidget);
-  });
+      // Navigate to Get Started (Create Account)
+      await tester.tap(find.text('Get Started').last);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byIcon(CupertinoIcons.eye), findsNWidgets(2));
+      expect(find.textContaining('8+ chars'), findsOneWidget);
+      expect(find.textContaining('Uppercase'), findsOneWidget);
+      expect(find.textContaining('Symbol'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AdaptiveNavigationShell renders collapsible sidebar, Weigh Queue, About, and mobile tabs',
+    (tester) async {
+      final state = AppState();
+      await state.loadSettings(fetchRemote: false);
+
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: MaterialApp(
+            theme: AppleHigTheme.light(),
+            darkTheme: AppleHigTheme.dark(),
+            themeMode: ThemeMode.dark,
+            home: const AdaptiveNavigationShell(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Herd Overview'), findsWidgets);
+      expect(find.text('About'), findsOneWidget);
+
+      // Open Weighing Studio and verify Live Queue Bento Rail
+      await tester.tap(find.text('Weigh Cattle').first);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('Live Queue'), findsOneWidget);
+
+      // Mobile viewport (< 860 px)
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Weigh'), findsOneWidget);
+    },
+  );
 }

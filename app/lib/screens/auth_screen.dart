@@ -32,9 +32,9 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    _serverCtrl = TextEditingController(
-      text: context.read<AppState>().serverUrl,
-    );
+    final state = context.read<AppState>();
+    _isRegister = state.authStartRegister;
+    _serverCtrl = TextEditingController(text: state.serverUrl);
     _passwordCtrl.addListener(() {
       if (_isRegister) setState(() {});
     });
@@ -113,6 +113,25 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: state.openLanding,
+                          icon: Icon(
+                            CupertinoIcons.arrow_left,
+                            size: 14,
+                            color: c.secondaryLabel,
+                          ),
+                          label: Text(
+                            'Back to Overview',
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       const AppLogo(size: 46),
                       const SizedBox(height: 18),
                       Text(

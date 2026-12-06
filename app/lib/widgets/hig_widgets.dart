@@ -53,13 +53,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   void initState() {
     super.initState();
     final rng = math.Random(42);
-    _particles = List.generate(115, (_) {
+    _particles = List.generate(98, (_) {
       return _Particle(
         anchorRx: rng.nextDouble(),
         anchorRy: rng.nextDouble(),
-        radius: 1.4 + rng.nextDouble() * 1.9,
+        radius: 1.6 + rng.nextDouble() * 1.8,
         phase: rng.nextDouble() * math.pi * 2,
-        speed: 0.4 + rng.nextDouble() * 0.7,
+        speed: 0.42 + rng.nextDouble() * 0.65,
       );
     });
     _ticker = createTicker(_onTick)..start();
@@ -185,41 +185,55 @@ class _ParticleFieldPainter extends CustomPainter {
     final baseDotColor = colors.isDark
         ? const Color(0xFFE2E8F0)
         : const Color(0xFF334155);
-    final linePaint = Paint()..strokeWidth = 0.75;
+    final webBaseColor = colors.isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
+    final linePaint = Paint()..strokeWidth = 0.95;
+    const maxLinkDist = 152.0;
 
+    // 1. Ambient & cursor-energized geometric spiderweb / plexus mesh
     for (var i = 0; i < particles.length; i++) {
       final p = particles[i];
       if (!p.initialized) continue;
 
-      var boost = 0.0;
+      var pBoost = 0.0;
       if (ptr != null) {
-        final d = (Offset(p.x, p.y) - ptr).distance;
-        if (d < 200) {
-          boost = (1.0 - d / 200.0);
+        final dPtr = (Offset(p.x, p.y) - ptr).distance;
+        if (dPtr < 230) {
+          pBoost = 1.0 - dPtr / 230.0;
+        }
+        // Direct spiderweb tether to cursor when within 150px
+        if (dPtr < 150) {
+          final ptrAlpha = (1.0 - dPtr / 150.0) * (colors.isDark ? 0.38 : 0.28);
+          linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
+          canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
         }
       }
 
-      // Draw crisp nearby particle filaments around active repulsion zone
-      if (boost > 0.12) {
-        for (var j = i + 1; j < particles.length; j++) {
-          final q = particles[j];
-          final dx = p.x - q.x;
-          final dy = p.y - q.y;
-          final distSq = dx * dx + dy * dy;
-          if (distSq < 95 * 95) {
-            final lineAlpha = (1.0 - math.sqrt(distSq) / 95.0) * boost * 0.28;
-            linePaint.color = colors.accent.withValues(alpha: lineAlpha);
-            canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
-          }
+      for (var j = i + 1; j < particles.length; j++) {
+        final q = particles[j];
+        if (!q.initialized) continue;
+        final dx = p.x - q.x;
+        final dy = p.y - q.y;
+        final distSq = dx * dx + dy * dy;
+        if (distSq < maxLinkDist * maxLinkDist) {
+          final dist = math.sqrt(distSq);
+          final proximity = 1.0 - (dist / maxLinkDist);
+          final baseAlpha = proximity * (colors.isDark ? 0.22 : 0.16);
+          final energizedAlpha = proximity * pBoost * 0.42;
+          final lineColor = Color.lerp(webBaseColor, colors.accent, pBoost * 0.75)!
+              .withValues(alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.65));
+          linePaint.color = lineColor;
+          canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
         }
       }
 
-      final dotAlpha = (colors.isDark ? 0.28 : 0.22) + boost * 0.55;
-      final dotColor = Color.lerp(baseDotColor, colors.accent, boost * 0.65)!
-          .withValues(alpha: dotAlpha.clamp(0.0, 0.92));
+      final dotAlpha = (colors.isDark ? 0.42 : 0.34) + pBoost * 0.50;
+      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.65)!
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.95));
       canvas.drawCircle(
         Offset(p.x, p.y),
-        p.radius + boost * 1.1,
+        p.radius + pBoost * 1.1,
         Paint()..color = dotColor,
       );
     }
@@ -1111,6 +1125,132 @@ class HigLoadingCard extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asymmetric Bento Grid Card with smoked-glass blur, optional eyebrow/title, and hover lift.
+class BentoTile extends StatefulWidget {
+  const BentoTile({
+    super.key,
+    this.eyebrow,
+    this.title,
+    this.subtitle,
+    this.trailing,
+    required this.child,
+    this.padding = const EdgeInsets.all(22),
+    this.onTap,
+  });
+
+  final String? eyebrow;
+  final String? title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  State<BentoTile> createState() => _BentoTileState();
+}
+
+class _BentoTileState extends State<BentoTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                padding: widget.padding,
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _hovered
+                        ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
+                        : c.separator,
+                    width: 1.0,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.eyebrow != null ||
+                        widget.title != null ||
+                        widget.trailing != null) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (widget.eyebrow != null) ...[
+                                  Text(
+                                    widget.eyebrow!.toUpperCase(),
+                                    style: TextStyle(
+                                      color: c.tertiaryLabel,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.9,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                ],
+                                if (widget.title != null)
+                                  Text(
+                                    widget.title!,
+                                    style: TextStyle(
+                                      color: c.label,
+                                      fontSize: 17.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.4,
+                                    ),
+                                  ),
+                                if (widget.subtitle != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    widget.subtitle!,
+                                    style: TextStyle(
+                                      color: c.secondaryLabel,
+                                      fontSize: 13.2,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          ?widget.trailing,
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    widget.child,
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

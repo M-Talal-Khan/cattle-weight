@@ -192,9 +192,11 @@ def _build_yolo_seg_predictor(weights_path: Path) -> SegPredictor:
     from ultralytics import YOLO
 
     model = YOLO(str(weights_path))
+    seg_lock = threading.Lock()
 
     def _predict(image_bgr: np.ndarray) -> list[SegInstance]:
-        results = model.predict(image_bgr, retina_masks=True, verbose=False)
+        with seg_lock:
+            results = model.predict(image_bgr, retina_masks=True, verbose=False)
         if not results:
             return []
         res = results[0]
@@ -230,13 +232,15 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
     from ultralytics import YOLO
 
     model = YOLO(str(weights_path))
+    pose_lock = threading.Lock()
 
     def _predict(
         image_bgr: np.ndarray,
         bbox_xyxy: tuple[float, float, float, float],
     ) -> dict[str, tuple[float, float]]:
         # Predict on full image (matching 03_pose) with conf=0.01; fallback to padded bbox crop.
-        results = model.predict(image_bgr, conf=0.01, verbose=False)
+        with pose_lock:
+            results = model.predict(image_bgr, conf=0.01, verbose=False)
         if not results or results[0].keypoints is None or len(results[0].keypoints.xy) == 0:
             h, w = image_bgr.shape[:2]
             x1, y1, x2, y2 = bbox_xyxy
@@ -244,7 +248,8 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
             cx1, cy1 = max(0, int(x1 - pad_x)), max(0, int(y1 - pad_y))
             cx2, cy2 = min(w, int(x2 + pad_x)), min(h, int(y2 + pad_y))
             crop = image_bgr[cy1:cy2, cx1:cx2]
-            c_res = model.predict(crop, conf=0.001, verbose=False) if crop.size > 0 else []
+            with pose_lock:
+                c_res = model.predict(crop, conf=0.001, verbose=False) if crop.size > 0 else []
             if not c_res or c_res[0].keypoints is None or len(c_res[0].keypoints.xy) == 0:
                 raise PipelineError(
                     "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
@@ -315,7 +320,7 @@ def _build_depth_pro_predictor(warmup_async: bool = False) -> DepthPredictor:
             mask_work = cv2.resize(cow_mask, new_wh, interpolation=cv2.INTER_NEAREST)
         pil_rgb = Image.fromarray(cv2.cvtColor(masked_bgr, cv2.COLOR_BGR2RGB))
         inputs = processor(images=pil_rgb, return_tensors="pt").to(device)  # type: ignore[operator]
-        with torch.inference_mode():
+        with lock, torch.inference_mode():
             outputs = model(**inputs)  # type: ignore[operator]
         post = processor.post_process_depth_estimation(  # type: ignore[attr-defined]
             outputs, target_sizes=[(pil_rgb.height, pil_rgb.width)]

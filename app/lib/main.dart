@@ -4,9 +4,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'models/prediction.dart';
+import 'screens/about_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/capture_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/landing_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sticker_guide_screen.dart';
 import 'state/app_state.dart';
@@ -39,10 +42,21 @@ class CattleWeightApp extends StatelessWidget {
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: const Duration(milliseconds: 280),
               child: state.isAuthenticated
                   ? const AdaptiveNavigationShell(key: ValueKey('shell'))
-                  : const AuthScreen(key: ValueKey('auth')),
+                  : switch (state.publicRoute) {
+                      PublicRoute.landing => const LandingScreen(
+                        key: ValueKey('landing'),
+                      ),
+                      PublicRoute.about => const AboutScreen(
+                        key: ValueKey('public-about'),
+                        isPublic: true,
+                      ),
+                      PublicRoute.auth => const AuthScreen(
+                        key: ValueKey('auth'),
+                      ),
+                    },
             ),
     );
   }
@@ -96,6 +110,9 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
     final state = context.watch<AppState>();
     final isDesktop = MediaQuery.sizeOf(context).width >= 860;
 
+    final activeQueueTotal =
+        state.queueAwaitingApprovalCount + state.queueProcessingCount;
+
     final pages = [
       HomeScreen(
         key: const ValueKey('page-herd'),
@@ -106,6 +123,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
         preselectedAnimalId: _preselectedAnimalId,
       ),
       const StickerGuideScreen(key: ValueKey('page-sticker')),
+      const AboutScreen(key: ValueKey('page-about')),
       const SettingsScreen(key: ValueKey('page-settings')),
     ];
 
@@ -206,6 +224,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             _SidebarItem(
                               icon: CupertinoIcons.viewfinder_circle_fill,
                               label: 'Weigh Cattle',
+                              badgeCount: activeQueueTotal,
                               collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 1,
                               onTap: () => setState(() => _tabIndex = 1),
@@ -220,11 +239,19 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             ),
                             const SizedBox(height: 6),
                             _SidebarItem(
-                              icon: CupertinoIcons.slider_horizontal_3,
-                              label: 'Settings',
+                              icon: CupertinoIcons.info_circle_fill,
+                              label: 'About',
                               collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 3,
                               onTap: () => setState(() => _tabIndex = 3),
+                            ),
+                            const SizedBox(height: 6),
+                            _SidebarItem(
+                              icon: CupertinoIcons.slider_horizontal_3,
+                              label: 'Settings',
+                              collapsed: _sidebarCollapsed,
+                              selected: _tabIndex == 4,
+                              onTap: () => setState(() => _tabIndex = 4),
                             ),
                             const Spacer(),
                             if (_sidebarCollapsed) ...[
@@ -430,6 +457,11 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                   label: 'Sticker',
                 ),
                 BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.info_circle),
+                  activeIcon: Icon(CupertinoIcons.info_circle_fill),
+                  label: 'About',
+                ),
+                BottomNavigationBarItem(
                   icon: Icon(CupertinoIcons.slider_horizontal_3),
                   activeIcon: Icon(CupertinoIcons.slider_horizontal_3),
                   label: 'Settings',
@@ -447,6 +479,7 @@ class _SidebarItem extends StatefulWidget {
   const _SidebarItem({
     required this.icon,
     required this.label,
+    this.badgeCount = 0,
     required this.collapsed,
     required this.selected,
     required this.onTap,
@@ -454,6 +487,7 @@ class _SidebarItem extends StatefulWidget {
 
   final IconData icon;
   final String label;
+  final int badgeCount;
   final bool collapsed;
   final bool selected;
   final VoidCallback onTap;
@@ -517,6 +551,25 @@ class _SidebarItemState extends State<_SidebarItem> {
                         ),
                       ),
                     ),
+                    if (widget.badgeCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${widget.badgeCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
         ),

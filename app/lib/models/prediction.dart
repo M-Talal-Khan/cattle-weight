@@ -1,3 +1,43 @@
+import 'dart:typed_data';
+
+enum PublicRoute { landing, about, auth }
+
+enum QueueStage {
+  detectingSticker,
+  awaitingApproval,
+  estimatingWeight,
+  completed,
+  failed,
+}
+
+class WeighQueueItem {
+  WeighQueueItem({
+    required this.id,
+    required this.filename,
+    required this.imageBytes,
+    required this.stickerCm,
+    this.animalId,
+    this.knownActualKg,
+    this.stage = QueueStage.detectingSticker,
+    this.stickerPreview,
+    this.result,
+    this.errorMessage,
+    required this.addedAt,
+  });
+
+  final String id;
+  final String filename;
+  final Uint8List imageBytes;
+  double stickerCm;
+  int? animalId;
+  double? knownActualKg;
+  QueueStage stage;
+  StickerPreviewResult? stickerPreview;
+  PredictionResult? result;
+  String? errorMessage;
+  final DateTime addedAt;
+}
+
 class UserProfile {
   const UserProfile({
     required this.id,

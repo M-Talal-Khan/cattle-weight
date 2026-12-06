@@ -102,20 +102,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       onRefresh: state.refreshHerd,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(26, 28, 26, 48),
+        padding: const EdgeInsets.fromLTRB(26, 26, 26, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 980),
+              constraints: const BoxConstraints(maxWidth: 1080),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   FadeSlideIn(
                     child: HigPageHeader(
-                      eyebrow: 'Livestock Analytics Command Center',
                       title: 'Herd Overview',
                       subtitle: state.currentUser != null
-                          ? 'Welcome back, ${state.currentUser!.fullName} — monitor cattle growth and run AI weighings.'
+                          ? 'Signed in as ${state.currentUser!.fullName} — monitor cattle profiles and recent estimations.'
                           : 'Monitor cattle profiles and calibrated weight measurements.',
                       trailing: Wrap(
                         spacing: 10,
@@ -130,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           HigButton(
                             label: 'Weigh Cattle',
-                            icon: CupertinoIcons.viewfinder_circle_fill,
+                            icon: CupertinoIcons.viewfinder,
                             expand: false,
                             onPressed: () => widget.onStartCapture(),
                           ),
@@ -138,103 +137,111 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+
+                  // Asymmetric Bento Grid: 7-col Spline Chart + 5-col 2x2 Summary Cards
                   FadeSlideIn(
-                    delayMs: 70,
+                    delayMs: 60,
                     child: LayoutBuilder(
                       builder: (ctx, constraints) {
-                        final cols = constraints.maxWidth >= 780 ? 4 : 2;
-                        final cards = [
-                          HigStatCard(
-                            icon: CupertinoIcons.tag_fill,
-                            tint: c.accent,
-                            label: 'Registered Herd',
-                            value: '${state.animals.length}',
-                            numericValue: state.animals.length.toDouble(),
-                            unit: 'head',
-                            caption: 'Active ear tags',
+                        final wide = constraints.maxWidth >= 860;
+                        final chartTile = BentoTile(
+                          eyebrow: 'Telemetry',
+                          title: 'Recent Weight Trajectory (kg)',
+                          subtitle:
+                              'Chronological curve across your latest calibrated cattle weighings.',
+                          child: AnimatedWeightSplineChart(
+                            values: chartSeries,
+                            height: 195,
                           ),
-                          HigStatCard(
-                            icon: CupertinoIcons.chart_bar_alt_fill,
-                            tint: c.indigo,
-                            label: 'Weighings Logged',
-                            value: '${state.totalWeighingsCount}',
-                            numericValue: state.totalWeighingsCount.toDouble(),
-                            unit: 'scans',
-                            caption: 'Calibrated records',
-                          ),
-                          HigStatCard(
-                            icon: CupertinoIcons.gauge,
-                            tint: c.amber,
-                            label: 'Mean Herd Weight',
-                            value: avgKg != null
-                                ? avgKg.toStringAsFixed(1)
-                                : '—',
-                            numericValue: avgKg,
-                            decimals: 1,
-                            unit: avgKg != null ? 'kg' : null,
-                            caption: 'Across latest scans',
-                          ),
-                          HigStatCard(
-                            icon: CupertinoIcons.sparkles,
-                            tint: c.cyan,
-                            label: 'Inference Mode',
-                            value: state.inferenceMode == 'real_models'
-                                ? 'Live AI'
-                                : 'Ready',
-                            caption: state.inferenceMode == 'real_models'
-                                ? 'YOLOv8 + DepthPro + LASSO'
-                                : '${state.stickerDiameterCm.toStringAsFixed(1)} cm marker default',
-                          ),
-                        ];
+                        );
 
-                        if (cols == 4) {
-                          return Row(
-                            children: [
-                              for (var i = 0; i < cards.length; i++) ...[
-                                Expanded(child: cards[i]),
-                                if (i < cards.length - 1)
-                                  const SizedBox(width: 14),
-                              ],
-                            ],
-                          );
-                        }
-                        return Column(
+                        final statGrid = Column(
                           children: [
                             Row(
                               children: [
-                                Expanded(child: cards[0]),
+                                Expanded(
+                                  child: HigStatCard(
+                                    icon: CupertinoIcons.tag,
+                                    tint: c.accent,
+                                    label: 'Registered Herd',
+                                    value: '${state.animals.length}',
+                                    numericValue: state.animals.length
+                                        .toDouble(),
+                                    unit: 'head',
+                                    caption: 'Active ear tags',
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
-                                Expanded(child: cards[1]),
+                                Expanded(
+                                  child: HigStatCard(
+                                    icon: CupertinoIcons.chart_bar,
+                                    tint: c.indigo,
+                                    label: 'Total Scans',
+                                    value: '${state.totalWeighingsCount}',
+                                    numericValue: state.totalWeighingsCount
+                                        .toDouble(),
+                                    caption: 'Saved measurements',
+                                  ),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 12),
                             Row(
                               children: [
-                                Expanded(child: cards[2]),
+                                Expanded(
+                                  child: HigStatCard(
+                                    icon: CupertinoIcons.gauge,
+                                    tint: c.amber,
+                                    label: 'Mean Weight',
+                                    value: avgKg != null
+                                        ? avgKg.toStringAsFixed(1)
+                                        : '—',
+                                    numericValue: avgKg,
+                                    decimals: 1,
+                                    unit: avgKg != null ? 'kg' : null,
+                                    caption: 'Herd average',
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
-                                Expanded(child: cards[3]),
+                                Expanded(
+                                  child: HigStatCard(
+                                    icon: CupertinoIcons.tray_full,
+                                    tint: c.cyan,
+                                    label: 'Active Queue',
+                                    value:
+                                        '${state.queueAwaitingApprovalCount + state.queueProcessingCount}',
+                                    caption: 'In Weighing Studio',
+                                    onTap: () => widget.onStartCapture(),
+                                  ),
+                                ),
                               ],
                             ),
+                          ],
+                        );
+
+                        if (!wide) {
+                          return Column(
+                            children: [
+                              statGrid,
+                              const SizedBox(height: 16),
+                              chartTile,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 7, child: chartTile),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 5, child: statGrid),
                           ],
                         );
                       },
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  FadeSlideIn(
-                    delayMs: 130,
-                    child: HigSection(
-                      header: 'Recent Herd Weight Trajectory (kg)',
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-                      children: [
-                        AnimatedWeightSplineChart(
-                          values: chartSeries,
-                          height: 170,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+
                   if (state.animals.isNotEmpty) ...[
                     TextField(
                       onChanged: (v) => setState(() => _query = v),
@@ -245,78 +252,35 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
+
                   FadeSlideIn(
-                    delayMs: 180,
+                    delayMs: 120,
                     child: state.animals.isEmpty
-                        ? HigSection(
-                            glowColor: c.indigo,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 26,
-                              vertical: 38,
+                        ? BentoTile(
+                            eyebrow: 'Get Started',
+                            title: 'No Registered Cattle Profiles Yet',
+                            subtitle:
+                                'Register an animal ear tag to track growth longitudinally, or open Weighing Studio to queue and weigh multiple cattle photos immediately.',
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 10,
+                              children: [
+                                HigButton(
+                                  label: 'Open Weighing Studio',
+                                  icon: CupertinoIcons.viewfinder,
+                                  expand: false,
+                                  onPressed: () => widget.onStartCapture(),
+                                ),
+                                HigButton(
+                                  label: 'Register Cattle Tag',
+                                  icon: CupertinoIcons.plus,
+                                  secondary: true,
+                                  expand: false,
+                                  onPressed: () =>
+                                      _showAddAnimalDialog(context),
+                                ),
+                              ],
                             ),
-                            children: [
-                              Column(
-                                children: [
-                                  Container(
-                                    width: 52,
-                                    height: 52,
-                                    decoration: BoxDecoration(
-                                      color: c.tertiaryFill,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: c.separator),
-                                    ),
-                                    child: Icon(
-                                      CupertinoIcons.viewfinder,
-                                      color: c.label,
-                                      size: 26,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'Start Your First AI Cattle Weighing',
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.4,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Register an animal ear tag to track weight gain over time, or jump straight into Weigh Cattle using our built-in demo cattle photos!',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: c.secondaryLabel,
-                                      fontSize: 14,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 22),
-                                  Wrap(
-                                    spacing: 12,
-                                    runSpacing: 10,
-                                    alignment: WrapAlignment.center,
-                                    children: [
-                                      HigButton(
-                                        label: 'Try AI Weighing Now',
-                                        icon: CupertinoIcons.sparkles,
-                                        expand: false,
-                                        onPressed: () =>
-                                            widget.onStartCapture(),
-                                      ),
-                                      HigButton(
-                                        label: 'Register Cattle Tag',
-                                        icon: CupertinoIcons.plus_circle,
-                                        secondary: true,
-                                        expand: false,
-                                        onPressed: () =>
-                                            _showAddAnimalDialog(context),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
                           )
                         : (filtered.isEmpty
                               ? HigSection(
@@ -352,7 +316,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildAnimalRow(BuildContext context, Animal animal, HigColors c) {
     final weightBadge = animal.latestWeightKg != null
         ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4.5,
+            ),
             decoration: BoxDecoration(
               color: c.tertiaryFill,
               borderRadius: BorderRadius.circular(8),
@@ -373,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
 
     return HigRow(
-      icon: CupertinoIcons.tag_fill,
+      icon: CupertinoIcons.tag,
       iconTint: c.accent,
       title: animal.tag,
       subtitle: [
@@ -385,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           weightBadge,
           const SizedBox(width: 8),
-          Icon(CupertinoIcons.chevron_right, size: 15, color: c.tertiaryLabel),
+          Icon(CupertinoIcons.chevron_right, size: 14, color: c.tertiaryLabel),
         ],
       ),
       onTap: () async {
