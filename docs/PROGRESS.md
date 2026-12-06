@@ -1,6 +1,6 @@
 # Progress
-Last updated: 2026-12-07 01:50 PKT
-Current phase / day: Phase 1 Complete (KiloMoo Rebrand + Custom Transparent Logo + Multi-Unit Weight Conversion + Borderless Light & Warm Charcoal Dark UI + Filterable Photo Queue Verified)
+Last updated: 2026-12-07 03:07 PKT
+Current phase / day: Phase 1 Complete (KiloMoo Web & Backend Verified — Next: Mobile Live Run, Project Report, Public GitHub Showcase Optimization, Kaggle Publication & Final UI Touches)
 
 ## Done
 - **All 7 Kaggle Training & Evaluation Notebooks (`00` → `06`) Completed!**
@@ -14,8 +14,12 @@ Current phase / day: Phase 1 Complete (KiloMoo Rebrand + Custom Transparent Logo
 - **Backend & DIP/ML Pipeline:** 32/32 `pytest` tests + `ruff` clean; includes `users` table, bcrypt + JWT Auth (`/auth/register`, `/login`, `/me`), per-user animal/measurement isolation, 2-step sticker preview (`POST /api/v1/predict/sticker-preview`), verified prediction, actual-weight `PATCH`, and CORS.
 - **Unified Apple HIG Flutter App (`app/` — Laptop Web + Android Mobile):** Light/Dark Apple HIG theme (no green), `AppLogo` placeholder (`app/lib/widgets/app_logo.dart`), Auth screen, Herd Overview + Animal Detail history, 2-step Weigh flow (`"Calculating dimensions..."` -> green sticker ring & zoomed lock approval -> Weight Result with `AI Overlay | Original` toggle & latency breakdown), Sticker Guide, Settings, and `scripts/setup_local.ps1` / `.sh`.
 
-## In progress
-- Exact next step: Ready for live demo, optional real-cow field calibration (`10.0 cm` rigid disc), and final university report packaging (`docs/REPORT_VIVA_NOTES.md`).
+## In progress / Upcoming Must-Do Tasks (Queued — Do When Requested)
+1. **Run KiloMoo on Mobile Connected to Laptop AI Models:** Launch and verify the Flutter Android app on a physical phone / emulator over Wi-Fi (`http://<laptop-WiFi-IP>:8000`) while `seg_best.pt`, `pose_best.pt`, `Depth Pro`, and `regression_bundle.joblib` run live on the laptop FastAPI server.
+2. **Generate Complete Project Report File:** Write the formal university Digital Image Processing & Computer Vision project report (covering problem formulation, 20 cm reference-sticker geometry, 6-stage DIP/DL pipeline, 102 features, NMI + LASSO experiments & ablations, architecture, and screenshots/figures).
+3. **Optimize GitHub Repository for Public / Portfolio Viewing:** Polish root `README.md` with KiloMoo branding, badges, hero demo visuals/screenshots, architecture diagram, clear quickstart, clean repo metadata/topics, and ensure zero internal scratch/clutter leaks when showcasing publicly.
+4. **Optimize & Publish Properly on Kaggle:** Clean, document, and structure the Kaggle notebooks / model weights / inference showcase with proper markdown narratives, reproducible execution, and `CC BY 4.0` dataset attribution so it publishes cleanly on Kaggle.
+5. **Iterative UI Touches & Refinements:** Apply targeted visual/UX polish across Web & Mobile screens as requested during testing.
 
 ## Blockers / open questions
 - Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`
