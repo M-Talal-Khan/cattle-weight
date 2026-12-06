@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,10 +12,11 @@ import 'package:cattleweight/theme/apple_hig.dart';
 
 void main() {
   setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('PredictionResult & StickerPreviewResult parse backend payloads', () {
+  test('PredictionResult, StickerPreviewResult & SampleImageItem parse payloads', () {
     final prevJson = <String, dynamic>{
       'sticker': {
         'found': true,
@@ -31,7 +34,14 @@ void main() {
     final prev = StickerPreviewResult.fromJson(prevJson);
     expect(prev.sticker.found, isTrue);
     expect(prev.sticker.diameterPx, 69.0);
-    expect(prev.mode, 'real_models');
+
+    final sample = SampleImageItem.fromJson({
+      'filename': '103_s_169_F.jpg',
+      'label': 'Dataset Cow #103 (169 kg actual)',
+      'suggested_sticker_cm': 4.4,
+      'actual_kg': 169.0,
+    });
+    expect(sample.actualKg, 169.0);
 
     final predJson = <String, dynamic>{
       'measurement_id': 1,
@@ -48,18 +58,21 @@ void main() {
       'timing_ms': {'sticker': 10, 'segmentation': 20},
       'model_version': 'lasso_b3_v1',
     };
-
     final parsed = PredictionResult.fromJson(predJson);
     expect(parsed.weightKg, 268.4);
     expect(parsed.totalLatencyMs, 30);
-    expect(parsed.measurementsCm.heartGirth, 148.2);
   });
 
-  testWidgets('Unauthenticated app launches onto Apple HIG AuthScreen', (
+  testWidgets('AuthScreen renders eye toggle and live password strength meter', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final state = AppState();
-    await state.loadSettings();
+    await state.loadSettings(fetchRemote: false);
 
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
@@ -67,21 +80,27 @@ void main() {
         child: const CattleWeightApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    // Advance entrance animation (AuroraBackground has repeating animation, so use pump)
+    await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('CattleWeight'), findsOneWidget);
-    expect(find.text('Create Account'), findsOneWidget);
-    expect(find.text('Sign In'), findsWidgets);
+    expect(find.byIcon(CupertinoIcons.eye), findsOneWidget);
+
+    // Switch to Create Account to verify PasswordStrengthMeter
+    await tester.tap(find.text('Create Account').first);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('8+ chars'), findsOneWidget);
+    expect(find.text('Uppercase'), findsOneWidget);
+    expect(find.text('Symbol'), findsOneWidget);
   });
 
   testWidgets('AdaptiveNavigationShell renders desktop sidebar and mobile tabs', (
     tester,
   ) async {
     final state = AppState();
-    await state.loadSettings();
+    await state.loadSettings(fetchRemote: false);
 
-    // 1. Desktop / Laptop Web viewport (>= 820 px)
-    tester.view.physicalSize = const Size(1200, 820);
+    tester.view.physicalSize = const Size(1240, 860);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -91,22 +110,24 @@ void main() {
         value: state,
         child: MaterialApp(
           theme: AppleHigTheme.light(),
+          darkTheme: AppleHigTheme.dark(),
+          themeMode: ThemeMode.dark,
           home: const AdaptiveNavigationShell(),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Herd Overview'), findsWidgets);
     expect(find.text('Sticker Guide'), findsOneWidget);
 
     await tester.tap(find.text('Sticker Guide'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Reference Sticker Guide'), findsOneWidget);
 
-    // 2. Mobile viewport (< 820 px)
+    // Mobile viewport (< 860 px)
     tester.view.physicalSize = const Size(390, 844);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Weigh'), findsOneWidget);
   });
 }

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://cattle:cattle_dev_password@db:5432/cattle_weight"
     upload_dir: Path = Path("/app/uploads")
     models_dir: Path = Path("/app/models")
+    samples_dir: Path = Path("sample_images")
     max_upload_mb: int = 10
     default_training_sticker_cm: float = 4.4
     model_version: str = "stub_v0"

@@ -158,3 +158,64 @@ def format_yolo_pose_label(
         kx, ky = kpts[name]
         parts.append(f"{kx / img_width:.6f} {ky / img_height:.6f} 2")
     return " ".join(parts)
+
+
+def estimate_silhouette_keypoints(cow_mask: np.ndarray) -> dict[str, tuple[float, float]]:
+    """Derive 9 anatomical landmarks from a cow silhouette when neural pose confidence is low."""
+    ys, xs = np.where(cow_mask > 0)
+    if len(xs) == 0:
+        return {name: (0.0, 0.0) for name in CANONICAL_KEYPOINTS}
+
+    x_min, x_max = float(xs.min()), float(xs.max())
+    y_min, y_max = float(ys.min()), float(ys.max())
+    span_x = max(10.0, x_max - x_min)
+    span_y = max(10.0, y_max - y_min)
+
+    # Determine facing direction: head/withers side typically reaches higher (smaller y) at 20%
+    left_band = ys[(xs >= x_min + 0.08 * span_x) & (xs <= x_min + 0.25 * span_x)]
+    right_band = ys[(xs >= x_max - 0.25 * span_x) & (xs <= x_max - 0.08 * span_x)]
+    facing_left = (float(left_band.min()) if len(left_band) else y_min) <= (
+        float(right_band.min()) if len(right_band) else y_min
+    )
+
+    def _x_at(frac_from_front: float) -> float:
+        return (
+            (x_min + frac_from_front * span_x)
+            if facing_left
+            else (x_max - frac_from_front * span_x)
+        )
+
+    def _col_span(x_val: float, max_y_frac: float = 0.72) -> tuple[float, float]:
+        band = np.abs(xs - x_val) <= max(3.0, 0.025 * span_x)
+        col_y = ys[band & (ys <= y_min + max_y_frac * span_y)]
+        if len(col_y) == 0:
+            col_y = ys[band]
+        if len(col_y) == 0:
+            return (y_min + 0.18 * span_y, y_min + 0.65 * span_y)
+        return (float(np.percentile(col_y, 3)), float(np.percentile(col_y, 97)))
+
+    x_sh = _x_at(0.22)
+    x_wt = _x_at(0.30)
+    x_fg = _x_at(0.36)
+    x_rg = _x_at(0.66)
+    x_ht = _x_at(0.68)
+    x_pin = _x_at(0.86)
+
+    wt_top, _ = _col_span(x_wt)
+    fg_top, fg_bot = _col_span(x_fg)
+    rg_top, rg_bot = _col_span(x_rg)
+    ht_top, _ = _col_span(x_ht)
+    pin_top, pin_bot = _col_span(x_pin, max_y_frac=0.60)
+    sh_top, sh_bot = _col_span(x_sh, max_y_frac=0.68)
+
+    return {
+        "withers": (x_wt, wt_top),
+        "pin_bone": (x_pin, 0.65 * pin_top + 0.35 * pin_bot),
+        "shoulder_bone": (x_sh, 0.45 * sh_top + 0.55 * sh_bot),
+        "front_girth_top": (x_fg, fg_top),
+        "front_girth_bottom": (x_fg, fg_bot),
+        "rear_girth_top": (x_rg, rg_top),
+        "rear_girth_bottom": (x_rg, rg_bot),
+        "height_top": (x_ht, ht_top),
+        "height_bottom": (x_ht, float(np.percentile(ys, 99))),
+    }

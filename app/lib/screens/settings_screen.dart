@@ -57,120 +57,202 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final user = state.currentUser;
+    final themeLabel = switch (state.themeMode) {
+      ThemeMode.dark => 'Aurora Dark',
+      ThemeMode.light => 'Pearl Light',
+      ThemeMode.system => 'Auto',
+    };
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 44),
+      padding: const EdgeInsets.fromLTRB(26, 28, 26, 48),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: const BoxConstraints(maxWidth: 920),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const HigPageHeader(
-                  title: 'Settings',
-                  subtitle:
-                      'Appearance, default calibration sticker size, server endpoint, and account.',
+                const FadeSlideIn(
+                  child: HigPageHeader(
+                    eyebrow: 'Workspace & Calibration Preferences',
+                    title: 'Settings',
+                    subtitle:
+                        'Customize glassmorphic theme, default reference marker diameter, and backend server endpoint.',
+                  ),
                 ),
-                if (user != null) ...[
-                  HigSection(
-                    header: 'Account',
+                // Summary Cards Row on Settings Page
+                FadeSlideIn(
+                  delayMs: 60,
+                  child: LayoutBuilder(
+                    builder: (ctx, constraints) {
+                      final wide = constraints.maxWidth >= 700;
+                      final cards = [
+                        HigStatCard(
+                          icon: CupertinoIcons.person_fill,
+                          tint: c.accent,
+                          label: 'Operator',
+                          value: user?.fullName.split(' ').first ?? 'Guest',
+                          caption: user?.email ?? 'Not signed in',
+                        ),
+                        HigStatCard(
+                          icon: CupertinoIcons.paintbrush_fill,
+                          tint: c.indigo,
+                          label: 'Glass Theme',
+                          value: themeLabel,
+                          caption: 'Zero-green palette',
+                        ),
+                        HigStatCard(
+                          icon: CupertinoIcons.circle,
+                          tint: c.amber,
+                          label: 'Default Disc',
+                          value: state.stickerDiameterCm.toStringAsFixed(1),
+                          unit: 'cm',
+                          caption: 'Field ruler diameter',
+                        ),
+                        HigStatCard(
+                          icon: CupertinoIcons.sparkles,
+                          tint: c.cyan,
+                          label: 'AI Backend',
+                          value: state.inferenceMode == 'real_models'
+                              ? 'Live AI'
+                              : 'Stub',
+                          caption: state.serverUrl,
+                        ),
+                      ];
+                      if (wide) {
+                        return Row(
+                          children: [
+                            for (var i = 0; i < cards.length; i++) ...[
+                              Expanded(child: cards[i]),
+                              if (i < cards.length - 1)
+                                const SizedBox(width: 14),
+                            ],
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: cards[0]),
+                              const SizedBox(width: 12),
+                              Expanded(child: cards[1]),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(child: cards[2]),
+                              const SizedBox(width: 12),
+                              Expanded(child: cards[3]),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FadeSlideIn(
+                  delayMs: 110,
+                  child: HigSection(
+                    header: 'Glassmorphic Appearance',
+                    padding: const EdgeInsets.all(16),
                     children: [
-                      HigRow(
-                        icon: CupertinoIcons.person_crop_circle_fill,
-                        iconTint: c.accent,
-                        title: user.fullName,
-                        subtitle: user.email,
+                      CupertinoSlidingSegmentedControl<ThemeMode>(
+                        groupValue: state.themeMode,
+                        thumbColor: c.accent,
+                        backgroundColor: c.tertiaryFill,
+                        children: {
+                          ThemeMode.dark: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            child: Text(
+                              'Midnight Aurora (Dark)',
+                              style: TextStyle(
+                                color: state.themeMode == ThemeMode.dark
+                                    ? Colors.white
+                                    : c.label,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          ThemeMode.light: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            child: Text(
+                              'Frosted Pearl (Light)',
+                              style: TextStyle(
+                                color: state.themeMode == ThemeMode.light
+                                    ? Colors.white
+                                    : c.label,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          ThemeMode.system: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            child: Text(
+                              'System Auto',
+                              style: TextStyle(
+                                color: state.themeMode == ThemeMode.system
+                                    ? Colors.white
+                                    : c.label,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        },
+                        onValueChanged: (mode) {
+                          if (mode != null) state.setThemeMode(mode);
+                        },
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
-                ],
-                HigSection(
-                  header: 'Appearance',
-                  padding: const EdgeInsets.all(14),
-                  children: [
-                    CupertinoSlidingSegmentedControl<ThemeMode>(
-                      groupValue: state.themeMode,
-                      thumbColor: c.card,
-                      backgroundColor: c.tertiaryFill,
-                      children: const {
-                        ThemeMode.light: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            'Light',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        ThemeMode.dark: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            'Dark',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        ThemeMode.system: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            'System',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      },
-                      onValueChanged: (mode) {
-                        if (mode != null) state.setThemeMode(mode);
-                      },
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 22),
-                HigSection(
-                  header: 'Backend & Calibration Defaults',
-                  padding: const EdgeInsets.all(16),
-                  footer:
-                      'Laptop Web: http://localhost:8000 • Android on Wi-Fi: http://<laptop-LAN-IP>:8000 • Remote testing: Cloudflare Tunnel or Hugging Face Spaces URL.',
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _urlCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'FastAPI Server URL',
-                            prefixIcon: Icon(CupertinoIcons.globe, size: 18),
+                FadeSlideIn(
+                  delayMs: 150,
+                  child: HigSection(
+                    header: 'Server Endpoint & Marker Defaults',
+                    padding: const EdgeInsets.all(18),
+                    footer:
+                        'Laptop Web: http://localhost:8000 • Android Wi-Fi: http://<laptop-IP>:8000 • Remote: Cloudflare Tunnel / HF Spaces URL.',
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _urlCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'FastAPI Backend URL',
+                              prefixIcon: Icon(CupertinoIcons.globe, size: 18),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _stickerCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _stickerCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Default Sticker Diameter (cm)',
+                              prefixIcon: Icon(CupertinoIcons.circle, size: 18),
+                            ),
                           ),
-                          decoration: const InputDecoration(
-                            labelText: 'Default Sticker Diameter (cm)',
-                            prefixIcon: Icon(CupertinoIcons.circle, size: 18),
+                          const SizedBox(height: 18),
+                          HigButton(
+                            label: state.isLoading
+                                ? 'Pinging Server...'
+                                : 'Save & Test Live Connection',
+                            icon: CupertinoIcons.antenna_radiowaves_left_right,
+                            onPressed: state.isLoading ? null : _saveAndTest,
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        HigButton(
-                          label: state.isLoading
-                              ? 'Checking...'
-                              : 'Save & Test Connection',
-                          icon: CupertinoIcons.antenna_radiowaves_left_right,
-                          onPressed: state.isLoading ? null : _saveAndTest,
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 if (state.healthSummary != null) ...[
                   const SizedBox(height: 14),
@@ -180,12 +262,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 14),
                   HigBanner(message: state.errorMessage!),
                 ],
-                const SizedBox(height: 26),
+                const SizedBox(height: 24),
                 HigSection(
                   children: [
                     HigRow(
                       icon: CupertinoIcons.square_arrow_right,
-                      title: 'Sign Out',
+                      title: 'Sign Out of Session',
                       destructive: true,
                       onTap: () => state.signOut(),
                     ),

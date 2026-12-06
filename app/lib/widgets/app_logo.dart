@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 
 import '../theme/apple_hig.dart';
 
-/// Isolated brand mark widget for CattleWeight.
-/// When your custom logo image is ready, drop it in `app/assets/logo.png`,
-/// register it under `flutter: assets:` in `pubspec.yaml`, and replace [_Mark]
-/// with `Image.asset('assets/logo.png', width: size, height: size)`.
+/// Isolated, non-cropped brand mark widget for CattleWeight.
+/// When your custom logo file is ready, place it at `app/assets/logo.png`
+/// and swap the inner Icon with `Image.asset('assets/logo.png', fit: BoxFit.contain)`
+/// so it always scales cleanly with zero cropping.
 class AppLogo extends StatelessWidget {
   const AppLogo({
     super.key,
-    this.size = 42,
+    this.size = 44,
     this.showWordmark = false,
   });
 
@@ -23,26 +23,29 @@ class AppLogo extends StatelessWidget {
     final mark = Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.accent, c.indigo],
+        borderRadius: BorderRadius.circular(size * 0.28),
+        gradient: c.primaryGradient,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.32),
+          width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: c.accent.withValues(alpha: 0.22),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: c.accent.withValues(alpha: 0.38),
+            blurRadius: 18,
+            spreadRadius: -2,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Center(
+      child: FittedBox(
+        fit: BoxFit.contain,
         child: Icon(
           CupertinoIcons.viewfinder_circle,
           color: Colors.white,
-          size: size * 0.58,
+          size: size,
         ),
       ),
     );
@@ -59,25 +62,34 @@ class AppLogo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'CattleWeight',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: c.label,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
+              ShaderMask(
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: [
+                    c.label,
+                    c.isDark ? c.cyan : c.accent,
+                  ],
+                ).createShader(bounds),
+                child: const Text(
+                  'CattleWeight',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
               Text(
-                'Precision Vision Scale',
+                'AI Vision Scale',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.secondaryLabel,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
                 ),
               ),
             ],

@@ -216,6 +216,30 @@ class MeasurementRecord {
   }
 }
 
+class SampleImageItem {
+  const SampleImageItem({
+    required this.filename,
+    required this.label,
+    required this.suggestedStickerCm,
+    this.actualKg,
+  });
+
+  final String filename;
+  final String label;
+  final double suggestedStickerCm;
+  final double? actualKg;
+
+  factory SampleImageItem.fromJson(Map<String, dynamic> json) {
+    return SampleImageItem(
+      filename: json['filename'] as String,
+      label: json['label'] as String,
+      suggestedStickerCm:
+          (json['suggested_sticker_cm'] as num?)?.toDouble() ?? 4.4,
+      actualKg: (json['actual_kg'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class Animal {
   const Animal({
     required this.id,

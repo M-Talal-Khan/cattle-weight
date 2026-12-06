@@ -1,4 +1,4 @@
-﻿# PowerShell One-Command Local Setup & Launcher for CattleWeight (Windows)
+# PowerShell One-Command Local Setup & Launcher for CattleWeight (Windows)
 # Usage:
 #   .\scripts\setup_local.ps1            # Sets up .env, checks models/, starts Docker stack
 #   .\scripts\setup_local.ps1 -RunWeb    # Also launches Flutter Web in Chrome for laptop demo

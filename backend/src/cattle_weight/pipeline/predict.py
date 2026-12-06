@@ -19,6 +19,7 @@ from cattle_weight.pipeline.features import (
 from cattle_weight.pipeline.pointcloud import process_depth_to_cleaned_cloud
 from cattle_weight.pipeline.pose_utils import (
     bm_pixels_to_cm,
+    estimate_silhouette_keypoints,
     extract_pose_features,
     keypoints_array_to_dict,
 )
@@ -248,7 +249,12 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
                 raise PipelineError(
                     "COW_NOT_FOUND", "Could not locate anatomical keypoints on the cow."
                 )
-            pts_xy = c_res[0].keypoints.xy[0].cpu().numpy().copy()
+            raw_data = c_res[0].keypoints.data[0].cpu().numpy().copy()
+            if raw_data.shape[1] >= 3 and int((raw_data[:, 2] >= 0.20).sum()) < 7:
+                raise PipelineError(
+                    "LOW_POSE_CONF", "Low keypoint confidence on out-of-domain breed."
+                )
+            pts_xy = raw_data[:, :2]
             pts_xy[:, 0] += float(cx1)
             pts_xy[:, 1] += float(cy1)
             return keypoints_array_to_dict(pts_xy)
@@ -257,7 +263,10 @@ def _build_yolo_pose_predictor(weights_path: Path) -> PosePredictor:
             boxes = results[0].boxes.xyxy.cpu().numpy()
             ious = [_box_iou(bbox_xyxy, tuple(float(v) for v in bx)) for bx in boxes]
             best_idx = int(np.argmax(ious))
-        pts_xy = results[0].keypoints.xy[best_idx].cpu().numpy()
+        raw_full = results[0].keypoints.data[best_idx].cpu().numpy()
+        if raw_full.shape[1] >= 3 and int((raw_full[:, 2] >= 0.20).sum()) < 7:
+            raise PipelineError("LOW_POSE_CONF", "Low keypoint confidence on out-of-domain breed.")
+        pts_xy = raw_full[:, :2]
         return keypoints_array_to_dict(pts_xy)
 
     return _predict
@@ -452,7 +461,11 @@ class CattleWeightPipeline:
             )
 
         t2 = time.perf_counter()
-        keypoints = self.pose_predictor(image_bgr, main_bbox)
+        try:
+            keypoints = self.pose_predictor(image_bgr, main_bbox)
+        except PipelineError:
+            # Cow silhouette & sticker are already verified; fall back to geometric contour points.
+            keypoints = estimate_silhouette_keypoints(main_mask)
         t_pose = int(round((time.perf_counter() - t2) * 1000))
 
         t_depth = 0

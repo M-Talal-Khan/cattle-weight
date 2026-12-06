@@ -180,6 +180,30 @@ class ApiClient {
     }
   }
 
+  Future<List<SampleImageItem>> listSamples() async {
+    try {
+      final resp = await _dio.get<List<dynamic>>('/api/v1/samples');
+      final items = resp.data ?? [];
+      return items
+          .map((e) => SampleImageItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Uint8List> fetchSampleBytes(String filename) async {
+    try {
+      final resp = await _dio.get<List<int>>(
+        '/api/v1/samples/$filename',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(resp.data ?? const []);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<List<Animal>> listAnimals() async {
     try {
       final resp = await _dio.get<List<dynamic>>('/api/v1/animals');

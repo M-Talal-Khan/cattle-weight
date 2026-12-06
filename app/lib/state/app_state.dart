@@ -13,7 +13,7 @@ class AppState extends ChangeNotifier {
 
   String _serverUrl = defaultServerUrl();
   double _stickerDiameterCm = 10.0;
-  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode _themeMode = ThemeMode.dark;
   String? _authToken;
   UserProfile? _currentUser;
   bool _initialized = false;
@@ -28,6 +28,7 @@ class AppState extends ChangeNotifier {
   Uint8List? _lastOriginalBytes;
   List<Animal> _animals = [];
   List<MeasurementRecord> _recentMeasurements = [];
+  List<SampleImageItem> _sampleImages = [];
 
   static String defaultServerUrl() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -53,6 +54,7 @@ class AppState extends ChangeNotifier {
   Uint8List? get lastOriginalBytes => _lastOriginalBytes;
   List<Animal> get animals => _animals;
   List<MeasurementRecord> get recentMeasurements => _recentMeasurements;
+  List<SampleImageItem> get sampleImages => _sampleImages;
 
   int get totalWeighingsCount => _recentMeasurements.length;
 
@@ -81,30 +83,34 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> loadSettings() async {
+  Future<void> loadSettings({bool fetchRemote = true}) async {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
     _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 10.0;
     _authToken = prefs.getString(_keyAuthToken);
-    final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
+    final savedTheme = prefs.getString(_keyThemeMode) ?? 'dark';
     _themeMode = switch (savedTheme) {
-      'dark' => ThemeMode.dark,
+      'light' => ThemeMode.light,
       'system' => ThemeMode.system,
-      _ => ThemeMode.light,
+      _ => ThemeMode.dark,
     };
 
-    if (_authToken != null && _authToken!.isNotEmpty) {
-      try {
-        _currentUser = await _client.getMe();
-        await refreshHerd();
-      } on ApiException catch (e) {
-        if (e.isUnauthorized) {
-          _authToken = null;
-          _currentUser = null;
-          await prefs.remove(_keyAuthToken);
+    if (fetchRemote) {
+      // Fire-and-forget sample discovery so app boot never blocks on network timeouts.
+      refreshSamples();
+      if (_authToken != null && _authToken!.isNotEmpty) {
+        try {
+          _currentUser = await _client.getMe();
+          await refreshHerd();
+        } on ApiException catch (e) {
+          if (e.isUnauthorized) {
+            _authToken = null;
+            _currentUser = null;
+            await prefs.remove(_keyAuthToken);
+          }
+        } catch (_) {
+          // Keep token if backend is temporarily offline on launch.
         }
-      } catch (_) {
-        // Keep token if backend is temporarily offline on launch.
       }
     }
     _initialized = true;
@@ -225,6 +231,7 @@ class AppState extends ChangeNotifier {
       _animals = results[0] as List<Animal>;
       _recentMeasurements = results[1] as List<MeasurementRecord>;
       _errorMessage = null;
+      await refreshSamples();
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         await signOut();
@@ -234,6 +241,29 @@ class AppState extends ChangeNotifier {
       // Keep cached list if temporarily offline.
     }
     notifyListeners();
+  }
+
+  Future<void> refreshSamples() async {
+    try {
+      final healthData = await _client.health();
+      _inferenceMode = (healthData['mode'] as String?) ?? 'stub';
+      _sampleImages = await _client.listSamples();
+      notifyListeners();
+    } catch (_) {
+      // Ignore if backend is offline before login.
+    }
+  }
+
+  Future<Uint8List?> downloadSampleBytes(String filename) async {
+    _setBusy(true, 'Loading sample cattle photo...');
+    try {
+      return await _client.fetchSampleBytes(filename);
+    } catch (e) {
+      _errorMessage = e.toString();
+      return null;
+    } finally {
+      _setBusy(false, null);
+    }
   }
 
   Future<Animal?> createAnimal({required String tag, String? breed}) async {

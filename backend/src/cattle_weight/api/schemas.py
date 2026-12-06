@@ -154,6 +154,15 @@ class AnimalRead(BaseModel):
     latest_measured_at: datetime | None = None
 
 
+class SampleImageRead(BaseModel):
+    """Built-in or Kaggle sample cow image available for 1-click testing."""
+
+    filename: str
+    label: str
+    suggested_sticker_cm: float = 4.4
+    actual_kg: float | None = None
+
+
 class AnimalDetailRead(AnimalRead):
     """Animal summary with its recorded measurements."""
 

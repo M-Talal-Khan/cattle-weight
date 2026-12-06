@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -22,6 +23,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlmodel import Session, select
 
@@ -46,6 +48,7 @@ from cattle_weight.api.schemas import (
     MeasurementUpdate,
     PredictResponse,
     RegisterRequest,
+    SampleImageRead,
     StickerInfo,
     StickerPreviewInfo,
     StickerPreviewResponse,
@@ -540,3 +543,57 @@ def get_animal(
         **summary.model_dump(),
         measurements=[MeasurementRead.model_validate(m) for m in sorted_m],
     )
+
+
+# ---------------------------------------------------------------------------
+# Sample Test Cattle Images (1-Click Demo Strip)
+# ---------------------------------------------------------------------------
+
+_DATASET_NAME_RE = re.compile(r"^(?P<id>\d+)(?:_b4-\d+)?_s_(?P<kg>\d+(?:\.\d+)?)_[A-Za-z]$")
+
+
+def _describe_sample(path: Path) -> SampleImageRead:
+    m = _DATASET_NAME_RE.match(path.stem)
+    if m:
+        kg = float(m.group("kg"))
+        return SampleImageRead(
+            filename=path.name,
+            label=f"Dataset Cow #{m.group('id')} ({kg:.0f} kg actual)",
+            suggested_sticker_cm=4.4,
+            actual_kg=kg,
+        )
+    is_10cm = "10cm" in path.stem.lower()
+    clean = path.stem.replace("_", " ").title()
+    return SampleImageRead(
+        filename=path.name,
+        label=f"{clean} ({'10 cm Crosshair' if is_10cm else '4.4 cm Marker'})",
+        suggested_sticker_cm=10.0 if is_10cm else 4.4,
+        actual_kg=None,
+    )
+
+
+@router.get("/samples", response_model=list[SampleImageRead])
+def list_sample_images(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[SampleImageRead]:
+    """List sample cattle images available in sample_images/ for 1-click testing."""
+    folder = settings.samples_dir
+    if not folder.is_dir():
+        return []
+    exts = {".jpg", ".jpeg", ".png", ".webp"}
+    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in exts)
+    return [_describe_sample(p) for p in files]
+
+
+@router.get("/samples/{filename}")
+def get_sample_image(
+    filename: str,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FileResponse:
+    """Serve raw bytes of a sample test cow photo."""
+    if Path(filename).name != filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid filename.")
+    target = (settings.samples_dir / filename).resolve()
+    if not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sample not found.")
+    return FileResponse(target)

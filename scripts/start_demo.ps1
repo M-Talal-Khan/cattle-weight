@@ -74,11 +74,13 @@ if ($HasTorch -ne "True") {
 
 # 5. Launch native FastAPI server in a new PowerShell window (listens on 0.0.0.0:8000 for Web + Phone Wi-Fi)
 $ModelsDir = Join-Path $RepoRoot "models"
+$SamplesDir = Join-Path $RepoRoot "sample_images"
 
 $BackendCmd = @"
 `$env:DATABASE_URL = '$DbUrl'
 `$env:MODELS_DIR = '$ModelsDir'
 `$env:UPLOAD_DIR = '$UploadsDir'
+`$env:SAMPLES_DIR = '$SamplesDir'
 Set-Location '$RepoRoot'
 Write-Host 'Starting FastAPI Backend on http://localhost:8000 (loading YOLOv8 + Depth Pro if models present)...' -ForegroundColor Green
 & '$VenvPython' -m uvicorn cattle_weight.api.main:app --host 0.0.0.0 --port 8000
