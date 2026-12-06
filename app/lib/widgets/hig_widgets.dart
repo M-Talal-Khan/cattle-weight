@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -30,9 +29,7 @@ class _Particle {
   bool initialized = false;
 }
 
-/// Interactive Photogrammetric Particle & Spiderweb Network Backdrop.
-/// Preserves the computer-vision point-cloud / triangulation mesh identity
-/// with spring-damped cursor repulsion and zero intrusive cursor circles.
+/// Subtle Interconnected Spiderweb / Particle Network Backdrop.
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
@@ -54,13 +51,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   void initState() {
     super.initState();
     final rng = math.Random(42);
-    _particles = List.generate(96, (_) {
+    _particles = List.generate(88, (_) {
       return _Particle(
         anchorRx: rng.nextDouble(),
         anchorRy: rng.nextDouble(),
-        radius: 1.4 + rng.nextDouble() * 1.5,
+        radius: 1.3 + rng.nextDouble() * 1.4,
         phase: rng.nextDouble() * math.pi * 2,
-        speed: 0.38 + rng.nextDouble() * 0.58,
+        speed: 0.36 + rng.nextDouble() * 0.52,
       );
     });
     _ticker = createTicker(_onTick)..start();
@@ -72,18 +69,18 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _time = nextTime;
     if (_lastSize == Size.zero) return;
 
-    const repelRadius = 170.0;
-    const repelForce = 2450.0;
+    const repelRadius = 165.0;
+    const repelForce = 2350.0;
     const springK = 5.0;
     const damping = 0.86;
 
     for (final p in _particles) {
       final homeX =
           p.anchorRx * _lastSize.width +
-          math.sin(_time * p.speed + p.phase) * 13.0;
+          math.sin(_time * p.speed + p.phase) * 12.0;
       final homeY =
           p.anchorRy * _lastSize.height +
-          math.cos(_time * p.speed * 0.85 + p.phase) * 13.0;
+          math.cos(_time * p.speed * 0.85 + p.phase) * 12.0;
 
       if (!p.initialized) {
         p.x = homeX;
@@ -170,27 +167,15 @@ class _ParticleFieldPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Restrained optical top-horizon illumination (no heavy gradient blobs).
-    final horizonPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(0, -0.88),
-        radius: 0.95,
-        colors: [
-          colors.accent.withValues(alpha: colors.isDark ? 0.065 : 0.04),
-          colors.canvas.withValues(alpha: 0.0),
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, horizonPaint);
-
     final ptr = pointer;
     final baseDotColor = colors.isDark
-        ? const Color(0xFFCBD5E1)
-        : const Color(0xFF334155);
-    final webBaseColor = colors.isDark
-        ? const Color(0xFF64748B)
+        ? const Color(0xFF9CA3AF)
         : const Color(0xFF64748B);
+    final webBaseColor = colors.isDark
+        ? const Color(0xFF6B7280)
+        : const Color(0xFF94A3B8);
     final linePaint = Paint()..strokeWidth = 0.85;
-    const maxLinkDist = 150.0;
+    const maxLinkDist = 148.0;
 
     for (var i = 0; i < particles.length; i++) {
       final p = particles[i];
@@ -199,12 +184,12 @@ class _ParticleFieldPainter extends CustomPainter {
       var pBoost = 0.0;
       if (ptr != null) {
         final dPtr = (Offset(p.x, p.y) - ptr).distance;
-        if (dPtr < 220) {
-          pBoost = 1.0 - dPtr / 220.0;
+        if (dPtr < 210) {
+          pBoost = 1.0 - dPtr / 210.0;
         }
-        if (dPtr < 145) {
+        if (dPtr < 140) {
           final ptrAlpha =
-              (1.0 - dPtr / 145.0) * (colors.isDark ? 0.30 : 0.22);
+              (1.0 - dPtr / 140.0) * (colors.isDark ? 0.24 : 0.20);
           linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
           canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
         }
@@ -219,24 +204,24 @@ class _ParticleFieldPainter extends CustomPainter {
         if (distSq < maxLinkDist * maxLinkDist) {
           final dist = math.sqrt(distSq);
           final proximity = 1.0 - (dist / maxLinkDist);
-          final baseAlpha = proximity * (colors.isDark ? 0.19 : 0.14);
-          final energizedAlpha = proximity * pBoost * 0.34;
+          final baseAlpha = proximity * (colors.isDark ? 0.14 : 0.14);
+          final energizedAlpha = proximity * pBoost * 0.26;
           final lineColor =
-              Color.lerp(webBaseColor, colors.accent, pBoost * 0.7)!
+              Color.lerp(webBaseColor, colors.accent, pBoost * 0.6)!
                   .withValues(
-                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.55),
+                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.45),
                   );
           linePaint.color = lineColor;
           canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
         }
       }
 
-      final dotAlpha = (colors.isDark ? 0.36 : 0.28) + pBoost * 0.45;
-      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.65)!
-          .withValues(alpha: dotAlpha.clamp(0.0, 0.90));
+      final dotAlpha = (colors.isDark ? 0.26 : 0.24) + pBoost * 0.36;
+      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.55)!
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.80));
       canvas.drawCircle(
         Offset(p.x, p.y),
-        p.radius + pBoost * 0.9,
+        p.radius + pBoost * 0.8,
         Paint()..color = dotColor,
       );
     }
@@ -279,7 +264,7 @@ class FadeSlideIn extends StatelessWidget {
   }
 }
 
-/// Precision Monospace Telemetry Pill (`JetBrains Mono`).
+/// Soft Tonal Pill Tag (no harsh wireframe border).
 class MonoTag extends StatelessWidget {
   const MonoTag({
     super.key,
@@ -297,21 +282,18 @@ class MonoTag extends StatelessWidget {
     final c = HigColors.of(context);
     final fg = tint ?? c.secondaryLabel;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: tint != null ? tint!.withValues(alpha: 0.10) : c.surfaceWell,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: tint != null ? tint!.withValues(alpha: 0.28) : c.separator,
-        ),
+        color: tint != null ? tint!.withValues(alpha: 0.11) : c.surfaceWell,
+        borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (dotColor != null) ...[
             Container(
-              width: 6.5,
-              height: 6.5,
+              width: 7,
+              height: 7,
               decoration: BoxDecoration(
                 color: dotColor,
                 shape: BoxShape.circle,
@@ -324,11 +306,11 @@ class MonoTag extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: HigTypography.mono(
+              style: TextStyle(
                 color: fg,
-                fontSize: 12,
+                fontSize: 12.8,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.45,
+                letterSpacing: -0.1,
               ),
             ),
           ),
@@ -338,7 +320,7 @@ class MonoTag extends StatelessWidget {
   }
 }
 
-/// Editorial & Technical Page Header with optional Monospace Index Eyebrow.
+/// Clean Page Header with friendly human eyebrow & spacious subtitle.
 class HigPageHeader extends StatelessWidget {
   const HigPageHeader({
     super.key,
@@ -370,37 +352,25 @@ class HigPageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (eyebrow != null) ...[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 2,
-                        color: c.accent,
-                      ),
-                      const SizedBox(width: 9),
-                      Flexible(
-                        child: Text(
-                          eyebrow!.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: HigTypography.mono(
-                            color: c.accent,
-                            fontSize: 12,
-                            letterSpacing: 0.85,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    eyebrow!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.accent,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.1,
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                 ],
                 Text(
                   title,
                   style: TextStyle(
                     color: c.label,
                     fontSize: 36,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -1.1,
                     height: 1.14,
                   ),
@@ -426,8 +396,8 @@ class HigPageHeader extends StatelessWidget {
   }
 }
 
-/// Machined Smoked-Graphite Card Section with thin hairline dividers.
-class HigSection extends StatefulWidget {
+/// Borderless Tonal Surface Card Section with soft elevation shadow.
+class HigSection extends StatelessWidget {
   const HigSection({
     super.key,
     this.header,
@@ -444,25 +414,18 @@ class HigSection extends StatefulWidget {
   final Color? glowColor;
 
   @override
-  State<HigSection> createState() => _HigSectionState();
-}
-
-class _HigSectionState extends State<HigSection> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final items = <Widget>[];
-    for (var i = 0; i < widget.children.length; i++) {
-      items.add(widget.children[i]);
-      if (i < widget.children.length - 1) {
+    for (var i = 0; i < children.length; i++) {
+      items.add(children[i]);
+      if (i < children.length - 1) {
         items.add(
           Divider(
             height: 1,
             thickness: 0.8,
-            indent: 18,
-            endIndent: 18,
+            indent: 22,
+            endIndent: 22,
             color: c.separator,
           ),
         );
@@ -472,54 +435,44 @@ class _HigSectionState extends State<HigSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.header != null)
+        if (header != null)
           Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 9),
+            padding: const EdgeInsets.only(left: 4, bottom: 10),
             child: Text(
-              widget.header!.toUpperCase(),
-              style: HigTypography.mono(
+              header!,
+              style: TextStyle(
                 color: c.secondaryLabel,
-                fontSize: 11.2,
-                letterSpacing: 0.75,
+                fontSize: 13.8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.15,
               ),
             ),
           ),
-        MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
+        Container(
+          width: double.infinity,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: c.cardShadow,
+          ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: double.infinity,
-                padding: widget.padding,
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _hovered ? c.borderHover : c.separator,
-                    width: 1.0,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: items,
-                ),
-              ),
+            borderRadius: BorderRadius.circular(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: items,
             ),
           ),
         ),
-        if (widget.footer != null)
+        if (footer != null)
           Padding(
-            padding: const EdgeInsets.only(left: 2, top: 8),
+            padding: const EdgeInsets.only(left: 4, top: 10),
             child: Text(
-              widget.footer!,
+              footer!,
               style: TextStyle(
                 color: c.tertiaryLabel,
-                fontSize: 12.2,
-                height: 1.45,
+                fontSize: 13.2,
+                height: 1.48,
               ),
             ),
           ),
@@ -597,7 +550,7 @@ class HigRow extends StatelessWidget {
           if (onTap != null && trailing == null)
             Icon(
               CupertinoIcons.chevron_right,
-              size: 14,
+              size: 15,
               color: c.tertiaryLabel,
             ),
         ],
@@ -612,7 +565,7 @@ class HigRow extends StatelessWidget {
   }
 }
 
-/// Telemetry Metric Card with tabular figures and crisp border hierarchy.
+/// Borderless Tonal Metric Summary Card (zero boxy AI outline).
 class HigStatCard extends StatefulWidget {
   const HigStatCard({
     super.key,
@@ -657,112 +610,107 @@ class _HigStatCardState extends State<HigStatCard> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          transform: Matrix4.translationValues(0, _hovered ? -1.5 : 0, 0),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: _hovered ? c.borderHover : c.separator,
+          transform: Matrix4.translationValues(
+            0,
+            (_hovered && widget.onTap != null) ? -2 : 0,
+            0,
+          ),
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: _hovered && widget.onTap != null ? c.cardElevated : c.card,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: c.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: c.secondaryLabel,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.label.toUpperCase(),
+                  Icon(widget.icon, size: 17, color: widget.tint),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: widget.numericValue != null
+                        ? TweenAnimationBuilder<double>(
+                            tween: Tween(
+                              begin: 0,
+                              end: widget.numericValue!,
+                            ),
+                            duration: const Duration(milliseconds: 620),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, val, _) => Text(
+                              val.toStringAsFixed(widget.decimals),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.label,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1.0,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          )
+                        : Text(
+                            widget.value,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: HigTypography.mono(
-                              color: c.tertiaryLabel,
-                              fontSize: 11.5,
-                              letterSpacing: 0.65,
+                            style: TextStyle(
+                              color: c.label,
+                              fontSize: 27,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.8,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-                        ),
-                        Icon(widget.icon, size: 16, color: widget.tint),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Flexible(
-                          child: widget.numericValue != null
-                              ? TweenAnimationBuilder<double>(
-                                  tween: Tween(
-                                    begin: 0,
-                                    end: widget.numericValue!,
-                                  ),
-                                  duration: const Duration(milliseconds: 620),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (_, val, _) => Text(
-                                    val.toStringAsFixed(widget.decimals),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 30,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -1.0,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : Text(
-                                  widget.value,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: c.label,
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.8,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                        ),
-                        if (widget.unit != null) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            widget.unit!,
-                            style: HigTypography.mono(
-                              color: c.secondaryLabel,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (widget.caption != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        widget.caption!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 13.2,
-                        ),
+                  ),
+                  if (widget.unit != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      widget.unit!,
+                      style: TextStyle(
+                        color: c.secondaryLabel,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
-            ),
+              if (widget.caption != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  widget.caption!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c.tertiaryLabel,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -770,7 +718,7 @@ class _HigStatCardState extends State<HigStatCard> {
   }
 }
 
-/// High-Contrast Architectural Action Button.
+/// Clean Tonal Action Button (zero harsh wireframe outline).
 class HigButton extends StatefulWidget {
   const HigButton({
     super.key,
@@ -811,30 +759,22 @@ class _HigButtonState extends State<HigButton> {
 
     final Color bg;
     final Color fg;
-    Border? border;
 
     if (disabled) {
       bg = c.tertiaryFill;
       fg = c.tertiaryLabel;
-      border = Border.all(color: c.separator);
     } else if (widget.destructive) {
       bg = widget.secondary ? c.red.withValues(alpha: 0.12) : c.red;
       fg = widget.secondary ? c.red : Colors.white;
-      if (widget.secondary) {
-        border = Border.all(color: c.red.withValues(alpha: 0.35));
-      }
     } else if (widget.secondary) {
       bg = _hovered ? c.cardElevated : c.tertiaryFill;
       fg = c.label;
-      border = Border.all(color: _hovered ? c.borderHover : c.separator);
     } else if (widget.accentFill) {
-      bg = _hovered ? c.cyan : c.accent;
-      fg = c.isDark ? const Color(0xFF07111A) : Colors.white;
+      bg = _hovered ? c.accent.withValues(alpha: 0.90) : c.accent;
+      fg = Colors.white;
     } else {
-      bg = c.isDark
-          ? (_hovered ? Colors.white : const Color(0xFFF1F5F9))
-          : (_hovered ? const Color(0xFF1E293B) : const Color(0xFF0F172A));
-      fg = c.isDark ? const Color(0xFF0A0D12) : Colors.white;
+      bg = _hovered ? c.accent.withValues(alpha: 0.90) : c.accent;
+      fg = Colors.white;
     }
 
     return MouseRegion(
@@ -859,8 +799,7 @@ class _HigButtonState extends State<HigButton> {
             padding: const EdgeInsets.symmetric(horizontal: 22),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(12),
-              border: border,
+              borderRadius: BorderRadius.circular(13),
             ),
             child: Row(
               mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -896,7 +835,7 @@ class _HigButtonState extends State<HigButton> {
   }
 }
 
-/// Clean minimal 4-segment Password Strength Meter (Zero Green).
+/// Clean minimal 4-segment Password Strength Meter.
 class PasswordStrengthMeter extends StatelessWidget {
   const PasswordStrengthMeter({super.key, required this.password});
 
@@ -946,15 +885,15 @@ class PasswordStrengthMeter extends StatelessWidget {
               password.isEmpty ? 'Strength' : label,
               style: TextStyle(
                 color: password.isEmpty ? c.tertiaryLabel : tint,
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 10,
+          spacing: 12,
           runSpacing: 4,
           children: [
             _ReqDot(label: '8+ chars', met: hasLen),
@@ -981,7 +920,7 @@ class _ReqDot extends StatelessWidget {
       '${met ? "✓" : "•"} $label',
       style: TextStyle(
         color: met ? c.label : c.tertiaryLabel,
-        fontSize: 11.2,
+        fontSize: 12,
         fontWeight: met ? FontWeight.w600 : FontWeight.w400,
       ),
     );
@@ -994,7 +933,7 @@ class AnimatedWeightSplineChart extends StatelessWidget {
     super.key,
     required this.values,
     this.labels = const [],
-    this.height = 170,
+    this.height = 175,
   });
 
   final List<double> values;
@@ -1010,7 +949,7 @@ class AnimatedWeightSplineChart extends StatelessWidget {
         child: Center(
           child: Text(
             'No weight measurements recorded yet.',
-            style: TextStyle(color: c.tertiaryLabel, fontSize: 13),
+            style: TextStyle(color: c.tertiaryLabel, fontSize: 14.5),
           ),
         ),
       );
@@ -1050,7 +989,7 @@ class _SplineChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padL = 42.0;
+    const padL = 46.0;
     const padR = 14.0;
     const padT = 16.0;
     const padB = 18.0;
@@ -1059,7 +998,7 @@ class _SplineChartPainter extends CustomPainter {
 
     final minV = values.reduce(math.min);
     final maxV = values.reduce(math.max);
-    final span = math.max(12.0, (maxV - minV) * 1.25);
+    final span = math.max(6.0, (maxV - minV) * 1.25);
     final baseMin = ((minV + maxV) / 2.0) - span / 2.0;
 
     final gridPaint = Paint()
@@ -1074,13 +1013,14 @@ class _SplineChartPainter extends CustomPainter {
         Offset(size.width - padR, y),
         gridPaint,
       );
-      final kgVal = baseMin + span * frac;
+      final vVal = baseMin + span * frac;
       final tp = TextPainter(
         text: TextSpan(
-          text: kgVal.toStringAsFixed(0),
-          style: HigTypography.mono(
+          text: vVal >= 20 ? vVal.toStringAsFixed(0) : vVal.toStringAsFixed(1),
+          style: TextStyle(
             color: colors.tertiaryLabel,
-            fontSize: 10.2,
+            fontSize: 11.2,
+            fontWeight: FontWeight.w500,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -1096,7 +1036,7 @@ class _SplineChartPainter extends CustomPainter {
     }
 
     if (pts.length == 1) {
-      canvas.drawCircle(pts.first, 4.5, Paint()..color = colors.accent);
+      canvas.drawCircle(pts.first, 5, Paint()..color = colors.accent);
       return;
     }
 
@@ -1120,7 +1060,7 @@ class _SplineChartPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            colors.accent.withValues(alpha: 0.18 * progress),
+            colors.accent.withValues(alpha: 0.16 * progress),
             colors.accent.withValues(alpha: 0.0),
           ],
         ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH)),
@@ -1130,12 +1070,12 @@ class _SplineChartPainter extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 2.4
         ..color = colors.accent,
     );
 
     for (final pt in pts) {
-      canvas.drawCircle(pt, 3.2, Paint()..color = colors.label);
+      canvas.drawCircle(pt, 3.6, Paint()..color = colors.accent);
     }
   }
 
@@ -1159,11 +1099,10 @@ class HigBanner extends StatelessWidget {
     final c = HigColors.of(context);
     final tint = isError ? c.red : c.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tint.withValues(alpha: 0.32)),
+        color: tint.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         children: [
@@ -1172,13 +1111,13 @@ class HigBanner extends StatelessWidget {
                 ? CupertinoIcons.exclamationmark_circle
                 : CupertinoIcons.checkmark_circle,
             color: tint,
-            size: 17,
+            size: 18,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: c.label, fontSize: 13, height: 1.38),
+              style: TextStyle(color: c.label, fontSize: 14, height: 1.4),
             ),
           ),
         ],
@@ -1200,54 +1139,47 @@ class HigLoadingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
-          decoration: BoxDecoration(
-            color: c.cardSolid.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.separator),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
+      decoration: BoxDecoration(
+        color: c.cardSolid,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: c.cardShadow,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CupertinoActivityIndicator(radius: 13),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.label,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CupertinoActivityIndicator(radius: 13),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: c.label,
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.3,
-                ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.secondaryLabel,
+                fontSize: 14,
+                height: 1.45,
               ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// Asymmetric Bento Architecture Tile with calibrated graphite contrast,
-/// optional monospace coordinate index (`01 // MODULE`), and subtle top hairline.
+/// Clean Tonal Bento Card — uses surface elevation + soft natural shadow
+/// with ZERO boxy wireframe outlines or glowing AI top bars!
 class BentoTile extends StatefulWidget {
   const BentoTile({
     super.key,
@@ -1284,7 +1216,7 @@ class _BentoTileState extends State<BentoTile> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final effectiveEyebrow = widget.monoIndex ?? widget.eyebrow;
+    final effectiveEyebrow = widget.eyebrow ?? widget.monoIndex;
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -1302,117 +1234,72 @@ class _BentoTileState extends State<BentoTile> {
             (_hovered && widget.onTap != null) ? -2 : 0,
             0,
           ),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: c.isDark
-                  ? null
-                  : const [
-                      BoxShadow(
-                        color: Color(0x0A0F172A),
-                        blurRadius: 24,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: widget.recessed ? c.surfaceWell : c.card,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: _hovered ? c.borderHover : c.separator,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.accentTopRule)
-                        Container(
-                          height: 2.5,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                c.accent.withValues(alpha: 0.85),
-                                c.accent.withValues(alpha: 0.0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      Padding(
-                        padding: widget.padding,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (effectiveEyebrow != null ||
-                                widget.title != null ||
-                                widget.trailing != null) ...[
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (effectiveEyebrow != null) ...[
-                                          Text(
-                                            effectiveEyebrow.toUpperCase(),
-                                            style: HigTypography.mono(
-                                              color: widget.monoIndex != null
-                                                  ? c.accent
-                                                  : c.tertiaryLabel,
-                                              fontSize: 11.8,
-                                              letterSpacing: 0.8,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                        ],
-                                        if (widget.title != null)
-                                          Text(
-                                            widget.title!,
-                                            style: TextStyle(
-                                              color: c.label,
-                                              fontSize: 21.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -0.5,
-                                              height: 1.24,
-                                            ),
-                                          ),
-                                        if (widget.subtitle != null) ...[
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            widget.subtitle!,
-                                            style: TextStyle(
-                                              color: c.secondaryLabel,
-                                              fontSize: 15.4,
-                                              height: 1.58,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  ?widget.trailing,
-                                ],
+          padding: widget.padding,
+          decoration: BoxDecoration(
+            color: widget.recessed
+                ? c.surfaceWell
+                : (_hovered && widget.onTap != null ? c.cardElevated : c.card),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: widget.recessed ? null : c.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (effectiveEyebrow != null ||
+                  widget.title != null ||
+                  widget.trailing != null) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (effectiveEyebrow != null) ...[
+                            Text(
+                              effectiveEyebrow,
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 13.2,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.1,
                               ),
-                              const SizedBox(height: 22),
-                            ],
-                            widget.child,
+                            ),
+                            const SizedBox(height: 8),
                           ],
-                        ),
+                          if (widget.title != null)
+                            Text(
+                              widget.title!,
+                              style: TextStyle(
+                                color: c.label,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.5,
+                                height: 1.24,
+                              ),
+                            ),
+                          if (widget.subtitle != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.subtitle!,
+                              style: TextStyle(
+                                color: c.secondaryLabel,
+                                fontSize: 15.6,
+                                height: 1.58,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    ?widget.trailing,
+                  ],
                 ),
-              ),
-            ),
+                const SizedBox(height: 22),
+              ],
+              widget.child,
+            ],
           ),
         ),
       ),
@@ -1436,13 +1323,12 @@ class CreditsModal {
         return Dialog(
           backgroundColor: c.cardSolid,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: c.separator),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(26),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -1454,20 +1340,20 @@ class CreditsModal {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'CREDITS · LICENSING · ATTRIBUTION',
-                              style: HigTypography.mono(
+                              'Credits & Data Attribution',
+                              style: TextStyle(
                                 color: c.accent,
-                                fontSize: 10.8,
-                                letterSpacing: 0.9,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Project Authorship & Data Sources',
+                              'KiloMoo Authorship & Sources',
                               style: TextStyle(
                                 color: c.label,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
                                 letterSpacing: -0.5,
                               ),
                             ),
@@ -1479,38 +1365,35 @@ class CreditsModal {
                         onPressed: () => Navigator.pop(ctx),
                         icon: Icon(
                           CupertinoIcons.xmark,
-                          size: 17,
+                          size: 18,
                           color: c.secondaryLabel,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Flexible(
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 1. Developer
                           _CreditBlock(
-                            index: '01 // DEVELOPER',
+                            index: 'Developer',
                             title: 'Muhammad Talal Khan',
                             body:
-                                'End-to-end engineering of the CattleWeight system: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose training, Apple Depth Pro point-cloud integration, FastAPI backend, and cross-platform Flutter client.',
+                                'End-to-end engineering of KiloMoo: reference-sticker calibration, segmentation & anatomical pose training, 3D depth integration, FastAPI backend, and cross-platform Flutter app.',
                           ),
                           const SizedBox(height: 12),
-
-                          // 2. Dataset Attribution (Acme AI Ltd. — CC BY 4.0)
                           _CreditBlock(
-                            index: '02 // DATASET ATTRIBUTION · CC BY 4.0',
+                            index: 'Dataset Attribution · CC BY 4.0',
                             title:
                                 'Cattle Weight Detection Model + Dataset (12k~) — Acme AI Ltd.',
                             body:
-                                'Original Creator & Publisher: Acme AI Ltd. (www.acmeai.tech), published on Kaggle (sadhliroomyprime) under the BMGF-LivestockWeight-CV initiative.\n'
-                                'Subset Used: Side-view cattle photographs with reference stickers from Batches B3 (2,603 frames) and B4 (1,945 frames).\n'
+                                'Original Creator & Publisher: Acme AI Ltd. (www.acmeai.tech), hosted on Kaggle (sadhliroomyprime).\n'
+                                'Subset Used: Side-view cattle photographs from Batches B3 (2,603) and B4 (1,945).\n'
                                 'License: Creative Commons Attribution 4.0 International (CC BY 4.0).\n'
                                 'Source: $datasetUrl',
-                            actionLabel: 'Copy Dataset URL',
+                            actionLabel: 'Copy Dataset Link',
                             onAction: () async {
                               await Clipboard.setData(
                                 const ClipboardData(text: datasetUrl),
@@ -1527,10 +1410,8 @@ class CreditsModal {
                             },
                           ),
                           const SizedBox(height: 12),
-
-                          // 3. Methodological Reference
                           _CreditBlock(
-                            index: '03 // METHODOLOGICAL REFERENCE',
+                            index: 'Academic Reference',
                             title: 'Botazzo Rozendo et al. (2025)',
                             body: paperCitation,
                             actionLabel: 'Copy Citation',
@@ -1542,7 +1423,7 @@ class CreditsModal {
                                 ScaffoldMessenger.of(ctx).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'Academic citation copied to clipboard.',
+                                      'Citation copied to clipboard.',
                                     ),
                                   ),
                                 );
@@ -1553,7 +1434,7 @@ class CreditsModal {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Align(
                     alignment: Alignment.centerRight,
                     child: HigButton(
@@ -1591,11 +1472,10 @@ class _CreditBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.separator),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1605,10 +1485,10 @@ class _CreditBlock extends StatelessWidget {
               Expanded(
                 child: Text(
                   index,
-                  style: HigTypography.mono(
-                    color: c.tertiaryLabel,
-                    fontSize: 10.4,
-                    letterSpacing: 0.75,
+                  style: TextStyle(
+                    color: c.accent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -1624,14 +1504,15 @@ class _CreditBlock extends StatelessWidget {
                   onPressed: onAction,
                   icon: Icon(
                     CupertinoIcons.doc_on_doc,
-                    size: 13,
+                    size: 14,
                     color: c.accent,
                   ),
                   label: Text(
                     actionLabel!,
-                    style: HigTypography.mono(
+                    style: TextStyle(
                       color: c.accent,
-                      fontSize: 10.8,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1642,9 +1523,8 @@ class _CreditBlock extends StatelessWidget {
             title,
             style: TextStyle(
               color: c.label,
-              fontSize: 14.8,
+              fontSize: 15.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.25,
             ),
           ),
           const SizedBox(height: 6),
@@ -1652,8 +1532,8 @@ class _CreditBlock extends StatelessWidget {
             body,
             style: TextStyle(
               color: c.secondaryLabel,
-              fontSize: 12.8,
-              height: 1.5,
+              fontSize: 13.5,
+              height: 1.52,
             ),
           ),
         ],

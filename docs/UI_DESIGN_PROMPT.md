@@ -1,36 +1,29 @@
-# Master UI & Frontend Design Prompt Reference
+# Master UI & Frontend Design Prompt Reference (KiloMoo)
 
-> **Purpose:** Reusable master prompt & design-system specification capturing the exact Senior Design Engineer architecture built for `CattleWeight` — **Graphite Optical Instrument** dark mode, `Inter` + `JetBrains Mono` dual-font hierarchy, **Calculated-Chaos Asymmetric Bento Grids**, interactive spiderweb particle physics, 8-section interactive technical monograph architecture, and sequential FIFO queue UX.
+> **Purpose:** Reusable master prompt & design-system specification capturing the exact UI/UX architecture of **KiloMoo** — clean borderless tonal cards, dual **Clean Light** & **Warm Charcoal Dark** themes, friendly human copy on main pages, interactive before/after photo slider, filterable bounded batch queue, and automatic multi-unit conversion.
 
 ---
 
 ## Copy-Pasteable Master Frontend Prompt
 
 ```markdown
-### Master UI & Design Engineering Specification (Graphite Optical Instrument)
+### Master UI & Product Design Specification
 
-1. **Design Language & Color System:**
-   - Reject generic AI-dashboard aesthetics: NO purple/pink/cyan rainbow text gradients, NO glowing neon cards, NO decorative dead buttons, and NO green accents.
-   - **Editorial Slate Light Palette (Default):** Canvas `#F7F9FC`, Wells `#F1F5F9`, Surfaces `#FFFFFF` (+ soft `24px` architectural elevation shadow), Hairline `#E2E8F0`, Primary `#0F172A`, Secondary `#475569`, Precision Accent `#2563EB`.
-   - **Graphite Instrument Dark Palette (Optional):** Base Canvas `#0A0D12`, Wells `#0E1219`, Surfaces `#DD121721`, Hairline `#232C3D`, Primary `#F1F5F9`, Accent `#38BDF8`.
+1. **Human-Centered Copy & Information Hierarchy:**
+   - Use plain, friendly, everyday language on the Landing page, Dashboard, Studio, and Settings (e.g., "Photo Queue", "Needs Check", "Waiting in line", "Three Easy Steps").
+   - Keep deep academic equations, ML acronyms, and benchmark tables strictly inside the dedicated **About** page so casual users never feel overwhelmed while examiners still have full technical depth.
 
-2. **Typography (`Inter` + `JetBrains Mono`):**
-   - **Display & Editorial Copy (`Inter`):** `54px` hero display (`-2.0` letter-spacing, `1.06` line-height), `24–30px` section titles (`-0.75` to `-0.95` tracking), and `610–740px` max measure body paragraphs (`height: 1.55–1.60`).
-   - **Technical Telemetry (`JetBrains Mono` with `tabular-nums`):** Section indices (`01 // MODULE`), mathematical formulas, pixel/cm measurements, queue stage tags, and latency metrics.
+2. **Borderless Tonal Surfaces (No AI Wireframe Outlines):**
+   - **Never** wrap every card in glowing 1px borders, neon top bars, or robotic `01 // MODULE` labels.
+   - Define hierarchy via **tonal surface contrast + soft natural elevation shadows**:
+     - **Clean Light Mode (Default):** Canvas `#F4F6FA`, Recessed Wells `#EEF2F7`, Pure White Cards `#FFFFFF` (`BoxShadow: 0 8px 28px rgba(15,23,42,0.045)`), Primary Ink `#0F172A`, Secondary `#475569`, Accent `#2563EB`.
+     - **Warm Charcoal Dark Mode:** Canvas `#141518`, Recessed Wells `#191B1F`, Solid Cards `#1F2228` (`BoxShadow: 0 8px 24px rgba(0,0,0,0.22)`), Hover/Elevated `#282C34`, Primary Ink `#F3F4F6`, Secondary `#A6ADBA`, Studio Blue Accent `#4F8EF7`.
 
-3. **Interactive Photogrammetric Particle & Spiderweb Backdrop:**
-   - Render ~96 micro-nodes drifting smoothly around normalized home anchors.
-   - Draw geometric triangulation links (`distance < 150px`) with subtle resting opacity (`~0.19`) that energize toward `#38BDF8` near pointer motion, plus spring-damped cursor repulsion (`radius ≈ 170px`) and zero radial blob circles stuck to the cursor.
+3. **Hero & Asymmetric Bento Layout:**
+   - Pair a clear value proposition and 2-button CTA hierarchy on the left with a real **Before / After Draggable Image Comparison Slider** on the right (real photograph vs. real model segmentation & marker overlay).
+   - Use spacious `1320px` containers, `24–28px` gutters, `30px` card padding, and generous `80–92px` vertical breathing room between sections.
 
-4. **Viewport Presence & Calculated-Chaos Asymmetric Bento Layout:**
-   - Use wide responsive containers (`maxWidth: 1360px–1400px`, `padding: clamp(18px, 4vw, 48px)`) to eliminate empty side margins without over-stretching text lines.
-   - Compose Bento sections asymmetrically:
-     - Overview Hero: `7 : 5` split pairing strong editorial CTA hierarchy (prominent primary button + understated secondary button + 4-metric inline bar) with an interactive multi-layer `CustomPainter` specimen viewport.
-     - Capability Matrix: `8 : 4` tall calibration anchor + unequal vertical stack, followed by an inverted `5 : 7` volumetric/benchmark split and a `12-col` full-width action banner.
-   - Structure technical About pages as multi-section editorial monographs (`01`–`08`) with a sticky desktop section-jump rail (`>= 1140px`), interactive physics sliders, stage-by-stage pipeline inspectors, regime benchmark switchers, understated Developer authorship, and expandable/modal dataset license attribution.
-
-5. **Non-Blocking Sequential Queue & In-Memory Parameter Editing:**
-   - Pair an `8-col` Active Stage panel with a `4-col` Live Queue rail.
-   - Run lightweight pre-checks (`~0.4s`) immediately; dispatch heavy 3D/ML inference strictly sequentially (`FIFO`) in the background so waiting items never sit on open HTTP receive timeouts.
-   - Allow users to modify calibration parameters (e.g., `4.4 cm` ↔ `10.0 cm` ↔ custom) directly on already-uploaded queue items in memory without re-uploading files.
+4. **Filterable Bounded Photo Queue & Live Recalculation:**
+   - Keep multi-upload queues inside a bounded `450px` scrollable container with live filter pills (`All`, `Needs Check`, `Working`, `Done`) so queuing 10–50 items never elongates the webpage.
+   - Allow per-photo parameter switching (`4.4 cm` ↔ `20.0 cm` ↔ custom) directly in memory without re-uploading, and convert metric `kg` predictions automatically into the user's preferred unit (`kg`, `lb`, `Maund / 40 kg`, `st`, `q`).
 ```

@@ -21,10 +21,10 @@ class StickerGuideScreen extends StatelessWidget {
               children: [
                 const FadeSlideIn(
                   child: HigPageHeader(
-                    eyebrow: 'Calibration Geometry & Field Standard',
+                    eyebrow: 'Simple Field Setup',
                     title: 'Reference Sticker Guide',
                     subtitle:
-                        'How our rigid circular marker resolves camera-distance ambiguity and anchors true physical scale.',
+                        'How a simple 20 cm round yellow circle tells KiloMoo the exact real-world size of your animal.',
                   ),
                 ),
                 // Summary Cards Row (present on every page!)
@@ -52,16 +52,16 @@ class StickerGuideScreen extends StatelessWidget {
                         HigStatCard(
                           icon: CupertinoIcons.layers_alt_fill,
                           tint: c.indigo,
-                          label: 'Backing Substrate',
-                          value: 'Rigid',
-                          caption: 'Zero flank curvature warp',
+                          label: 'Backing',
+                          value: 'Stiff Card',
+                          caption: 'Stays flat on side',
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.plus_circle_fill,
                           tint: c.red,
-                          label: 'Center Reticle',
+                          label: 'Center Mark',
                           value: 'Red +',
-                          caption: 'Auto-bridged by DIP closing',
+                          caption: 'Easy center aim',
                         ),
                       ];
                       if (wide) {
@@ -160,28 +160,28 @@ class StickerGuideScreen extends StatelessWidget {
                 FadeSlideIn(
                   delayMs: 170,
                   child: HigSection(
-                    header: 'Field Photography Protocol',
+                    header: 'Three Quick Tips for Best Photos',
                     children: [
                       HigRow(
                         icon: CupertinoIcons.camera_viewfinder,
                         iconTint: c.accent,
-                        title: '1. Stand 3–5 Meters Perpendicular',
+                        title: '1. Stand 3 to 5 Meters Straight to the Side',
                         subtitle:
-                            'Frame the entire side profile horizontally so head, hooves, withers, and pin bone are clearly visible.',
+                            'Keep the full body from head to hooves inside the camera frame.',
                       ),
                       HigRow(
                         icon: CupertinoIcons.scope,
                         iconTint: c.amber,
-                        title: '2. Place Disc on Mid-Barrel / Ribcage',
+                        title: '2. Place the 20 cm Circle on the Middle Side',
                         subtitle:
-                            'Position the rigid disc flat against the side facing the lens so it sits at the animal’s true depth plane.',
+                            'Stick or hold the stiff yellow disc flat against the ribcage facing the camera.',
                       ),
                       HigRow(
                         icon: CupertinoIcons.checkmark_seal_fill,
                         iconTint: c.cyan,
-                        title: '3. Approve Step-1 Dimension Ring',
+                        title: '3. Tap Confirm on the Highlighted Ring',
                         subtitle:
-                            'Verify the detected ring in "Calculating dimensions..." before running 3D Depth Pro + LASSO estimation.',
+                            'Check that the circle outlines your yellow sticker, then let KiloMoo calculate the weight.',
                       ),
                     ],
                   ),

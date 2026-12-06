@@ -2,6 +2,77 @@ import 'dart:typed_data';
 
 enum PublicRoute { landing, about, auth }
 
+enum QueueFilter { all, needsCheck, inProgress, done }
+
+/// Famous livestock weight units — dataset & backend stay in kg,
+/// while the UI converts and displays every weight in the user's preferred unit.
+enum WeightUnit {
+  kg,
+  lb,
+  maund,
+  stone,
+  quintal;
+
+  String get key => name;
+
+  static WeightUnit fromKey(String? raw) {
+    for (final u in WeightUnit.values) {
+      if (u.name == raw) return u;
+    }
+    return WeightUnit.kg;
+  }
+
+  String get symbol => switch (this) {
+    WeightUnit.kg => 'kg',
+    WeightUnit.lb => 'lb',
+    WeightUnit.maund => 'Maund',
+    WeightUnit.stone => 'st',
+    WeightUnit.quintal => 'q',
+  };
+
+  String get fullName => switch (this) {
+    WeightUnit.kg => 'Kilograms (kg)',
+    WeightUnit.lb => 'Pounds (lb)',
+    WeightUnit.maund => 'Maunds / Mann (40 kg)',
+    WeightUnit.stone => 'Stones (14 lb)',
+    WeightUnit.quintal => 'Quintals (100 kg)',
+  };
+
+  String get conversionHint => switch (this) {
+    WeightUnit.kg => 'Metric standard (1.0 × kg)',
+    WeightUnit.lb => '1 kg = 2.205 lb (International livestock)',
+    WeightUnit.maund => '1 Maund = 40 kg (South Asian Mandi standard)',
+    WeightUnit.stone => '1 Stone = 14 lb (6.35 kg)',
+    WeightUnit.quintal => '1 Quintal = 100 kg',
+  };
+
+  int get decimals => switch (this) {
+    WeightUnit.kg => 1,
+    WeightUnit.lb => 1,
+    WeightUnit.maund => 2,
+    WeightUnit.stone => 1,
+    WeightUnit.quintal => 2,
+  };
+
+  double fromKg(double kg) => switch (this) {
+    WeightUnit.kg => kg,
+    WeightUnit.lb => kg * 2.20462262,
+    WeightUnit.maund => kg / 40.0,
+    WeightUnit.stone => kg / 6.35029318,
+    WeightUnit.quintal => kg / 100.0,
+  };
+
+  double toKg(double valueInUnit) => switch (this) {
+    WeightUnit.kg => valueInUnit,
+    WeightUnit.lb => valueInUnit / 2.20462262,
+    WeightUnit.maund => valueInUnit * 40.0,
+    WeightUnit.stone => valueInUnit * 6.35029318,
+    WeightUnit.quintal => valueInUnit * 100.0,
+  };
+
+  String formatKg(double kg) => '${fromKg(kg).toStringAsFixed(decimals)} $symbol';
+}
+
 enum QueueStage {
   detectingSticker,
   awaitingApproval,

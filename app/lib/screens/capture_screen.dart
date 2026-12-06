@@ -29,6 +29,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   final _picker = ImagePicker();
   late double _stickerCm;
   int? _selectedAnimalId;
+  QueueFilter _queueFilter = QueueFilter.all;
 
   @override
   void initState() {
@@ -53,6 +54,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     int? tempAnimalId = validIds.contains(_selectedAnimalId)
         ? _selectedAnimalId
         : null;
+    WeightUnit tempUnit = state.weightUnit;
     final cmCtrl = TextEditingController(text: _stickerCm.toStringAsFixed(1));
 
     final applied = await showDialog<bool>(
@@ -62,78 +64,101 @@ class _CaptureScreenState extends State<CaptureScreen> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return AlertDialog(
-              title: const Text('Default Calibration & Target Profile'),
+              title: const Text('Weighing Options'),
               content: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Applied as the initial preset for newly uploaded cattle photos. You can also change sticker diameter on any queued photo later without re-uploading.',
-                      style: TextStyle(
-                        color: c.secondaryLabel,
-                        fontSize: 12.8,
-                        height: 1.45,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    DropdownButtonFormField<int?>(
-                      initialValue: tempAnimalId,
-                      dropdownColor: c.cardSolid,
-                      decoration: const InputDecoration(
-                        labelText: 'Registered Animal Profile',
-                        prefixIcon: Icon(CupertinoIcons.tag, size: 17),
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Quick Scan (Unlinked)'),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Choose an ear tag, default sticker size, and preferred weight unit.',
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 13.8,
+                          height: 1.45,
                         ),
-                        ...state.animals.map(
-                          (a) => DropdownMenuItem<int?>(
-                            value: a.id,
-                            child: Text(
-                              a.breed != null && a.breed!.isNotEmpty
-                                  ? '${a.tag} (${a.breed})'
-                                  : a.tag,
+                      ),
+                      const SizedBox(height: 18),
+                      DropdownButtonFormField<int?>(
+                        initialValue: tempAnimalId,
+                        dropdownColor: c.cardSolid,
+                        decoration: const InputDecoration(
+                          labelText: 'Animal Ear Tag',
+                          prefixIcon: Icon(CupertinoIcons.tag, size: 17),
+                        ),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Quick Weigh (Don’t link)'),
+                          ),
+                          ...state.animals.map(
+                            (a) => DropdownMenuItem<int?>(
+                              value: a.id,
+                              child: Text(
+                                a.breed != null && a.breed!.isNotEmpty
+                                    ? '${a.tag} (${a.breed})'
+                                    : a.tag,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      onChanged: (v) => setModalState(() => tempAnimalId = v),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: cmCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                        ],
+                        onChanged: (v) => setModalState(() => tempAnimalId = v),
                       ),
-                      onChanged: (_) => setModalState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Default Sticker Diameter (cm)',
-                        prefixIcon: Icon(CupertinoIcons.circle, size: 17),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<WeightUnit>(
+                        initialValue: tempUnit,
+                        dropdownColor: c.cardSolid,
+                        decoration: const InputDecoration(
+                          labelText: 'Weight Display Unit',
+                          prefixIcon: Icon(CupertinoIcons.gauge, size: 17),
+                        ),
+                        items: WeightUnit.values
+                            .map(
+                              (u) => DropdownMenuItem<WeightUnit>(
+                                value: u,
+                                child: Text(u.fullName),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (u) {
+                          if (u != null) setModalState(() => tempUnit = u);
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _PresetChip(
-                          label: '20.0 cm Field Disc',
-                          selected: cmCtrl.text.trim() == '20.0',
-                          onTap: () =>
-                              setModalState(() => cmCtrl.text = '20.0'),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: cmCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
-                        _PresetChip(
-                          label: '4.4 cm Dataset',
-                          selected: cmCtrl.text.trim() == '4.4',
-                          onTap: () => setModalState(() => cmCtrl.text = '4.4'),
+                        onChanged: (_) => setModalState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Default Sticker Diameter (cm)',
+                          prefixIcon: Icon(CupertinoIcons.circle, size: 17),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _PresetChip(
+                            label: '20.0 cm Field Sticker',
+                            selected: cmCtrl.text.trim() == '20.0',
+                            onTap: () =>
+                                setModalState(() => cmCtrl.text = '20.0'),
+                          ),
+                          _PresetChip(
+                            label: '4.4 cm Sample Photos',
+                            selected: cmCtrl.text.trim() == '4.4',
+                            onTap: () =>
+                                setModalState(() => cmCtrl.text = '4.4'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -143,7 +168,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Apply'),
+                  child: const Text('Save'),
                 ),
               ],
             );
@@ -154,6 +179,8 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
     if (applied == true && mounted) {
       final parsed = double.tryParse(cmCtrl.text.trim());
+      await state.setWeightUnit(tempUnit);
+      if (!mounted) return;
       setState(() {
         _selectedAnimalId = tempAnimalId;
         if (parsed != null && parsed >= 2.0 && parsed <= 30.0) {
@@ -171,7 +198,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       builder: (ctx) {
         final c = HigColors.of(ctx);
         return AlertDialog(
-          title: const Text('Change Photo Sticker Diameter'),
+          title: const Text('Change Sticker Size'),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
             child: Column(
@@ -179,8 +206,8 @@ class _CaptureScreenState extends State<CaptureScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Recalculates ${item.filename} directly in memory — no re-upload required.',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 12.8),
+                  'Updates ${item.filename} right away — no need to re-upload the photo.',
+                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.5),
                 ),
                 const SizedBox(height: 14),
                 TextField(
@@ -209,7 +236,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   Navigator.pop(ctx, val);
                 }
               },
-              child: const Text('Recalculate'),
+              child: const Text('Update Weight'),
             ),
           ],
         );
@@ -289,51 +316,65 @@ class _CaptureScreenState extends State<CaptureScreen> {
     }
   }
 
+  bool _matchesFilter(WeighQueueItem item, QueueFilter filter) {
+    return switch (filter) {
+      QueueFilter.all => true,
+      QueueFilter.needsCheck => item.stage == QueueStage.awaitingApproval,
+      QueueFilter.inProgress =>
+        item.stage == QueueStage.detectingSticker ||
+            item.stage == QueueStage.queuedForEstimation ||
+            item.stage == QueueStage.estimatingWeight,
+      QueueFilter.done =>
+        item.stage == QueueStage.completed || item.stage == QueueStage.failed,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
+    final unit = state.weightUnit;
     final validAnimalIds = state.animals.map((a) => a.id).toSet();
     final safeAnimalId = validAnimalIds.contains(_selectedAnimalId)
         ? _selectedAnimalId
         : null;
     final linkedTag = safeAnimalId != null
         ? state.animals.firstWhere((a) => a.id == safeAnimalId).tag
-        : 'Quick Scan';
+        : 'Quick Weigh';
 
     final activeItem = state.activeQueueItem;
     final viewportW = MediaQuery.sizeOf(context).width;
-    final horizontalPad = (viewportW * 0.03).clamp(18.0, 38.0);
+    final horizontalPad = (viewportW * 0.035).clamp(18.0, 42.0);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(horizontalPad, 34, horizontalPad, 64),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1360),
+            constraints: const BoxConstraints(maxWidth: 1340),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FadeSlideIn(
                   child: HigPageHeader(
-                    eyebrow: 'OPTICAL CALIBRATION & BATCH STUDIO',
-                    title: 'Weighing Studio',
+                    eyebrow: 'Photo Scale',
+                    title: 'Weigh Cattle',
                     subtitle:
-                        'Queue cattle frames, adjust marker diameter live without re-uploading, and let 3D point-cloud inference drain sequentially in FIFO order.',
+                        'Upload one or multiple side photos, confirm the round sticker, and view weights in ${unit.fullName.toLowerCase()}.',
                     trailing: Wrap(
                       spacing: 10,
                       runSpacing: 8,
                       children: [
                         if (activeItem != null)
                           HigButton(
-                            label: 'Add More Cattle',
+                            label: 'Upload More Photos',
                             icon: CupertinoIcons.plus,
                             secondary: true,
                             expand: false,
                             onPressed: () => state.selectQueueItem(null),
                           ),
                         HigButton(
-                          label: 'Default Calibration',
+                          label: 'Options (${unit.symbol})',
                           icon: CupertinoIcons.slider_horizontal_3,
                           secondary: true,
                           expand: false,
@@ -344,7 +385,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   ),
                 ),
 
-                // Top Row — 4 Telemetry Stat Cards
+                // Top Row — 4 Friendly Summary Cards
                 FadeSlideIn(
                   delayMs: 40,
                   child: LayoutBuilder(
@@ -354,33 +395,38 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         HigStatCard(
                           icon: CupertinoIcons.scope,
                           tint: c.amber,
-                          label: 'Verify Sticker',
+                          label: 'Ready to Check',
                           value: '${state.queueAwaitingApprovalCount}',
-                          caption: 'Ready for 1-click check',
+                          caption: 'Confirm sticker ring',
+                          onTap: () => setState(
+                            () => _queueFilter = QueueFilter.needsCheck,
+                          ),
                         ),
                         HigStatCard(
-                          icon: CupertinoIcons.bolt_horizontal_circle,
+                          icon: CupertinoIcons.checkmark_circle_fill,
                           tint: c.accent,
-                          label: 'Active / Completed',
+                          label: 'Working / Done',
                           value:
                               '${state.queueProcessingCount} / ${state.queueCompletedCount}',
-                          caption: 'Sequential FIFO worker',
+                          caption: 'Calculates automatically',
+                          onTap: () =>
+                              setState(() => _queueFilter = QueueFilter.all),
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.circle_grid_hex,
                           tint: c.amber,
-                          label: 'Upload Preset',
+                          label: 'Sticker Size',
                           value: _stickerCm.toStringAsFixed(1),
                           unit: 'cm',
-                          caption: 'Editable per photo anytime',
+                          caption: 'Tap to change default',
                           onTap: _openCalibrationModal,
                         ),
                         HigStatCard(
-                          icon: CupertinoIcons.tag,
+                          icon: CupertinoIcons.gauge,
                           tint: c.indigo,
-                          label: 'Target Profile',
-                          value: linkedTag,
-                          caption: 'Click to link animal',
+                          label: 'Unit & Animal',
+                          value: unit.symbol,
+                          caption: linkedTag,
                           onTap: _openCalibrationModal,
                         ),
                       ];
@@ -390,7 +436,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                             for (var i = 0; i < cards.length; i++) ...[
                               Expanded(child: cards[i]),
                               if (i < cards.length - 1)
-                                const SizedBox(width: 14),
+                                const SizedBox(width: 18),
                             ],
                           ],
                         );
@@ -400,15 +446,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
                           Row(
                             children: [
                               Expanded(child: cards[0]),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 14),
                               Expanded(child: cards[1]),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           Row(
                             children: [
                               Expanded(child: cards[2]),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 14),
                               Expanded(child: cards[3]),
                             ],
                           ),
@@ -417,21 +463,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 24),
 
-                // Dataset Quick-Add Strip
+                // Sample Cattle Strip (50 Ready-to-Try Photos)
                 if (state.sampleImages.isNotEmpty) ...[
                   FadeSlideIn(
                     delayMs: 70,
                     child: BentoTile(
-                      monoIndex:
-                          'INSTANT TEST CORPUS // ${state.sampleImages.length} UNSEEN B3 CATTLE',
-                      title: 'One-Click Sample Queue',
+                      eyebrow:
+                          'Try Sample Cattle (${state.sampleImages.length} photos ready)',
+                      title: 'Tap Any Animal Below to Test',
                       subtitle:
-                          'Click multiple unseen test cattle rapidly to verify back-to-back sticker approval and sequential 3D execution.',
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                          'Click a few sample cows in a row to add them to your Photo Queue and try instant sticker checking.',
+                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
                       child: SizedBox(
-                        height: 74,
+                        height: 78,
                         child: ScrollConfiguration(
                           behavior: ScrollConfiguration.of(context).copyWith(
                             dragDevices: {
@@ -444,11 +490,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
                             scrollDirection: Axis.horizontal,
                             itemCount: state.sampleImages.length,
                             separatorBuilder: (_, _) =>
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                             itemBuilder: (_, idx) {
                               final sample = state.sampleImages[idx];
                               return _SampleCowCard(
                                 item: sample,
+                                unit: unit,
                                 imageUrl:
                                     '${state.serverUrl}/api/v1/samples/${sample.filename}',
                                 onTap: () => state.enqueueSampleCow(
@@ -462,15 +509,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 24),
                 ],
 
                 if (state.errorMessage != null) ...[
                   HigBanner(message: state.errorMessage!),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                 ],
 
-                // Asymmetric 8-col Main Stage + 4-col Live Queue Bento Grid
+                // 8-col Active Photo Stage + 4-col Filterable Photo Queue
                 FadeSlideIn(
                   delayMs: 110,
                   child: LayoutBuilder(
@@ -480,15 +527,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         context,
                         c,
                         state,
+                        unit,
                         activeItem,
                       );
-                      final queueRail = _buildQueueRailTile(context, c, state);
+                      final queueRail = _buildQueueRailTile(
+                        context,
+                        c,
+                        state,
+                        unit,
+                      );
 
                       if (!wide) {
                         return Column(
                           children: [
                             stageWidget,
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 22),
                             queueRail,
                           ],
                         );
@@ -498,7 +551,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(flex: 8, child: stageWidget),
-                          const SizedBox(width: 18),
+                          const SizedBox(width: 24),
                           Expanded(flex: 4, child: queueRail),
                         ],
                       );
@@ -517,16 +570,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
     BuildContext context,
     HigColors c,
     AppState state,
+    WeightUnit unit,
     WeighQueueItem? item,
   ) {
-    // 1. Upload / Add-Photos Bento Tile
+    // 1. Upload / Add-Photos Tile
     if (item == null) {
       return BentoTile(
-        accentTopRule: true,
-        monoIndex: 'STAGE INPUT // UPLOAD TO QUEUE',
-        title: 'Upload Cattle Photographs',
+        eyebrow: 'Add Photos',
+        title: 'Upload Cattle Side Photos',
         subtitle:
-            'Select one or multiple side-view frames. Initial preset is ${_stickerCm.toStringAsFixed(1)} cm — and you can switch 4.4 cm ↔ 20.0 cm on any queued photo later without re-uploading.',
+            'Choose one or several photos at once. Current sticker preset is ${_stickerCm.toStringAsFixed(1)} cm — and you can change sticker size on any photo later without re-uploading.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -538,8 +591,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   height: 268,
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: c.separator),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Center(
                     child: Padding(
@@ -548,38 +600,38 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 52,
-                            height: 52,
+                            width: 56,
+                            height: 56,
                             decoration: BoxDecoration(
                               color: c.cardSolid,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: c.separator),
+                              shape: BoxShape.circle,
+                              boxShadow: c.cardShadow,
                             ),
                             child: Icon(
-                              CupertinoIcons.viewfinder,
-                              size: 22,
+                              CupertinoIcons.photo_on_rectangle,
+                              size: 24,
                               color: c.accent,
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           Text(
                             kIsWeb
-                                ? 'Click to select one or multiple cattle photographs'
-                                : 'Select multiple photos from Gallery or capture with Camera',
+                                ? 'Click to select one or multiple cattle photos'
+                                : 'Choose photos from Gallery or snap with Camera',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: c.label,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Step-1 silhouette & sticker detection runs automatically (~0.4 s) for each photo.',
+                            'KiloMoo automatically finds the animal and highlights the round sticker in ~0.4 seconds.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: c.secondaryLabel,
-                              fontSize: 12.8,
+                              fontSize: 14,
                             ),
                           ),
                         ],
@@ -589,12 +641,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
                   child: HigButton(
-                    label: 'Select Photos (Multi-Upload)',
+                    label: 'Choose Photos',
                     icon: CupertinoIcons.folder,
                     onPressed: _pickMultiFiles,
                   ),
@@ -614,28 +666,27 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 2. Detecting Sticker (~0.4s non-blocking)
+    // 2. Finding Sticker (~0.4s)
     if (item.stage == QueueStage.detectingSticker) {
       return BentoTile(
-        monoIndex:
-            'STEP 01 // CALCULATING DIMENSIONS (${item.stickerCm.toStringAsFixed(1)} CM)',
+        eyebrow: 'Step 1 of 2  •  Finding Sticker',
         title: item.filename,
         subtitle:
-            'Segmenting bovine silhouette and calibrating reference disc (~0.4 s)...',
-        trailing: const CupertinoActivityIndicator(radius: 10),
+            'Outlining the animal and locating the ${item.stickerCm.toStringAsFixed(1)} cm round sticker...',
+        trailing: const CupertinoActivityIndicator(radius: 11),
         child: Column(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               child: Image.memory(
                 item.imageBytes,
                 height: 280,
                 fit: BoxFit.contain,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             HigButton(
-              label: 'Queue Another Photo While Detecting',
+              label: 'Add More Photos',
               icon: CupertinoIcons.plus,
               secondary: true,
               onPressed: () => state.selectQueueItem(null),
@@ -645,17 +696,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 3. Awaiting Sticker Approval (with Live Per-Photo Diameter Switcher!)
+    // 3. Confirm Sticker Ring
     if (item.stage == QueueStage.awaitingApproval &&
         item.stickerPreview != null) {
       final prev = item.stickerPreview!;
       final st = prev.sticker;
       return BentoTile(
-        accentTopRule: true,
-        monoIndex: 'STEP 02 // VERIFY STICKER LOCK & SCALE',
-        title: 'Approve Reference Marker (${item.filename})',
+        eyebrow: 'Step 2 of 2  •  Confirm Sticker',
+        title: 'Does the circle match your sticker? (${item.filename})',
         subtitle:
-            'Confirm the ring outlines your sticker. Uploaded with the wrong cm size? Switch diameter below to recalculate immediately without re-uploading.',
+            'Check the highlighted ring below. Picked the wrong sticker size earlier? Tap a size button below to update right away without re-uploading.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -667,42 +717,41 @@ class _CaptureScreenState extends State<CaptureScreen> {
               },
               onOpenCustom: () => _promptCustomStickerCmForItem(item),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             LayoutBuilder(
               builder: (ctx, cns) {
                 final sideBySide = cns.maxWidth >= 560;
                 final fullPreview = ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   child: _decodeB64Image(prev.previewPngBase64, height: 270),
                 );
                 final zoomBox = Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.separator),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         child: _decodeB64Image(prev.zoomPngBase64, height: 170),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Text(
-                        'Ø ${st.diameterPx.toStringAsFixed(1)} px',
-                        style: HigTypography.mono(
+                        'Close-Up Check',
+                        style: TextStyle(
                           color: c.label,
-                          fontSize: 13.5,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Scale: ${st.scaleFactor.toStringAsFixed(2)}× · ${item.stickerCm.toStringAsFixed(1)} cm',
-                        style: HigTypography.mono(
-                          color: c.accent,
-                          fontSize: 11.2,
+                        '${item.stickerCm.toStringAsFixed(1)} cm sticker  •  ${st.diameterPx.toStringAsFixed(0)} px wide',
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -712,7 +761,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   return Column(
                     children: [
                       fullPreview,
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       zoomBox,
                     ],
                   );
@@ -720,29 +769,29 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 return Row(
                   children: [
                     Expanded(flex: 3, child: fullPreview),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 16),
                     Expanded(flex: 2, child: zoomBox),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(
                   flex: 2,
                   child: HigButton(
                     label: state.queueAwaitingApprovalCount > 1
-                        ? 'Approve & Next Sticker (${state.queueAwaitingApprovalCount - 1} waiting)'
-                        : 'Approve & Queue Weight Estimation',
+                        ? 'Confirm & Check Next (${state.queueAwaitingApprovalCount - 1} more)'
+                        : 'Confirm & Calculate Weight',
                     icon: CupertinoIcons.checkmark_alt,
                     onPressed: () => state.approveQueueItem(item.id),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: HigButton(
-                    label: 'Reject',
+                    label: 'Remove',
                     icon: CupertinoIcons.trash,
                     secondary: true,
                     destructive: true,
@@ -756,24 +805,24 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 4A. Queued in Sequential FIFO Worker (Waiting cleanly for current cow to finish)
+    // 4A. Waiting in line
     if (item.stage == QueueStage.queuedForEstimation) {
       return BentoTile(
-        monoIndex: 'SEQUENTIAL FIFO QUEUE // WAITING FOR 3D WORKER',
-        title: '${item.filename} is Queued Next',
+        eyebrow: 'In Line',
+        title: '${item.filename} is Up Next',
         subtitle:
-            'Sticker verified (${item.stickerCm.toStringAsFixed(1)} cm). Estimations run sequentially one-by-one so CPU Depth Pro never times out under concurrent load.',
+            'Sticker confirmed (${item.stickerCm.toStringAsFixed(1)} cm). KiloMoo processes photos one after another so every weight finishes reliably.',
         trailing: MonoTag(
-          text: 'QUEUED · FIFO',
-          tint: c.cyan,
-          dotColor: c.cyan,
+          text: 'Waiting in line',
+          tint: c.accent,
+          dotColor: c.accent,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (item.stickerPreview != null)
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: _decodeB64Image(
                   item.stickerPreview!.previewPngBase64,
                   height: 240,
@@ -781,7 +830,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
             const SizedBox(height: 16),
             HigButton(
-              label: 'Queue or Verify More Cattle',
+              label: 'Upload or Check More Cattle',
               icon: CupertinoIcons.plus,
               onPressed: () => state.selectQueueItem(null),
             ),
@@ -790,21 +839,20 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 4B. Actively Estimating Weight in Background
+    // 4B. Actively Calculating Weight
     if (item.stage == QueueStage.estimatingWeight) {
       return BentoTile(
-        monoIndex:
-            '3D WORKER ACTIVE // ${item.stickerCm.toStringAsFixed(1)} CM CALIBRATION',
-        title: 'Estimating Weight for ${item.filename}...',
+        eyebrow: 'Calculating Weight',
+        title: 'Measuring ${item.filename}...',
         subtitle:
-            'Running 9-keypoint pose, Apple Depth Pro 3D point cloud, and LASSO in the background. You can freely queue or verify additional cattle while this finishes.',
-        trailing: const CupertinoActivityIndicator(radius: 10),
+            'Measuring body proportions and 3D shape in the background. You don’t need to wait here — feel free to add or check other photos!',
+        trailing: const CupertinoActivityIndicator(radius: 11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (item.stickerPreview != null)
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: _decodeB64Image(
                   item.stickerPreview!.previewPngBase64,
                   height: 250,
@@ -812,7 +860,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
             const SizedBox(height: 16),
             HigButton(
-              label: 'Queue / Verify More Cattle Now',
+              label: 'Add or Check Another Photo',
               icon: CupertinoIcons.plus,
               onPressed: () => state.selectQueueItem(null),
             ),
@@ -821,20 +869,23 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 5. Completed Queue Item Summary (Also supports live cm recalculation!)
+    // 5. Completed Item (Displays in Preferred Unit!)
     if (item.stage == QueueStage.completed && item.result != null) {
       final res = item.result!;
-      final delta = item.knownActualKg != null
+      final formattedPred = unit.formatKg(res.weightKg);
+      final kgNote = unit != WeightUnit.kg
+          ? ' (${res.weightKg.toStringAsFixed(1)} kg)'
+          : '';
+      final deltaKg = item.knownActualKg != null
           ? (res.weightKg - item.knownActualKg!).abs()
           : null;
+
       return BentoTile(
-        accentTopRule: true,
-        monoIndex:
-            'ESTIMATION COMPLETE // Ø ${item.stickerCm.toStringAsFixed(1)} CM MARKER',
-        title: '${res.weightKg.toStringAsFixed(1)} kg — ${item.filename}',
+        eyebrow: 'Weight Ready',
+        title: '$formattedPred$kgNote  —  ${item.filename}',
         subtitle: item.knownActualKg != null
-            ? 'Dataset Ground Truth: ${item.knownActualKg!.toStringAsFixed(1)} kg  ·  Abs Error: ±${delta!.toStringAsFixed(1)} kg'
-            : 'Model: ${res.modelVersion}  ·  Inference: ${res.totalLatencyMs} ms',
+            ? 'Actual Scale Weight: ${unit.formatKg(item.knownActualKg!)}  •  Difference: ±${unit.formatKg(deltaKg!)}'
+            : 'Measured with ${item.stickerCm.toStringAsFixed(1)} cm sticker',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -847,17 +898,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
               },
               onOpenCustom: () => _promptCustomStickerCmForItem(item),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               child: _decodeB64Image(res.overlayPngBase64, height: 280),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
                   child: HigButton(
-                    label: 'Open Full Telemetry & Overlay',
+                    label: 'View Full Result & Details',
                     icon: CupertinoIcons.arrow_up_right_square,
                     onPressed: () {
                       Navigator.of(context).push(
@@ -872,9 +923,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 HigButton(
-                  label: 'Add More',
+                  label: 'Weigh Another',
                   icon: CupertinoIcons.plus,
                   secondary: true,
                   expand: false,
@@ -887,11 +938,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 6. Failed Item (Also supports switching cm without re-upload before retrying!)
+    // 6. Needs Retry
     return BentoTile(
-      monoIndex: 'DETECTION ISSUE // RETRY OR ADJUST MARKER CM',
+      eyebrow: 'Needs Attention',
       title: item.filename,
-      subtitle: item.errorMessage ?? 'Could not process this image.',
+      subtitle: item.errorMessage ?? 'Could not read this photo.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -903,17 +954,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
             },
             onOpenCustom: () => _promptCustomStickerCmForItem(item),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: HigButton(
-                  label: 'Retry Estimation',
+                  label: 'Try Again',
                   icon: CupertinoIcons.refresh,
                   onPressed: () => state.retryQueueItem(item.id),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: HigButton(
                   label: 'Remove',
@@ -933,70 +984,160 @@ class _CaptureScreenState extends State<CaptureScreen> {
     BuildContext context,
     HigColors c,
     AppState state,
+    WeightUnit unit,
   ) {
-    final queue = state.weighQueue;
+    final allItems = state.weighQueue;
+    final filtered = allItems
+        .where((i) => _matchesFilter(i, _queueFilter))
+        .toList();
+
     return BentoTile(
-      monoIndex: 'ASYNCHRONOUS FIFO PIPELINE',
-      title: 'Live Queue (${queue.length})',
+      eyebrow: 'Your Uploads',
+      title: 'Photo Queue (${allItems.length})',
       trailing: state.queueCompletedCount > 0
           ? TextButton(
               onPressed: state.clearCompletedQueue,
               child: Text(
                 'Clear Done',
-                style: HigTypography.mono(
+                style: TextStyle(
                   color: c.secondaryLabel,
-                  fontSize: 10.8,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             )
           : null,
-      child: queue.isEmpty
-          ? Padding(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Interactive Queue Filter Tabs!
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _FilterChipButton(
+                label: 'All (${allItems.length})',
+                active: _queueFilter == QueueFilter.all,
+                onTap: () => setState(() => _queueFilter = QueueFilter.all),
+              ),
+              _FilterChipButton(
+                label: 'Needs Check (${state.queueAwaitingApprovalCount})',
+                active: _queueFilter == QueueFilter.needsCheck,
+                onTap: () =>
+                    setState(() => _queueFilter = QueueFilter.needsCheck),
+              ),
+              _FilterChipButton(
+                label: 'Working (${state.queueProcessingCount})',
+                active: _queueFilter == QueueFilter.inProgress,
+                onTap: () =>
+                    setState(() => _queueFilter = QueueFilter.inProgress),
+              ),
+              _FilterChipButton(
+                label: 'Done (${state.queueCompletedCount})',
+                active: _queueFilter == QueueFilter.done,
+                onTap: () => setState(() => _queueFilter = QueueFilter.done),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          if (allItems.isEmpty)
+            Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
               child: Column(
                 children: [
                   Icon(
-                    CupertinoIcons.tray,
-                    size: 28,
+                    CupertinoIcons.photo_on_rectangle,
+                    size: 30,
                     color: c.tertiaryLabel,
                   ),
                   const SizedBox(height: 10),
-                Text(
-                  'Queue is empty.\nSelect sample cattle above or upload multiple frames to begin.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 14.5,
-                    height: 1.5,
+                  Text(
+                    'No photos in queue yet.\nTap a sample animal above or upload your own photos.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: c.secondaryLabel,
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
                   ),
-                ),
                 ],
               ),
             )
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 460),
+          else if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'No photos in this filter right now.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.secondaryLabel, fontSize: 14),
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 450),
               child: Scrollbar(
-                thumbVisibility: queue.length > 5,
+                thumbVisibility: filtered.length > 5,
                 child: ListView.separated(
                   shrinkWrap: true,
                   padding: const EdgeInsets.only(right: 6),
-                  itemCount: queue.length,
+                  itemCount: filtered.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (_, i) => _QueueItemCard(
-                    item: queue[i],
-                    selected: state.activeQueueItemId == queue[i].id,
-                    onTap: () => state.selectQueueItem(queue[i].id),
-                    onRemove: () => state.removeQueueItem(queue[i].id),
+                    item: filtered[i],
+                    unit: unit,
+                    selected: state.activeQueueItemId == filtered[i].id,
+                    onTap: () => state.selectQueueItem(filtered[i].id),
+                    onRemove: () => state.removeQueueItem(filtered[i].id),
                   ),
                 ),
               ),
             ),
+        ],
+      ),
     );
   }
 }
 
-/// Live in-memory Sticker Diameter bar allowing instant 4.4 cm / 20.0 cm / Custom
-/// switching on an already-uploaded photo without re-uploading!
+class _FilterChipButton extends StatelessWidget {
+  const _FilterChipButton({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+          decoration: BoxDecoration(
+            color: active ? c.accent : c.surfaceWell,
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active ? Colors.white : c.secondaryLabel,
+              fontSize: 12.2,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _InlineItemStickerCmBar extends StatelessWidget {
   const _InlineItemStickerCmBar({
     required this.currentCm,
@@ -1020,8 +1161,7 @@ class _InlineItemStickerCmBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.separator),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -1037,13 +1177,14 @@ class _InlineItemStickerCmBar extends StatelessWidget {
               Flexible(
                 child: Text(
                   completedMode
-                      ? 'MARKER: ${currentCm.toStringAsFixed(1)} CM (CLICK TO RECALCULATE)'
-                      : 'PHOTO MARKER SIZE: ${currentCm.toStringAsFixed(1)} CM',
+                      ? 'Sticker size: ${currentCm.toStringAsFixed(1)} cm (tap to recalculate)'
+                      : 'Sticker size for this photo: ${currentCm.toStringAsFixed(1)} cm',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: HigTypography.mono(
-                    color: c.secondaryLabel,
-                    fontSize: 12,
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1066,7 +1207,7 @@ class _InlineItemStickerCmBar extends StatelessWidget {
               _MiniCmChip(
                 label: (!is44 && !is200)
                     ? '${currentCm.toStringAsFixed(1)} cm ✎'
-                    : 'Custom…',
+                    : 'Other size…',
                 active: !is44 && !is200,
                 onTap: onOpenCustom,
               ),
@@ -1098,20 +1239,17 @@ class _MiniCmChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
           decoration: BoxDecoration(
-            color: active ? c.accentSubtle : c.cardSolid,
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: active ? c.accent : c.separator,
-            ),
+            color: active ? c.accent : c.cardSolid,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: Text(
             label,
-            style: HigTypography.mono(
-              color: active ? c.accent : c.label,
-              fontSize: 10.8,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            style: TextStyle(
+              color: active ? Colors.white : c.label,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1123,12 +1261,14 @@ class _MiniCmChip extends StatelessWidget {
 class _QueueItemCard extends StatelessWidget {
   const _QueueItemCard({
     required this.item,
+    required this.unit,
     required this.selected,
     required this.onTap,
     required this.onRemove,
   });
 
   final WeighQueueItem item;
+  final WeightUnit unit;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onRemove;
@@ -1139,19 +1279,29 @@ class _QueueItemCard extends StatelessWidget {
     final (String statusText, Color badgeColor, bool spinning) =
         switch (item.stage) {
           QueueStage.detectingSticker => (
-            'Detecting disc...',
+            'Finding sticker…',
             c.secondaryLabel,
             true,
           ),
-          QueueStage.awaitingApproval => ('Verify Sticker', c.amber, false),
-          QueueStage.queuedForEstimation => ('Queued · FIFO', c.cyan, false),
-          QueueStage.estimatingWeight => ('Estimating 3D...', c.accent, true),
+          QueueStage.awaitingApproval => ('Tap to Check', c.amber, false),
+          QueueStage.queuedForEstimation => (
+            'Waiting in line',
+            c.accent,
+            false,
+          ),
+          QueueStage.estimatingWeight => (
+            'Calculating weight…',
+            c.accent,
+            true,
+          ),
           QueueStage.completed => (
-            '${item.result?.weightKg.toStringAsFixed(1) ?? "—"} kg ✓',
+            item.result != null
+                ? '${unit.formatKg(item.result!.weightKg)} ✓'
+                : 'Done ✓',
             c.label,
             false,
           ),
-          QueueStage.failed => ('Failed · Retry', c.red, false),
+          QueueStage.failed => ('Needs retry', c.red, false),
         };
 
     return GestureDetector(
@@ -1160,26 +1310,23 @@ class _QueueItemCard extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: selected ? c.cardElevated : c.surfaceWell,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: selected ? c.accent : c.separator,
-            ),
+            color: selected ? c.accentSubtle : c.surfaceWell,
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
                 child: Image.memory(
                   item.imageBytes,
-                  width: 46,
-                  height: 46,
+                  width: 48,
+                  height: 48,
                   fit: BoxFit.cover,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1190,7 +1337,7 @@ class _QueueItemCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: c.label,
-                        fontSize: 12.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1203,12 +1350,12 @@ class _QueueItemCard extends StatelessWidget {
                         ],
                         Flexible(
                           child: Text(
-                            '$statusText · ${item.stickerCm.toStringAsFixed(1)}cm',
+                            '$statusText  •  ${item.stickerCm.toStringAsFixed(1)} cm',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: HigTypography.mono(
+                            style: TextStyle(
                               color: badgeColor,
-                              fontSize: 10.5,
+                              fontSize: 12.2,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1222,7 +1369,7 @@ class _QueueItemCard extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   CupertinoIcons.xmark,
-                  size: 13,
+                  size: 14,
                   color: c.tertiaryLabel,
                 ),
                 onPressed: onRemove,
@@ -1238,11 +1385,13 @@ class _QueueItemCard extends StatelessWidget {
 class _SampleCowCard extends StatefulWidget {
   const _SampleCowCard({
     required this.item,
+    required this.unit,
     required this.imageUrl,
     this.onTap,
   });
 
   final SampleImageItem item;
+  final WeightUnit unit;
   final String imageUrl;
   final VoidCallback? onTap;
 
@@ -1256,6 +1405,10 @@ class _SampleCowCardState extends State<_SampleCowCard> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final displayTitle = widget.item.actualKg != null
+        ? '${widget.item.filename.split('_').first}  •  ${widget.unit.formatKg(widget.item.actualKg!)}'
+        : widget.item.label;
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -1265,26 +1418,23 @@ class _SampleCowCardState extends State<_SampleCowCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           width: 224,
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: c.surfaceWell,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: _hovered ? c.borderHover : c.separator,
-            ),
+            color: _hovered ? c.cardElevated : c.surfaceWell,
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
                 child: Image.network(
                   widget.imageUrl,
-                  width: 52,
-                  height: 52,
+                  width: 54,
+                  height: 54,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
-                    width: 52,
-                    height: 52,
+                    width: 54,
+                    height: 54,
                     color: c.cardSolid,
                     child: Icon(
                       CupertinoIcons.photo,
@@ -1293,31 +1443,31 @@ class _SampleCowCardState extends State<_SampleCowCard> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.item.label,
-                      maxLines: 2,
+                      displayTitle,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: c.label,
-                        fontSize: 11.8,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
-                      '+ QUEUE (${widget.item.suggestedStickerCm.toStringAsFixed(1)} CM)',
+                      '+ Add to queue',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: HigTypography.mono(
+                      style: TextStyle(
                         color: c.accent,
-                        fontSize: 9.8,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1351,19 +1501,16 @@ class _PresetChip extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? c.accentSubtle : c.surfaceWell,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: selected ? c.accent : c.separator,
-            ),
+            color: selected ? c.accent : c.surfaceWell,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? c.accent : c.label,
-              fontSize: 12,
+              color: selected ? Colors.white : c.label,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
           ),

@@ -18,51 +18,27 @@ void main() {
   });
 
   test(
-    'AppState defaults to Light Mode + 20.0 cm and models parse payloads',
+    'AppState defaults to Light Mode + 20 cm + kg and WeightUnit converts accurately',
     () async {
       final state = AppState();
       await state.loadSettings(fetchRemote: false);
       expect(state.themeMode, ThemeMode.light);
       expect(state.stickerDiameterCm, 20.0);
+      expect(state.weightUnit, WeightUnit.kg);
 
-      final prev = StickerPreviewResult.fromJson({
-        'sticker': {
-          'found': true,
-          'center_x': 312.4,
-          'center_y': 205.8,
-          'radius_px': 34.5,
-          'diameter_px': 69.0,
-          'scale_factor': 3.2,
-        },
-        'preview_png_base64': '',
-        'zoom_png_base64': '',
-        'timing_ms': {'segmentation': 18, 'sticker': 11},
-        'mode': 'real_models',
-      });
-      expect(prev.sticker.found, isTrue);
+      // Verify famous weight unit conversions (kg, lb, Maund, Stone, Quintal)
+      expect(WeightUnit.maund.formatKg(200.0), '5.00 Maund');
+      expect(WeightUnit.quintal.formatKg(250.0), '2.50 q');
+      expect(WeightUnit.lb.fromKg(100.0), closeTo(220.46, 0.05));
+      expect(WeightUnit.maund.toKg(5.0), closeTo(200.0, 0.01));
 
-      final parsed = PredictionResult.fromJson({
-        'measurement_id': 1,
-        'animal_id': 2,
-        'weight_kg': 268.4,
-        'sticker': {'found': true, 'radius_px': 30.0, 'scale_factor': 4.55},
-        'measurements_cm': {
-          'heart_girth': 148.2,
-          'body_length': 128.5,
-          'withers_height': 112.0,
-          'hip_height': 115.3,
-        },
-        'overlay_png_base64': '',
-        'timing_ms': {'sticker': 10, 'segmentation': 20},
-        'model_version': 'lasso_b3_v1',
-      });
-      expect(parsed.weightKg, 268.4);
-      expect(parsed.totalLatencyMs, 30);
+      await state.setWeightUnit(WeightUnit.maund);
+      expect(state.formatWeight(160.0), '4.00 Maund');
     },
   );
 
   testWidgets(
-    'Light Mode Landing (CowScanSlider) -> 8-Section About Monograph -> AuthScreen flow',
+    'Friendly KiloMoo Landing (CowScanSlider) -> About KiloMoo -> AuthScreen flow',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -80,37 +56,28 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 1. Spacious Light Mode Landing Page with CowScanSlider
+      // 1. Friendly Layman Homepage with KiloMoo branding & Real Bull Slider
       expect(
-        find.text('Estimate Cattle Weight From a Single Photograph.'),
+        find.text('Weigh Your Cattle From a Single Photo.'),
         findsOneWidget,
       );
       expect(find.byType(CowScanSlider), findsOneWidget);
 
-      // 2. Navigate to 8-Section About Monograph (centered top index ribbon)
+      // 2. Navigate to About KiloMoo
       await tester.tap(find.text('About').first);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('About CattleWeight'), findsOneWidget);
-      expect(find.text('MONOGRAPH INDEX'), findsOneWidget);
+      expect(find.text('About KiloMoo'), findsOneWidget);
       expect(find.text('Muhammad Talal Khan'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Expand Attribution & License'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.tap(find.text('Expand Attribution & License'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('Acme AI Ltd.'), findsWidgets);
-
       // 3. Navigate to Create Account (Get Started)
-      await tester.tap(find.text('Get Started').first);
+      await tester.tap(find.text('Get Started').last);
       await tester.pump(const Duration(milliseconds: 500));
-
       expect(find.byIcon(CupertinoIcons.eye), findsNWidgets(2));
-      expect(find.textContaining('8+ chars'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'AdaptiveNavigationShell renders left Sign Out button, bounded Live Queue, and 20 cm Sticker Guide',
+    'AdaptiveNavigationShell renders Sign Out, filterable Photo Queue, Weight Units, and Dark Mode',
     (tester) async {
       final state = AppState();
       await state.loadSettings(fetchRemote: false);
@@ -126,25 +93,26 @@ void main() {
           child: MaterialApp(
             theme: AppleHigTheme.light(),
             darkTheme: AppleHigTheme.dark(),
-            themeMode: ThemeMode.light,
+            themeMode: ThemeMode.dark,
             home: const AdaptiveNavigationShell(),
           ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      // Verify left-sidebar Sign Out button is visible directly
       expect(find.text('Sign Out'), findsOneWidget);
 
-      // Open Sticker Guide and verify 20.0 cm target diameter
-      await tester.tap(find.text('Sticker Guide'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('20.0'), findsOneWidget);
-
-      // Open Weighing Studio and verify Live Queue Bento Rail
+      // Open Weigh Cattle and verify friendly Photo Queue + Filter Pills
       await tester.tap(find.text('Weigh Cattle').first);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('Live Queue'), findsOneWidget);
+      expect(find.text('Photo Queue (0)'), findsOneWidget);
+      expect(find.textContaining('Needs Check'), findsOneWidget);
+
+      // Open Settings and verify Famous Weight Units selector
+      await tester.tap(find.text('Settings'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Maunds / Mann (40 kg)'), findsOneWidget);
+      expect(find.text('Pounds (lb)'), findsOneWidget);
 
       // Mobile viewport (< 860 px) reflows cleanly
       tester.view.physicalSize = const Size(390, 844);

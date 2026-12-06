@@ -236,11 +236,11 @@ class _AboutScreenState extends State<AboutScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 14),
                       child: Text(
-                        'MONOGRAPH INDEX',
-                        style: HigTypography.mono(
-                          color: c.tertiaryLabel,
-                          fontSize: 11.2,
-                          letterSpacing: 0.85,
+                        'Sections',
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -383,20 +383,19 @@ class _AboutScreenState extends State<AboutScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HigPageHeader(
-            eyebrow: '01 // PROJECT INTRODUCTION · TECHNICAL MONOGRAPH',
-            title: 'About CattleWeight',
+            eyebrow: 'Project Overview & Research Monograph',
+            title: 'About KiloMoo',
             subtitle:
-                'An optical livestock biometry system that estimates live bovine body mass (kg) from a single calibrated side-view photograph.',
+                'How KiloMoo estimates live cattle weight from a single side photograph using reference-sticker calibration, body landmarks, and 3D depth modeling.',
             trailing: widget.isPublic
                 ? HigButton(
-                    label: 'Launch Weighing Studio',
+                    label: 'Start Weighing Now',
                     trailingIcon: CupertinoIcons.arrow_right,
-                    accentFill: !c.isDark,
                     expand: false,
                     onPressed: () => state.openAuth(register: false),
                   )
                 : MonoTag(
-                    text: '6-STAGE PIPELINE · V1.0',
+                    text: '6-Stage Vision System',
                     tint: c.accent,
                     dotColor: c.accent,
                   ),
@@ -405,11 +404,10 @@ class _AboutScreenState extends State<AboutScreen> {
             builder: (ctx, cns) {
               final wide = cns.maxWidth >= 840;
               final narrative = BentoTile(
-                accentTopRule: true,
-                monoIndex: 'SYSTEM DEFINITION',
+                monoIndex: 'Overview',
                 title: 'Contactless Photogrammetric Livestock Weighing',
                 subtitle:
-                    'CattleWeight bridges classical Digital Image Processing (DIP) and modern deep structural vision to convert an ordinary smartphone or field-camera photograph into an interpretable biometric record.',
+                    'KiloMoo bridges classical Digital Image Processing (DIP) and modern deep structural vision to convert an ordinary smartphone or camera photograph into an accurate weight record.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1424,7 +1422,7 @@ class _AboutScreenState extends State<AboutScreen> {
               monoIndex: 'SYSTEM DEVELOPER',
               title: 'Muhammad Talal Khan',
               subtitle:
-                  'Designed and engineered the complete CattleWeight platform: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose pipelines, Apple Depth Pro 3D point-cloud integration, FastAPI backend, and cross-platform Flutter application.',
+                  'Designed and engineered the complete KiloMoo platform: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose pipelines, Apple Depth Pro 3D point-cloud integration, FastAPI backend, and cross-platform Flutter application.',
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -1674,22 +1672,19 @@ class _TopIndexPill extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: active ? c.accentSubtle : c.cardSolid,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: active ? c.accent : c.separator,
-            ),
+            color: active ? c.accent : c.surfaceWell,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 code,
-                style: HigTypography.mono(
-                  color: active ? c.accent : c.tertiaryLabel,
-                  fontSize: 11.2,
+                style: TextStyle(
+                  color: active ? Colors.white70 : c.tertiaryLabel,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1697,9 +1692,9 @@ class _TopIndexPill extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  color: active ? c.label : c.secondaryLabel,
+                  color: active ? Colors.white : c.secondaryLabel,
                   fontSize: 13.8,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],
@@ -1912,26 +1907,19 @@ class _StageStepButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
-            color: active ? c.accentSubtle : c.cardSolid,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: active
-                  ? c.accent
-                  : (passed
-                        ? c.accent.withValues(alpha: 0.35)
-                        : c.separator),
-            ),
+            color: active ? c.accent : c.cardSolid,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 code,
-                style: HigTypography.mono(
-                  color: active ? c.accent : c.tertiaryLabel,
-                  fontSize: 12,
+                style: TextStyle(
+                  color: active ? Colors.white70 : c.tertiaryLabel,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1939,9 +1927,9 @@ class _StageStepButton extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  color: active ? c.label : c.secondaryLabel,
+                  color: active ? Colors.white : c.secondaryLabel,
                   fontSize: 14.2,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],
@@ -1974,18 +1962,15 @@ class _TabChip extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: active ? c.accentSubtle : c.surfaceWell,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: active ? c.accent : c.separator,
-            ),
+            color: active ? c.accent : c.surfaceWell,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: active ? c.accent : c.secondaryLabel,
+              color: active ? Colors.white : c.secondaryLabel,
               fontSize: 14.2,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ),
@@ -2015,10 +2000,7 @@ class _MetricBarRow extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: primary ? c.accent.withValues(alpha: 0.40) : c.separator,
-        ),
+        borderRadius: BorderRadius.circular(15),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

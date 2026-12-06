@@ -1,6 +1,6 @@
-# Cattle Weight Prediction
+# KiloMoo — Cattle Weight Prediction
 
-Estimate cattle live weight (kg) from a single side-view photograph containing a circular reference sticker.
+Estimate cattle live weight (kg, lb, Maund, Stone, or Quintal) from a single side-view photograph containing a circular reference sticker.
 
 ## Pipeline Overview
 1. **Sticker detection & scaling (DIP):** HSV thresholding, contour circularity, and area-equivalent radius normalization.

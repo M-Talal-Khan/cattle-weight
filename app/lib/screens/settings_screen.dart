@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
@@ -57,66 +58,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final user = state.currentUser;
+    final unit = state.weightUnit;
     final themeLabel = switch (state.themeMode) {
-      ThemeMode.dark => 'Graphite Dark',
-      ThemeMode.light => 'Slate Light',
+      ThemeMode.light => 'Clean Light',
+      ThemeMode.dark => 'Warm Dark',
       ThemeMode.system => 'System Auto',
     };
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 28, 26, 48),
+      padding: const EdgeInsets.fromLTRB(30, 34, 30, 64),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
+            constraints: const BoxConstraints(maxWidth: 1200),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const FadeSlideIn(
                   child: HigPageHeader(
-                    eyebrow: 'Workspace & Calibration Preferences',
+                    eyebrow: 'Preferences',
                     title: 'Settings',
                     subtitle:
-                        'Customize glassmorphic theme, default reference marker diameter, and backend server endpoint.',
+                        'Choose your preferred livestock weight unit, appearance theme, default sticker size, and server address.',
                   ),
                 ),
-                // Summary Cards Row on Settings Page
+
+                // Top 4 Summary Cards
                 FadeSlideIn(
-                  delayMs: 60,
+                  delayMs: 50,
                   child: LayoutBuilder(
                     builder: (ctx, constraints) {
-                      final wide = constraints.maxWidth >= 700;
+                      final wide = constraints.maxWidth >= 740;
                       final cards = [
                         HigStatCard(
-                          icon: CupertinoIcons.person_fill,
+                          icon: CupertinoIcons.gauge,
                           tint: c.accent,
-                          label: 'Operator',
-                          value: user?.fullName.split(' ').first ?? 'Guest',
-                          caption: user?.email ?? 'Not signed in',
+                          label: 'Weight Unit',
+                          value: unit.symbol,
+                          caption: unit.fullName,
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.paintbrush_fill,
                           tint: c.indigo,
-                          label: 'Interface Theme',
+                          label: 'Appearance',
                           value: themeLabel,
-                          caption: 'Optical instrument UI',
+                          caption: 'Light or Warm Dark',
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.circle,
                           tint: c.amber,
-                          label: 'Default Disc',
+                          label: 'Default Sticker',
                           value: state.stickerDiameterCm.toStringAsFixed(1),
                           unit: 'cm',
-                          caption: 'Field ruler diameter',
+                          caption: 'Round marker diameter',
                         ),
                         HigStatCard(
-                          icon: CupertinoIcons.sparkles,
+                          icon: CupertinoIcons.person_fill,
                           tint: c.cyan,
-                          label: 'AI Backend',
-                          value: state.inferenceMode == 'real_models'
-                              ? 'Live AI'
-                              : 'Stub',
-                          caption: state.serverUrl,
+                          label: 'Account',
+                          value: user?.fullName.split(' ').first ?? 'Guest',
+                          caption: user?.email ?? state.serverUrl,
                         ),
                       ];
                       if (wide) {
@@ -125,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             for (var i = 0; i < cards.length; i++) ...[
                               Expanded(child: cards[i]),
                               if (i < cards.length - 1)
-                                const SizedBox(width: 14),
+                                const SizedBox(width: 18),
                             ],
                           ],
                         );
@@ -135,15 +136,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Row(
                             children: [
                               Expanded(child: cards[0]),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 14),
                               Expanded(child: cards[1]),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           Row(
                             children: [
                               Expanded(child: cards[2]),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 14),
                               Expanded(child: cards[3]),
                             ],
                           ),
@@ -152,55 +153,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 28),
+
+                // 1. Famous Livestock Weight Units
                 FadeSlideIn(
-                  delayMs: 110,
+                  delayMs: 90,
                   child: HigSection(
-                    header: 'Interface Appearance',
-                    padding: const EdgeInsets.all(16),
+                    header: 'Preferred Weight Unit',
+                    footer:
+                        'All dataset weights are stored in kilograms (kg) and automatically converted into your chosen unit everywhere in KiloMoo.',
+                    padding: const EdgeInsets.all(22),
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: WeightUnit.values.map((u) {
+                              final selected = u == unit;
+                              return MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: () => state.setWeightUnit(u),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? c.accent
+                                          : c.surfaceWell,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          u.fullName,
+                                          style: TextStyle(
+                                            color: selected
+                                                ? Colors.white
+                                                : c.label,
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '200 kg = ${u.formatKg(200.0)}',
+                                          style: TextStyle(
+                                            color: selected
+                                                ? Colors.white70
+                                                : c.secondaryLabel,
+                                            fontSize: 12.2,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.surfaceWell,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Active conversion: ${unit.conversionHint}  •  Example: 240.0 kg → ${unit.formatKg(240.0)}',
+                              style: TextStyle(
+                                color: c.secondaryLabel,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 26),
+
+                // 2. Appearance Theme
+                FadeSlideIn(
+                  delayMs: 120,
+                  child: HigSection(
+                    header: 'Appearance',
+                    padding: const EdgeInsets.all(18),
                     children: [
                       CupertinoSlidingSegmentedControl<ThemeMode>(
                         groupValue: state.themeMode,
                         thumbColor: c.accent,
-                        backgroundColor: c.tertiaryFill,
+                        backgroundColor: c.surfaceWell,
                         children: {
-                          ThemeMode.dark: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            child: Text(
-                              'Graphite Instrument (Dark)',
-                              style: TextStyle(
-                                color: state.themeMode == ThemeMode.dark
-                                    ? const Color(0xFF07111A)
-                                    : c.label,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
                           ThemeMode.light: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Text(
-                              'Editorial Slate (Light)',
+                              'Clean Light',
                               style: TextStyle(
                                 color: state.themeMode == ThemeMode.light
                                     ? Colors.white
                                     : c.label,
-                                fontSize: 13,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          ThemeMode.dark: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Text(
+                              'Warm Charcoal Dark',
+                              style: TextStyle(
+                                color: state.themeMode == ThemeMode.dark
+                                    ? Colors.white
+                                    : c.label,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                           ThemeMode.system: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Text(
                               'System Auto',
                               style: TextStyle(
                                 color: state.themeMode == ThemeMode.system
-                                    ? (c.isDark
-                                          ? const Color(0xFF07111A)
-                                          : Colors.white)
+                                    ? Colors.white
                                     : c.label,
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -213,14 +306,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 26),
+
+                // 3. Server & Default Sticker
                 FadeSlideIn(
                   delayMs: 150,
                   child: HigSection(
-                    header: 'Server Endpoint & Marker Defaults',
-                    padding: const EdgeInsets.all(18),
+                    header: 'Connection & Sticker Default',
+                    padding: const EdgeInsets.all(22),
                     footer:
-                        'Laptop Web: http://localhost:8000 • Android Wi-Fi: http://<laptop-IP>:8000 • Remote: Cloudflare Tunnel / HF Spaces URL.',
+                        'On Laptop Web: http://localhost:8000  •  On Phone over Wi-Fi: http://<your-laptop-IP>:8000',
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           TextField(
                             controller: _urlCtrl,
                             decoration: const InputDecoration(
-                              labelText: 'FastAPI Backend URL',
+                              labelText: 'Server URL',
                               prefixIcon: Icon(CupertinoIcons.globe, size: 18),
                             ),
                           ),
@@ -246,8 +341,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 18),
                           HigButton(
                             label: state.isLoading
-                                ? 'Pinging Server...'
-                                : 'Save & Test Live Connection',
+                                ? 'Checking Connection...'
+                                : 'Save & Test Connection',
                             icon: CupertinoIcons.antenna_radiowaves_left_right,
                             onPressed: state.isLoading ? null : _saveAndTest,
                           ),
@@ -257,28 +352,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 if (state.healthSummary != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   HigBanner(message: state.healthSummary!, isError: false),
                 ],
                 if (state.errorMessage != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   HigBanner(message: state.errorMessage!),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 26),
+
                 HigSection(
-                  header: 'Attribution & Session',
+                  header: 'Credits & Session',
                   children: [
                     HigRow(
                       icon: CupertinoIcons.doc_text,
                       iconTint: c.accent,
-                      title: 'Credits, Dataset & License (CC BY 4.0)',
+                      title: 'Credits & Dataset License',
                       subtitle:
-                          'Developer authorship, Acme AI Ltd. dataset source, and academic citation.',
+                          'Developer info, Acme AI Ltd. dataset source (CC BY 4.0), and citation.',
                       onTap: () => CreditsModal.show(context),
                     ),
                     HigRow(
                       icon: CupertinoIcons.square_arrow_right,
-                      title: 'Sign Out of Session',
+                      title: 'Sign Out',
                       destructive: true,
                       onTap: () => state.signOut(),
                     ),

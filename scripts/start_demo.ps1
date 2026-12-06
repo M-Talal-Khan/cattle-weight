@@ -1,4 +1,4 @@
-# One-Click Hybrid Local Launcher for Laptop Demo & Viva (Windows)
+﻿# One-Click Hybrid Local Launcher for Laptop Demo & Viva (Windows)
 # Starts PostgreSQL 16 in Docker + FastAPI (Real AI Models) natively in backend\.venv + Flutter Web in Chrome!
 #
 # Usage:
@@ -89,8 +89,11 @@ Write-Host 'Starting FastAPI Backend on http://localhost:8000 (loading YOLOv8 + 
 Write-Host "[2/3] Launching FastAPI Backend window on http://localhost:8000..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $BackendCmd
 
-# Print LAN IP for optional Android phone testing on same Wi-Fi
-$LanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1).IPAddress
+# Print Wi-Fi LAN IP for optional Android phone testing on same Wi-Fi
+$LanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'Wi-Fi' -and $_.IPAddress -notmatch '^169\.254\.' } | Select-Object -First 1).IPAddress
+if (-not $LanIp) {
+    $LanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1).IPAddress
+}
 Write-Host "`n[INFO] Laptop Web URL:   http://localhost:8000" -ForegroundColor Green
 if ($LanIp) {
     Write-Host "[INFO] Android Wi-Fi URL: http://${LanIp}:8000  (enter this in App Settings on phone)" -ForegroundColor Green

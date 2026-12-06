@@ -132,15 +132,15 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const AppLogo(size: 46),
-                      const SizedBox(height: 18),
+                      const AppLogo(size: 58),
+                      const SizedBox(height: 16),
                       Text(
-                        'CattleWeight',
+                        'KiloMoo',
                         style: TextStyle(
                           color: c.label,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.75,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -162,34 +162,36 @@ class _AuthScreenState extends State<AuthScreen> {
                             children: [
                               CupertinoSlidingSegmentedControl<bool>(
                                 groupValue: _isRegister,
-                                thumbColor: c.isDark
-                                    ? const Color(0xFF262A36)
-                                    : Colors.white,
-                                backgroundColor: c.tertiaryFill,
+                                thumbColor: c.accent,
+                                backgroundColor: c.surfaceWell,
                                 children: {
                                   false: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
+                                      vertical: 9,
                                     ),
                                     child: Text(
                                       'Sign In',
                                       style: TextStyle(
-                                        color: c.label,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                        color: !_isRegister
+                                            ? Colors.white
+                                            : c.label,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
                                   true: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
+                                      vertical: 9,
                                     ),
                                     child: Text(
                                       'Create Account',
                                       style: TextStyle(
-                                        color: c.label,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                        color: _isRegister
+                                            ? Colors.white
+                                            : c.label,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),

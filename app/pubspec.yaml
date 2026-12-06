@@ -63,6 +63,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/brand/kilomoo_logo.png
     - assets/hero/hero_bull_original.jpg
     - assets/hero/hero_bull_detected.jpg
 

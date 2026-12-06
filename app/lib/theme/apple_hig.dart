@@ -2,12 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Graphite Optical Instrument & Editorial Slate Design System.
-/// Engineered for scientific computer-vision & livestock biometry software:
-/// - Calibrated obsidian-graphite dark surfaces with distinct elevation tiers
-/// - Machined 1px hairlines and recessed telemetry wells
-/// - Restrained optical sky-cyan precision accent + ochre calibration marker tint
-/// - Zero green accents and zero generic AI-dashboard neon/purple gradients.
+/// KiloMoo Clean Editorial Light & Warm-Charcoal Dark Design System.
+/// Uses pure tonal surface elevation and soft natural shadows instead of
+/// boxy wireframe borders or glowing AI-dashboard gradients.
 class HigColors {
   const HigColors({
     required this.isDark,
@@ -49,6 +46,27 @@ class HigColors {
   final Color secondaryLabel;
   final Color tertiaryLabel;
 
+  List<BoxShadow> get cardShadow => isDark
+      ? const [
+          BoxShadow(
+            color: Color(0x36000000),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ]
+      : const [
+          BoxShadow(
+            color: Color(0x0B0F172A),
+            blurRadius: 28,
+            offset: Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Color(0x050F172A),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ];
+
   LinearGradient get primaryGradient => LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
@@ -58,46 +76,46 @@ class HigColors {
   LinearGradient get buttonGradient => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: isDark
-        ? [const Color(0xFFF8FAFC), const Color(0xFFE2E8F0)]
-        : [const Color(0xFF0F172A), const Color(0xFF1E293B)],
+    colors: [accent, accent],
   );
 
+  /// Warm Apple-Carbon / Studio Charcoal Dark Mode (zero cold navy, zero neon cyan).
   static const dark = HigColors(
     isDark: true,
-    canvas: Color(0xFF0A0D12),
-    surfaceWell: Color(0xFF0E1219),
-    card: Color(0xDD121721),
-    cardSolid: Color(0xFF131822),
-    cardElevated: Color(0xFF1A212E),
-    tertiaryFill: Color(0xFF171E2A),
-    separator: Color(0xFF232C3D),
-    borderHover: Color(0xFF394863),
-    accent: Color(0xFF38BDF8),
-    accentSubtle: Color(0x1C38BDF8),
-    indigo: Color(0xFF64748B),
-    cyan: Color(0xFF7DD3FC),
+    canvas: Color(0xFF141518),
+    surfaceWell: Color(0xFF191B1F),
+    card: Color(0xFF1F2228),
+    cardSolid: Color(0xFF1F2228),
+    cardElevated: Color(0xFF282C34),
+    tertiaryFill: Color(0xFF252830),
+    separator: Color(0xFF2C3039),
+    borderHover: Color(0xFF3E4451),
+    accent: Color(0xFF4F8EF7),
+    accentSubtle: Color(0x224F8EF7),
+    indigo: Color(0xFF8B93A4),
+    cyan: Color(0xFF60A5FA),
     amber: Color(0xFFF59E0B),
     red: Color(0xFFEF4444),
-    label: Color(0xFFF1F5F9),
-    secondaryLabel: Color(0xFF94A3B8),
-    tertiaryLabel: Color(0xFF64748B),
+    label: Color(0xFFF3F4F6),
+    secondaryLabel: Color(0xFFA6ADBA),
+    tertiaryLabel: Color(0xFF737B8B),
   );
 
+  /// Crisp Alabaster & Pure White Light Mode (Default).
   static const light = HigColors(
     isDark: false,
-    canvas: Color(0xFFF7F9FC),
-    surfaceWell: Color(0xFFF1F5F9),
-    card: Color(0xF7FFFFFF),
+    canvas: Color(0xFFF4F6FA),
+    surfaceWell: Color(0xFFEEF2F7),
+    card: Color(0xFFFFFFFF),
     cardSolid: Color(0xFFFFFFFF),
     cardElevated: Color(0xFFF8FAFC),
-    tertiaryFill: Color(0xFFEEF2F8),
-    separator: Color(0xFFE2E8F0),
-    borderHover: Color(0xFF94A3B8),
+    tertiaryFill: Color(0xFFEEF2F7),
+    separator: Color(0xFFE5E9F2),
+    borderHover: Color(0xFFCBD5E1),
     accent: Color(0xFF2563EB),
     accentSubtle: Color(0x142563EB),
     indigo: Color(0xFF475569),
-    cyan: Color(0xFF0284C7),
+    cyan: Color(0xFF2563EB),
     amber: Color(0xFFD97706),
     red: Color(0xFFDC2626),
     label: Color(0xFF0F172A),
@@ -110,13 +128,12 @@ class HigColors {
   }
 }
 
-/// Editorial + Technical Monospace Typography Helpers (`Inter` + `JetBrains Mono`).
 class HigTypography {
   static TextStyle mono({
     required Color color,
-    double fontSize = 11.5,
+    double fontSize = 12,
     FontWeight fontWeight = FontWeight.w600,
-    double letterSpacing = 0.4,
+    double letterSpacing = 0.2,
     double? height,
   }) {
     return GoogleFonts.jetBrainsMono(
@@ -131,8 +148,8 @@ class HigTypography {
 
   static TextStyle display({
     required Color color,
-    double fontSize = 48,
-    FontWeight fontWeight = FontWeight.w700,
+    double fontSize = 52,
+    FontWeight fontWeight = FontWeight.w800,
     double letterSpacing = -1.8,
     double height = 1.08,
   }) {
@@ -147,7 +164,7 @@ class HigTypography {
 
   static TextStyle heading({
     required Color color,
-    double fontSize = 24,
+    double fontSize = 26,
     FontWeight fontWeight = FontWeight.w700,
     double letterSpacing = -0.7,
     double height = 1.2,
@@ -171,7 +188,7 @@ class AppleHigTheme {
     final scheme = ColorScheme(
       brightness: c.isDark ? Brightness.dark : Brightness.light,
       primary: c.accent,
-      onPrimary: c.isDark ? const Color(0xFF08111B) : Colors.white,
+      onPrimary: Colors.white,
       secondary: c.indigo,
       onSecondary: Colors.white,
       tertiary: c.cyan,
@@ -207,8 +224,8 @@ class AppleHigTheme {
         centerTitle: false,
         titleTextStyle: GoogleFonts.inter(
           color: c.label,
-          fontSize: 16.5,
-          fontWeight: FontWeight.w600,
+          fontSize: 17.5,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.35,
         ),
       ),
@@ -217,44 +234,43 @@ class AppleHigTheme {
         fillColor: c.surfaceWell,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 14,
+          horizontal: 16,
+          vertical: 15,
         ),
-        hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14),
+        hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14.5),
         labelStyle: GoogleFonts.inter(
           color: c.secondaryLabel,
-          fontSize: 13.2,
+          fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
         prefixIconColor: c.secondaryLabel,
         suffixIconColor: c.secondaryLabel,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.separator, width: 1),
+          borderRadius: BorderRadius.circular(13),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.separator, width: 1),
+          borderRadius: BorderRadius.circular(13),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.accent, width: 1.4),
+          borderRadius: BorderRadius.circular(13),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.cardSolid,
+        elevation: 12,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: c.separator),
+          borderRadius: BorderRadius.circular(22),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.cardElevated,
-        contentTextStyle: GoogleFonts.inter(color: c.label, fontSize: 13.5),
+        contentTextStyle: GoogleFonts.inter(color: c.label, fontSize: 14),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(11),
-          side: BorderSide(color: c.separator),
+          borderRadius: BorderRadius.circular(13),
         ),
       ),
     );

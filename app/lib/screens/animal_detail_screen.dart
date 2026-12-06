@@ -47,21 +47,24 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
   }
 
   Future<void> _promptActualWeight(MeasurementRecord rec) async {
-    final ctrl = TextEditingController(
-      text: rec.actualKg?.toStringAsFixed(1) ?? '',
-    );
     final state = context.read<AppState>();
+    final unit = state.weightUnit;
+    final ctrl = TextEditingController(
+      text: rec.actualKg != null
+          ? unit.fromKg(rec.actualKg!).toStringAsFixed(unit.decimals)
+          : '',
+    );
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Record Scale Ground Truth'),
+        title: const Text('Record Scale Weight'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Actual Weighing-Scale Weight (kg)',
-            hintText: 'e.g. 185.0',
+          decoration: InputDecoration(
+            labelText: 'Actual Scale Weight (${unit.symbol})',
+            hintText: 'e.g. ${unit.fromKg(185.0).toStringAsFixed(unit.decimals)}',
           ),
         ),
         actions: [
@@ -80,7 +83,10 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     if (saved == true) {
       final val = double.tryParse(ctrl.text.trim());
       if (val != null && val > 0) {
-        await state.saveActualWeight(measurementId: rec.id, actualKg: val);
+        await state.saveActualWeight(
+          measurementId: rec.id,
+          actualKg: unit.toKg(val),
+        );
         await _load();
       }
     }
@@ -98,14 +104,24 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final state = context.watch<AppState>();
+    final unit = state.weightUnit;
     final animal = _detail;
     final records = animal?.measurements ?? const [];
-    final chronological = records.reversed.map((m) => m.predictedKg).toList();
+    final chronological = records.reversed
+        .map((m) => unit.fromKg(m.predictedKg))
+        .toList();
 
-    double? weightDelta;
+    double? weightDeltaUnit;
     if (records.length >= 2) {
-      weightDelta = records.first.predictedKg - records.last.predictedKg;
+      weightDeltaUnit = unit.fromKg(
+        records.first.predictedKg - records.last.predictedKg,
+      );
     }
+
+    final latestConverted = records.isNotEmpty
+        ? unit.fromKg(records.first.predictedKg)
+        : null;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -115,20 +131,20 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
           child: _loading
               ? const Center(child: CupertinoActivityIndicator(radius: 14))
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 44),
+                  padding: const EdgeInsets.fromLTRB(26, 18, 26, 52),
                   children: [
                     Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 920),
+                        constraints: const BoxConstraints(maxWidth: 1120),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             HigPageHeader(
-                              eyebrow: 'Individual Cattle Telemetry',
+                              eyebrow: 'Animal Profile',
                               title: animal?.tag ?? widget.initialTag,
                               subtitle: animal?.breed?.isNotEmpty == true
                                   ? 'Breed: ${animal!.breed}'
-                                  : 'Longitudinal growth & weight calibration log',
+                                  : 'Weight history in ${unit.fullName.toLowerCase()}',
                               trailing: HigButton(
                                 label: 'Weigh This Animal',
                                 icon: CupertinoIcons.viewfinder_circle_fill,
@@ -143,80 +159,83 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                     icon: CupertinoIcons.gauge,
                                     tint: c.accent,
                                     label: 'Latest Weight',
-                                    value: records.isNotEmpty
-                                        ? records.first.predictedKg
-                                              .toStringAsFixed(1)
+                                    value: latestConverted != null
+                                        ? latestConverted.toStringAsFixed(
+                                            unit.decimals,
+                                          )
                                         : '—',
-                                    numericValue: records.isNotEmpty
-                                        ? records.first.predictedKg
+                                    numericValue: latestConverted,
+                                    decimals: unit.decimals,
+                                    unit: latestConverted != null
+                                        ? unit.symbol
                                         : null,
-                                    decimals: 1,
-                                    unit: records.isNotEmpty ? 'kg' : null,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: HigStatCard(
                                     icon: CupertinoIcons.graph_circle_fill,
                                     tint: c.indigo,
-                                    label: 'Growth Delta',
-                                    value: weightDelta != null
-                                        ? '${weightDelta >= 0 ? '+' : ''}${weightDelta.toStringAsFixed(1)}'
+                                    label: 'Total Change',
+                                    value: weightDeltaUnit != null
+                                        ? '${weightDeltaUnit >= 0 ? '+' : ''}${weightDeltaUnit.toStringAsFixed(unit.decimals)}'
                                         : '—',
-                                    unit: weightDelta != null ? 'kg' : null,
+                                    unit: weightDeltaUnit != null
+                                        ? unit.symbol
+                                        : null,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: HigStatCard(
                                     icon: CupertinoIcons.layers_alt_fill,
                                     tint: c.cyan,
-                                    label: 'Logged Scans',
+                                    label: 'Saved Weighings',
                                     value: '${records.length}',
                                     numericValue: records.length.toDouble(),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 24),
                             HigSection(
-                              header: 'Weight Growth Curve (kg)',
-                              padding: const EdgeInsets.all(18),
+                              header: 'Weight Growth (${unit.symbol})',
+                              padding: const EdgeInsets.all(22),
                               children: [
                                 AnimatedWeightSplineChart(
                                   values: chronological,
-                                  height: 175,
+                                  height: 185,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 24),
                             if (records.isNotEmpty)
                               HigSection(
-                                header: 'Measurement Log (${records.length})',
+                                header: 'Weighing History (${records.length})',
                                 footer:
-                                    'Click any record to enter or update the physical weighing-scale weight (kg).',
+                                    'Tap any record to log or update an actual scale checkup weight (${unit.symbol}).',
                                 children: records.map((r) {
-                                  final diff = r.actualKg != null
+                                  final diffKg = r.actualKg != null
                                       ? (r.predictedKg - r.actualKg!).abs()
                                       : null;
                                   return HigRow(
                                     icon: CupertinoIcons.calendar,
                                     iconTint: c.indigo,
                                     title:
-                                        '${r.predictedKg.toStringAsFixed(1)} kg estimated',
+                                        '${unit.formatKg(r.predictedKg)} estimated',
                                     subtitle: [
                                       _fmtDate(r.createdAt),
                                       'Sticker ${r.stickerCm.toStringAsFixed(1)} cm',
                                       if (r.actualKg != null)
-                                        'Scale ${r.actualKg!.toStringAsFixed(1)} kg (±${diff!.toStringAsFixed(1)} kg)',
-                                    ].join(' • '),
+                                        'Scale ${unit.formatKg(r.actualKg!)} (±${unit.formatKg(diffKg!)})',
+                                    ].join('  •  '),
                                     trailing: Text(
                                       r.actualKg != null
-                                          ? 'Edit Scale kg'
-                                          : '+ Scale kg',
+                                          ? 'Edit Scale'
+                                          : '+ Add Scale',
                                       style: TextStyle(
-                                        color: c.cyan,
-                                        fontSize: 12.5,
+                                        color: c.accent,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),

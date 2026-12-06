@@ -29,21 +29,24 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _showOverlay = true;
-  late final TextEditingController _actualKgCtrl;
+  late final TextEditingController _actualCtrl;
   double? _savedActualKg;
 
   @override
   void initState() {
     super.initState();
     _savedActualKg = widget.initialActualKg;
-    _actualKgCtrl = TextEditingController(
-      text: widget.initialActualKg?.toStringAsFixed(1) ?? '',
+    final unit = context.read<AppState>().weightUnit;
+    _actualCtrl = TextEditingController(
+      text: widget.initialActualKg != null
+          ? unit.fromKg(widget.initialActualKg!).toStringAsFixed(unit.decimals)
+          : '',
     );
   }
 
   @override
   void dispose() {
-    _actualKgCtrl.dispose();
+    _actualCtrl.dispose();
     super.dispose();
   }
 
@@ -58,17 +61,19 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _saveActualWeight() async {
     final id = widget.result.measurementId;
-    final val = double.tryParse(_actualKgCtrl.text.trim());
+    final val = double.tryParse(_actualCtrl.text.trim());
     if (id == null || val == null || val <= 0) return;
 
-    final updated = await context.read<AppState>().saveActualWeight(
+    final state = context.read<AppState>();
+    final kgVal = state.weightUnit.toKg(val);
+    final updated = await state.saveActualWeight(
       measurementId: id,
-      actualKg: val,
+      actualKg: kgVal,
     );
     if (updated != null && mounted) {
       setState(() => _savedActualKg = updated.actualKg);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Actual scale weight recorded.')),
+        const SnackBar(content: Text('Actual scale weight saved.')),
       );
     }
   }
@@ -76,7 +81,11 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final state = context.watch<AppState>();
+    final unit = state.weightUnit;
     final r = widget.result;
+    final convertedWeight = unit.fromKg(r.weightKg);
+
     final overlayBytes = _decodeOverlay();
     final activeBytes = _showOverlay
         ? (overlayBytes ?? widget.originalBytes)
@@ -91,89 +100,85 @@ class _ResultScreenState extends State<ResultScreen> {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(title: const Text('AI Weight Analysis')),
+      appBar: AppBar(title: const Text('Weight Result')),
       body: AuroraBackground(
         child: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 48),
+            padding: const EdgeInsets.fromLTRB(26, 16, 26, 56),
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1240),
+                  constraints: const BoxConstraints(maxWidth: 1120),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Hero Glass Weight Card with Animated Count-Up
+                      // Hero Weight Display in Preferred Unit!
                       FadeSlideIn(
                         child: HigSection(
-                          glowColor: c.accent,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 32,
+                            horizontal: 30,
+                            vertical: 34,
                           ),
                           children: [
                             Column(
                               children: [
                                 Text(
-                                  'ESTIMATED WEIGHT • ${r.modelVersion.toUpperCase()}',
+                                  'Estimated Cattle Weight',
                                   style: TextStyle(
-                                    color: c.secondaryLabel,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.8,
+                                    color: c.accent,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
                                 TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0, end: r.weightKg),
+                                  tween: Tween(begin: 0, end: convertedWeight),
                                   duration: const Duration(milliseconds: 850),
                                   curve: Curves.easeOutCubic,
                                   builder: (_, val, _) => RichText(
                                     text: TextSpan(
                                       children: [
                                         TextSpan(
-                                          text: val.toStringAsFixed(1),
+                                          text: val.toStringAsFixed(
+                                            unit.decimals,
+                                          ),
                                           style: TextStyle(
                                             color: c.label,
-                                            fontSize: 58,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: 60,
+                                            fontWeight: FontWeight.w800,
                                             letterSpacing: -2.0,
                                           ),
                                         ),
                                         TextSpan(
-                                          text: ' kg',
+                                          text: ' ${unit.symbol}',
                                           style: TextStyle(
                                             color: c.secondaryLabel,
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w600,
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                                if (_savedActualKg != null && diffKg != null) ...[
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 6,
+                                if (unit != WeightUnit.kg) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '(${r.weightKg.toStringAsFixed(1)} kg)',
+                                    style: TextStyle(
+                                      color: c.secondaryLabel,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: c.cyan.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: c.cyan.withValues(alpha: 0.4),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'Scale Ground Truth: ${_savedActualKg!.toStringAsFixed(1)} kg  •  Delta: ±${diffKg.toStringAsFixed(1)} kg',
-                                      style: TextStyle(
-                                        color: c.cyan,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
+                                  ),
+                                ],
+                                if (_savedActualKg != null &&
+                                    diffKg != null) ...[
+                                  const SizedBox(height: 12),
+                                  MonoTag(
+                                    text:
+                                        'Scale Weight: ${unit.formatKg(_savedActualKg!)}  •  Difference: ±${unit.formatKg(diffKg)}',
+                                    tint: c.accent,
                                   ),
                                 ],
                               ],
@@ -181,9 +186,9 @@ class _ResultScreenState extends State<ResultScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 22),
 
-                      // Summary Cards Strip
+                      // Summary Strip
                       FadeSlideIn(
                         delayMs: 60,
                         child: Row(
@@ -192,74 +197,75 @@ class _ResultScreenState extends State<ResultScreen> {
                               child: HigStatCard(
                                 icon: CupertinoIcons.scope,
                                 tint: c.amber,
-                                label: 'Sticker Radius',
-                                value: r.sticker.radiusPx.toStringAsFixed(1),
+                                label: 'Sticker Detected',
+                                value:
+                                    (r.sticker.radiusPx * 2).toStringAsFixed(0),
                                 unit: 'px',
-                                caption:
-                                    'Scale ${r.sticker.scaleFactor.toStringAsFixed(2)}×',
+                                caption: 'Locked on side',
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 16),
                             Expanded(
                               child: HigStatCard(
                                 icon: CupertinoIcons.timer,
                                 tint: c.indigo,
-                                label: 'Total Inference',
-                                value: '${r.totalLatencyMs}',
-                                unit: 'ms',
-                                caption: '6-stage CV pipeline',
+                                label: 'Processing Time',
+                                value: (r.totalLatencyMs / 1000.0)
+                                    .toStringAsFixed(1),
+                                unit: 's',
+                                caption: 'Total calculation',
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 16),
                             Expanded(
                               child: HigStatCard(
-                                icon: CupertinoIcons.cube_box_fill,
-                                tint: c.cyan,
-                                label: 'Model Bundle',
-                                value: r.modelVersion,
-                                caption: 'NMI + LASSO',
+                                icon: CupertinoIcons.gauge,
+                                tint: c.accent,
+                                label: 'Display Unit',
+                                value: unit.symbol,
+                                caption: unit.fullName,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 24),
 
-                      // AI Overlay vs Original Viewer
+                      // Overlay vs Original Photo Toggle
                       if (activeBytes != null) ...[
                         if (widget.originalBytes != null &&
                             overlayBytes != null) ...[
                           CupertinoSlidingSegmentedControl<bool>(
                             groupValue: _showOverlay,
                             thumbColor: c.accent,
-                            backgroundColor: c.tertiaryFill,
+                            backgroundColor: c.surfaceWell,
                             children: {
                               true: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
+                                  vertical: 10,
                                 ),
                                 child: Text(
-                                  'AI Skeleton & Silhouette Overlay',
+                                  'Detected Outline & Points',
                                   style: TextStyle(
                                     color: _showOverlay
                                         ? Colors.white
                                         : c.label,
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                               false: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
+                                  vertical: 10,
                                 ),
                                 child: Text(
-                                  'Original Photograph',
+                                  'Original Photo',
                                   style: TextStyle(
                                     color: !_showOverlay
                                         ? Colors.white
                                         : c.label,
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -269,15 +275,15 @@ class _ResultScreenState extends State<ResultScreen> {
                               if (v != null) setState(() => _showOverlay = v);
                             },
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                         ],
                         HigSection(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(16),
                           footer:
-                              'Blue silhouette = YOLOv8-seg mask • Ring = verified reference disc • Magenta skeleton = 9 anatomical landmarks.',
+                              'Blue outline shows the detected body shape • Circle marks the reference sticker • Connected dots show body measurement points.',
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
                                   maxHeight: 440,
@@ -290,33 +296,36 @@ class _ResultScreenState extends State<ResultScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 24),
                       ],
 
-                      // Ground-Truth Scale Weight Logger
+                      // Optional Physical Scale Weight Logger
                       if (r.measurementId != null) ...[
                         HigSection(
-                          header: 'Record Physical Scale Weight (Optional)',
-                          padding: const EdgeInsets.all(18),
+                          header:
+                              'Log Actual Scale Weight (${unit.symbol}, Optional)',
+                          padding: const EdgeInsets.all(20),
                           children: [
                             Row(
                               children: [
                                 Expanded(
                                   child: TextField(
-                                    controller: _actualKgCtrl,
+                                    controller: _actualCtrl,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                           decimal: true,
                                         ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Actual Scale Weight (kg)',
-                                      hintText: 'e.g. 169.0',
+                                    decoration: InputDecoration(
+                                      labelText:
+                                          'Actual Scale Weight (${unit.symbol})',
+                                      hintText:
+                                          'e.g. ${unit.fromKg(170.0).toStringAsFixed(unit.decimals)}',
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 HigButton(
-                                  label: 'Save Scale kg',
+                                  label: 'Save',
                                   expand: false,
                                   onPressed: _saveActualWeight,
                                 ),
@@ -324,21 +333,20 @@ class _ResultScreenState extends State<ResultScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 24),
                       ],
 
-                      // Animated Stage Latency Breakdown
+                      // Step Timing Breakdown
                       HigSection(
-                        header:
-                            'Pipeline Execution Telemetry (${r.totalLatencyMs} ms)',
-                        padding: const EdgeInsets.all(18),
+                        header: 'Step-by-Step Timing',
+                        padding: const EdgeInsets.all(20),
                         children: [
                           Column(
                             children: [
                               for (final entry in r.timingMs.entries)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 7,
+                                    vertical: 8,
                                   ),
                                   child: _LatencyBarRow(
                                     label: _stageLabel(entry.key),
@@ -363,12 +371,12 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String _stageLabel(String key) {
     return switch (key) {
-      'segmentation' => 'YOLOv8-seg Cow Silhouette',
-      'sticker' => 'Classical DIP Sticker Scale',
-      'pose' => 'YOLOv8-pose 9 Keypoints',
-      'depth' => 'Apple Depth Pro 3D Point Cloud',
-      'features' => '102 Shape & Pose Descriptors',
-      'regression' => 'NMI + LASSO Weight Regression',
+      'segmentation' => 'Body Outline Detection',
+      'sticker' => 'Round Sticker Scale Check',
+      'pose' => 'Body Measurement Points',
+      'depth' => '3D Shape Estimation',
+      'features' => 'Body Proportions',
+      'regression' => 'Final Weight Calculation',
       _ => key,
     };
   }
@@ -398,15 +406,15 @@ class _LatencyBarRow extends StatelessWidget {
               label,
               style: TextStyle(
                 color: c.label,
-                fontSize: 13.5,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
             Text(
               '$ms ms',
               style: TextStyle(
-                color: c.cyan,
-                fontSize: 13,
+                color: c.accent,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -417,7 +425,7 @@ class _LatencyBarRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(99),
           child: Container(
             height: 7,
-            color: c.tertiaryFill,
+            color: c.surfaceWell,
             alignment: Alignment.centerLeft,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: fraction.clamp(0.03, 1.0)),
@@ -425,9 +433,7 @@ class _LatencyBarRow extends StatelessWidget {
               curve: Curves.easeOutCubic,
               builder: (_, val, _) => FractionallySizedBox(
                 widthFactor: val,
-                child: Container(
-                  decoration: BoxDecoration(gradient: c.primaryGradient),
-                ),
+                child: Container(color: c.accent),
               ),
             ),
           ),

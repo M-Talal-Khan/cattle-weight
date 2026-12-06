@@ -34,7 +34,7 @@ class CattleWeightApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return MaterialApp(
-      title: 'CattleWeight — Vision Scale',
+      title: 'KiloMoo — Smart Cattle Scale',
       debugShowCheckedModeBanner: false,
       theme: AppleHigTheme.light(),
       darkTheme: AppleHigTheme.dark(),
@@ -148,9 +148,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                     curve: Curves.easeOutCubic,
                     width: railWidth,
                     decoration: BoxDecoration(
-                      color: c.isDark
-                          ? Colors.white.withValues(alpha: 0.035)
-                          : Colors.white.withValues(alpha: 0.80),
+                      color: c.cardSolid,
                       border: Border(
                         right: BorderSide(color: c.separator, width: 1.0),
                       ),
@@ -215,7 +213,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             const SizedBox(height: 24),
                             _SidebarItem(
                               icon: CupertinoIcons.square_grid_2x2_fill,
-                              label: 'Herd Overview',
+                              label: 'My Herd',
                               collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 0,
                               onTap: () => setState(() => _tabIndex = 0),
@@ -308,53 +306,49 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                 onPressed: state.signOut,
                               ),
                             ] else ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.tertiaryFill,
-                                  borderRadius: BorderRadius.circular(11),
-                                  border: Border.all(color: c.separator),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
-                                        color: c.accent,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Expanded(
-                                      child: Text(
-                                        state.inferenceMode == 'real_models'
-                                            ? 'AI Models Ready'
-                                            : 'Demo Stub Mode',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: c.secondaryLabel,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceWell,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: c.accent,
+                                          shape: BoxShape.circle,
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (state.currentUser != null) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  padding: const EdgeInsets.all(11),
-                                  decoration: BoxDecoration(
-                                    color: c.tertiaryFill,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: c.separator),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Text(
+                                          'Unit: ${state.weightUnit.symbol}  •  ${state.inferenceMode == 'real_models' ? 'Ready' : 'Demo'}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: c.secondaryLabel,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                                if (state.currentUser != null) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.all(11),
+                                    decoration: BoxDecoration(
+                                      color: c.surfaceWell,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                   child: Row(
                                     children: [
                                       Container(

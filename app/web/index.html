@@ -6,42 +6,41 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="CattleWeight — AI & Computer Vision Precision Livestock Weight Estimation from a Single Calibrated Side Photograph.">
-  <meta name="theme-color" content="#070B14">
+  <meta name="description" content="KiloMoo — Weigh cattle from a single side photo in kilograms, pounds, maunds, or stones.">
+  <meta name="theme-color" content="#F7F9FC">
 
   <!-- Open Graph / Social Meta Tags -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="CattleWeight — Precision Vision Livestock Scale">
-  <meta property="og:description" content="Estimate cattle weight accurately from a single side photograph using classical DIP, YOLOv8 segmentation & pose, and 3D monocular depth.">
+  <meta property="og:title" content="KiloMoo — Smart Photo Cattle Scale">
+  <meta property="og:description" content="Estimate cattle weight from a single side photo with a 20 cm round sticker.">
   <meta property="og:image" content="icons/Icon-512.png">
 
   <!-- Twitter Card Meta Tags -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CattleWeight — Precision Vision Livestock Scale">
-  <meta name="twitter:description" content="Single-photo AI cattle weight estimation with 2-step reference sticker verification.">
+  <meta name="twitter:title" content="KiloMoo — Smart Photo Cattle Scale">
+  <meta name="twitter:description" content="Weigh cattle from a single photograph — fast, gentle, and accurate.">
   <meta name="twitter:image" content="icons/Icon-512.png">
 
   <!-- iOS & Mobile Meta -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="CattleWeight">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KiloMoo">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="manifest" href="manifest.json">
 
-  <!-- Inter Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <title>CattleWeight — Precision Vision Scale</title>
+  <title>KiloMoo — Smart Photo Cattle Scale</title>
   <style>
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #070B14;
+      background: #F7F9FC;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       overflow: hidden;
     }
@@ -52,48 +51,46 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 20% 20%, rgba(99,102,241,0.22), transparent 45%),
-                  radial-gradient(circle at 80% 75%, rgba(139,92,246,0.18), transparent 45%),
-                  #070B14;
-      color: #F8FAFC;
-      transition: opacity 0.4s ease;
+      background: #F7F9FC;
+      color: #0F172A;
+      transition: opacity 0.35s ease;
       z-index: 9999;
     }
-    .boot-ring {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.10);
-      border-top-color: #6366F1;
-      border-right-color: #38BDF8;
-      animation: spin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
-      margin-bottom: 16px;
+    .boot-logo {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      margin-bottom: 14px;
+      animation: pulse 1.3s ease-in-out infinite;
     }
     .boot-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
     }
     .boot-sub {
-      font-size: 12.5px;
-      color: #94A3B8;
+      font-size: 13.5px;
+      color: #64748B;
       margin-top: 4px;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.88; }
+    }
   </style>
 </head>
 <body>
-  <main id="boot-loader" role="status" aria-label="Loading CattleWeight application">
-    <div class="boot-ring"></div>
-    <div class="boot-title">CattleWeight</div>
-    <div class="boot-sub">Initializing Precision Vision Studio...</div>
+  <main id="boot-loader" role="status" aria-label="Loading KiloMoo">
+    <img src="icons/Icon-192.png" alt="KiloMoo logo" class="boot-logo" />
+    <div class="boot-title">KiloMoo</div>
+    <div class="boot-sub">Loading Smart Cattle Scale...</div>
   </main>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('boot-loader');
       if (el) {
         el.style.opacity = '0';
-        setTimeout(function () { el.remove(); }, 400);
+        setTimeout(function () { el.remove(); }, 350);
       }
     });
   </script>

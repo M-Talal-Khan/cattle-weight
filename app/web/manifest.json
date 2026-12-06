@@ -1,11 +1,11 @@
 {
-    "name": "cattleweight",
-    "short_name": "cattleweight",
+    "name": "KiloMoo — Smart Cattle Scale",
+    "short_name": "KiloMoo",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7F9FC",
+    "theme_color": "#2563EB",
+    "description": "Weigh cattle from a single side photo in kg, lbs, maunds, or stones.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

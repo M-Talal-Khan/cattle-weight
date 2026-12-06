@@ -27,6 +27,7 @@ backend/uploads/
 sample_images/*.jpg
 sample_images/*.jpeg
 sample_images/*.png
+*.jfif
 *.pt
 *.pth
 *.onnx

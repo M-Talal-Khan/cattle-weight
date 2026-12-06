@@ -9,11 +9,13 @@ class AppState extends ChangeNotifier {
   static const _keyServerUrl = 'server_url';
   static const _keyStickerCm = 'sticker_diameter_cm_v2';
   static const _keyThemeMode = 'theme_mode_v2';
+  static const _keyWeightUnit = 'preferred_weight_unit';
   static const _keyAuthToken = 'auth_token';
 
   String _serverUrl = defaultServerUrl();
   double _stickerDiameterCm = 20.0;
   ThemeMode _themeMode = ThemeMode.light;
+  WeightUnit _weightUnit = WeightUnit.kg;
   String? _authToken;
   UserProfile? _currentUser;
   bool _initialized = false;
@@ -54,6 +56,9 @@ class AppState extends ChangeNotifier {
   String get serverUrl => _serverUrl;
   double get stickerDiameterCm => _stickerDiameterCm;
   ThemeMode get themeMode => _themeMode;
+  WeightUnit get weightUnit => _weightUnit;
+
+  String formatWeight(double kg) => _weightUnit.formatKg(kg);
 
   bool get isLoading => _isLoading;
   String? get loadingLabel => _loadingLabel;
@@ -147,6 +152,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
     _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 20.0;
+    _weightUnit = WeightUnit.fromKey(prefs.getString(_keyWeightUnit));
     _authToken = prefs.getString(_keyAuthToken);
     final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
     _themeMode = switch (savedTheme) {
@@ -186,6 +192,13 @@ class AppState extends ChangeNotifier {
       ThemeMode.light => 'light',
     };
     await prefs.setString(_keyThemeMode, raw);
+  }
+
+  Future<void> setWeightUnit(WeightUnit unit) async {
+    _weightUnit = unit;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyWeightUnit, unit.key);
   }
 
   Future<void> saveSettings({
