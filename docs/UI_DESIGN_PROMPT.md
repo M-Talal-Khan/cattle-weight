@@ -1,29 +1,102 @@
-# Master UI & Frontend Design Prompt Reference (KiloMoo)
+# Master UI & Frontend Design Prompt Reference (KiloMoo Edition)
 
-> **Purpose:** Reusable master prompt & design-system specification capturing the exact UI/UX architecture of **KiloMoo** — clean borderless tonal cards, dual **Clean Light** & **Warm Charcoal Dark** themes, friendly human copy on main pages, interactive before/after photo slider, filterable bounded batch queue, and automatic multi-unit conversion.
+> **Purpose:** Complete, copy-pasteable master prompt and design-engineering specification capturing every visual, typographic, layout, interaction, and UX decision perfected in **KiloMoo** — ready to reuse as a blueprint in future Web, SaaS, AI, and Flutter applications.
 
 ---
 
 ## Copy-Pasteable Master Frontend Prompt
 
 ```markdown
-### Master UI & Product Design Specification
+### Master UI/UX & Product Design Engineering Specification
 
-1. **Human-Centered Copy & Information Hierarchy:**
-   - Use plain, friendly, everyday language on the Landing page, Dashboard, Studio, and Settings (e.g., "Photo Queue", "Needs Check", "Waiting in line", "Three Easy Steps").
-   - Keep deep academic equations, ML acronyms, and benchmark tables strictly inside the dedicated **About** page so casual users never feel overwhelmed while examiners still have full technical depth.
+Approach this interface as a senior product designer and design engineer. Build a calm, spacious, human-friendly commercial software product — NOT a generic AI-generated dark dashboard.
 
-2. **Borderless Tonal Surfaces (No AI Wireframe Outlines):**
-   - **Never** wrap every card in glowing 1px borders, neon top bars, or robotic `01 // MODULE` labels.
-   - Define hierarchy via **tonal surface contrast + soft natural elevation shadows**:
-     - **Clean Light Mode (Default):** Canvas `#F4F6FA`, Recessed Wells `#EEF2F7`, Pure White Cards `#FFFFFF` (`BoxShadow: 0 8px 28px rgba(15,23,42,0.045)`), Primary Ink `#0F172A`, Secondary `#475569`, Accent `#2563EB`.
-     - **Warm Charcoal Dark Mode:** Canvas `#141518`, Recessed Wells `#191B1F`, Solid Cards `#1F2228` (`BoxShadow: 0 8px 24px rgba(0,0,0,0.22)`), Hover/Elevated `#282C34`, Primary Ink `#F3F4F6`, Secondary `#A6ADBA`, Studio Blue Accent `#4F8EF7`.
+---
 
-3. **Hero & Asymmetric Bento Layout:**
-   - Pair a clear value proposition and 2-button CTA hierarchy on the left with a real **Before / After Draggable Image Comparison Slider** on the right (real photograph vs. real model segmentation & marker overlay).
-   - Use spacious `1320px` containers, `24–28px` gutters, `30px` card padding, and generous `80–92px` vertical breathing room between sections.
+#### 1. Copywriting & Information Architecture (Everyday Clarity First)
+- **Plain, Human Language on Main Screens:** Use warm, everyday, self-explanatory wording across the Home/Landing page, Dashboard, Studio/Workspace, Guide, and Settings (e.g., *"Weigh Your Cattle From a Single Photo"*, *"Three Easy Steps"*, *"Photo Queue"*, *"Needs Check"*, *"Waiting in line"*, *"Calculating weight…"*).
+- **Zero Jargon Overload on Entry Pages:** Never dump mathematical equations, neural-network layer names, or internal engineering terms (like *"Asynchronous FIFO Pipeline"* or *"Monocular ViT Back-Projection"*) onto the main landing page or primary user workflow.
+- **Research & Technical Depth on Demand (`About` Page Only):** House all deep methodology, mathematical formulas, 6-stage pipeline inspectors, feature breakdowns, and benchmark comparisons inside a dedicated, multi-section **About** monograph so casual users stay comfortable while technical reviewers have complete rigor.
 
-4. **Filterable Bounded Photo Queue & Live Recalculation:**
-   - Keep multi-upload queues inside a bounded `450px` scrollable container with live filter pills (`All`, `Needs Check`, `Working`, `Done`) so queuing 10–50 items never elongates the webpage.
-   - Allow per-photo parameter switching (`4.4 cm` ↔ `20.0 cm` ↔ custom) directly in memory without re-uploading, and convert metric `kg` predictions automatically into the user's preferred unit (`kg`, `lb`, `Maund / 40 kg`, `st`, `q`).
+---
+
+#### 2. Borderless Tonal Surface System (Eliminate "AI-Generated" Card Outlines)
+- **Anti-Cliché Rules:**
+  - **NO** boxy `1px` wireframe borders around every card and inner container.
+  - **NO** glowing neon top-border accent lines, rainbow purple-pink-cyan text gradients, or robotic `01 // ALL_CAPS_SLASH` card headers.
+  - **NO** decorative dead buttons — every interactive element must perform a real action.
+- **Define Hierarchy via Tonal Surface Elevation & Soft Natural Shadows:**
+  - **Clean Light Mode (Default Theme):**
+    - Base Canvas: `#F4F6FA` (soft cool alabaster)
+    - Recessed Wells / Inputs: `#EEF2F7` (borderless filled inputs; `1.5px` `#2563EB` focus ring only when focused)
+    - Primary Cards: `#FFFFFF` with `20px–22px` radius and dual soft ambient shadow (`0 8px 28px rgba(15, 23, 42, 0.045)`, `0 2px 6px rgba(15, 23, 42, 0.02)`)
+    - Hover / Elevated Surface: `#F8FAFC`
+    - Subtle List Divider (inside grouped lists only): `#E5E9F2`
+    - Typography Ink: Primary `#0F172A`, Secondary `#475569`, Muted `#64748B`
+    - Primary Action Accent: `#2563EB` (Royal Blue) · Marker/Attention: `#D97706` (Warm Amber) · Destructive: `#DC2626`
+  - **Warm Charcoal Dark Mode (Refined Studio Dark — Never Cold Pitch-Navy):**
+    - Base Canvas: `#141518` (warm matte carbon-charcoal)
+    - Recessed Wells / Inputs: `#191B1F`
+    - Primary Cards: `#1F2228` (solid velvety surface with `0 8px 24px rgba(0, 0, 0, 0.22)` depth shadow — never washed-out translucent wireframe glass)
+    - Hover / Active Surface: `#282C34`
+    - Subtle List Divider: `#2C3039`
+    - Typography Ink: Primary `#F3F4F6`, Secondary `#A6ADBA`, Muted `#737B8B`
+    - Primary Action Accent: `#4F8EF7` (Calm Studio Blue — never harsh neon cyan) · Attention: `#F59E0B` · Destructive: `#EF4444`
+
+---
+
+#### 3. Generous Typography & Anti-Congestion Spacing
+- **Primary Font (`Inter`):**
+  - Hero Headline: `52px–56px` desktop / `40px` mobile, weight `800`, tracking `-1.8px`, line-height `1.08`.
+  - Page Titles: `36px`, weight `800`, tracking `-1.1px`, subtitle `16.5px` (`height: 1.56`).
+  - Section Headings: `30px–32px`, weight `700–800`.
+  - Card Titles: `21px–22px`, weight `700`; Card Body / Subtitles: `15.5px–16.5px` (`height: 1.58–1.62`) — avoid tiny, cramped `11px–12px` body text.
+  - KPI Stat Values: `27px–30px`, weight `800` with `tabular-nums` (`FontFeature.tabularFigures()`) so animated counters never jitter.
+  - Buttons: `48px–52px` height, `15px` label (`w600`), `13px` border radius, `22px` horizontal padding.
+- **Technical Monospace (`JetBrains Mono`):** Reserve strictly for mathematical formulas and benchmark numbers inside the **About** page.
+- **Breathing Room & Viewport Utilization:**
+  - Use wide responsive containers (`maxWidth: 1320px–1360px`, horizontal padding `clamp(20px, 4.5vw, 56px)`) so large displays don't leave huge empty margins, while keeping text paragraphs constrained to readable `570px–760px` line lengths.
+  - Maintain `24px–28px` grid gutters, `30px` card padding, and `80px–92px` vertical spacing between major page sections.
+
+---
+
+#### 4. Subtle Interactive Spiderweb / Particle Network Background
+- Render ~88 micro-particles drifting gently around normalized home anchors across the canvas.
+- Draw subtle geometric triangulation/spiderweb links between nearby nodes (`distance < 148px`, resting opacity `~0.14`, gently energizing near pointer motion).
+- Apply smooth spring-damper cursor repulsion (`radius ≈ 165px`) so particles push away and rebound naturally.
+- **Crucial:** Never draw an opaque or glowing blob circle stuck to the mouse cursor itself.
+
+---
+
+#### 5. Page Architecture & Asymmetric Bento Layouts
+1. **Public Entry Flow (`Home` → `About` → `Auth`):**
+   - **Sticky Top Navbar:** Custom brand mark + wordmark on left; `Home`, `About`, `Credits` (opens attribution modal), `Sign In`, and `Get Started` on right (collapsing secondary links cleanly below `680px`).
+   - **6:6 Split Hero:** Left side holds a soft pill tag, bold headline, plain-language value proposition, prominent primary CTA (`Start Weighing Now`) + understated secondary button (`Learn More`), and a 3-stat strip. Right side features an interactive **Before / After Real Photo Comparison Slider** (`AspectRatio 4:3`, smooth intro sweep on first load, tactile `< >` circular handle, `Original Photo` vs `AI Silhouette & Sticker` chips).
+   - **Asymmetric Bento Section Below Hero:** Varied proportions (`7:5` tall 3-step guide + unequal vertical stack on row 1; inverted `5:7` split on row 2; `12-col` full-width CTA banner on row 3). Reflows cleanly to 2-column pairs on tablets and a single-column stack on mobile.
+2. **8-Section Interactive `About` Monograph:**
+   - **Navigation:** Use a **centered sticky top horizontal section-jump pill bar** (`01`–`08`) pinned cleanly above the scroll view — **never** place a floating secondary index box on the left side that clashes with page alignment or the app sidebar.
+   - **Sections:** (01) Introduction, (02) Motivation + interactive slider simulator, (03) 3-Pillar Methodology, (04) Interactive 6-Stage Pipeline stepper, (05) Feature Engineering with expandable details, (06) Evaluation + interactive regime tabs, (07) 3-Layer Tech Stack, (08) Dedicated understated Developer section + expandable/modal external dataset & paper license attribution (`CC BY 4.0`, with 1-click clipboard copy).
+3. **Adaptive Authenticated Shell:**
+   - **Desktop (`>= 860px`):** Collapsible left sidebar (`256px` expanded ↔ `76px` icon-only rail with tooltips), live badge count on the active queue route, current unit status pill, user profile card, and a **direct `Sign Out` button right at the bottom of the left sidebar** (in both expanded and collapsed modes).
+   - **Mobile (`< 860px`):** Clean bottom navigation bar.
+   - **Anti-Congestion Workspace Rule:** Top every workspace with 4 clickable summary KPI cards + an `Options` modal button rather than stacking tall parameter forms inline above the main stage.
+
+---
+
+#### 6. Bounded Filterable Batch Queue, Live In-Memory Editing & Multi-Unit Conversion
+- **Non-Blocking Sequential Batch Queue:**
+  - Pair an `8-col` **Active Photo Stage** on the left with a `4-col` **Photo Queue** card on the right.
+  - Wrap the queue list in a **bounded scrollable viewport (`maxHeight: 450px` + scrollbar)** so uploading 10–50 items stays compact and **never elongates the webpage**.
+  - Include live **Queue Filter Pills** at the top of the queue: `All (N)`, `Needs Check (N)`, `Working (N)`, and `Done (N)`.
+  - Run fast pre-checks (`~0.4s`) immediately; dispatch heavy background jobs **strictly one-at-a-time sequentially** so queued items never sit on open HTTP receive timeouts.
+- **Live In-Memory Parameter Switching (Zero Re-Upload):**
+  - Provide inline quick-chips (`4.4 cm` | `20.0 cm` | `Other size…`) directly on queued, awaiting-check, completed, and retry items so changing calibration size recalculates in memory without re-uploading the file.
+- **Automatic Unit Conversion:**
+  - Store canonical metric values (`kg`) in the database/API, and let users select famous regional & international units in **Settings** (`Kilograms (kg)`, `Pounds (lb)`, `Maunds / Mann (40 kg)`, `Stones (st)`, `Quintals (100 kg)`), converting all predictions, charts, averages, and inputs automatically across the UI.
+
+---
+
+#### 7. Authentication, Charts & Brand Asset Polish
+- **Auth Screen:** Centered `420px` card with `← Back`, `Sign In | Create Account` segmented toggle, show/hide password eye buttons, a 4-bar live `PasswordStrengthMeter` (`8+ chars`, `Uppercase`, `Number`, `Symbol`), and a collapsible `Server URL` connection tester for mobile Wi-Fi setup.
+- **Custom Brand Assets:** Remove exterior white backgrounds from custom logos via corner flood-fill (preserving enclosed white shapes inside dark outlines) to generate crisp transparent RGBA marks (`512×512`), Web favicons/PWA maskable icons, HTML boot-loader branding, and Android `mipmap-*` launcher icons.
 ```
