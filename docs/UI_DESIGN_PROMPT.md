@@ -14,7 +14,7 @@ Approach this interface as a senior product designer and design engineer. Build 
 ---
 
 #### 1. Copywriting & Information Architecture (Everyday Clarity First)
-- **Plain, Human Language on Main Screens:** Use warm, everyday, self-explanatory wording across the Home/Landing page, Dashboard, Studio/Workspace, Guide, and Settings (e.g., *"Weigh Your Cattle From a Single Photo"*, *"Three Easy Steps"*, *"Photo Queue"*, *"Needs Check"*, *"Waiting in line"*, *"Calculating weight…"*).
+- **Plain, Human Language on Main Screens:** Use warm, everyday, self-explanatory wording across the Home/Landing page, Dashboard, Studio/Workspace, Guide, and Settings (e.g., *"Three Easy Steps"*, *"Upload Queue"*, *"Needs Check"*, *"Waiting in line"*, *"Processing…"* — adapted naturally to `<PROJECT_DOMAIN>`).
 - **Zero Jargon Overload on Entry Pages:** Never dump mathematical equations, neural-network layer names, or internal engineering terms (like *"Asynchronous FIFO Pipeline"* or *"Monocular ViT Back-Projection"*) onto the main landing page or primary user workflow.
 - **Research & Technical Depth on Demand (`About` Page Only):** House all deep methodology, mathematical formulas, 6-stage pipeline inspectors, feature breakdowns, and benchmark comparisons inside a dedicated, multi-section **About** monograph so casual users stay comfortable while technical reviewers have complete rigor.
 
@@ -71,7 +71,7 @@ Approach this interface as a senior product designer and design engineer. Build 
 #### 5. Page Architecture & Asymmetric Bento Layouts
 1. **Public Entry Flow (`Home` → `About` → `Auth`):**
    - **Sticky Top Navbar:** Custom brand mark + wordmark on left; `Home`, `About`, `Credits` (opens attribution modal), `Sign In`, and `Get Started` on right (collapsing secondary links cleanly below `680px`).
-   - **6:6 Split Hero:** Left side holds a soft pill tag, bold headline, plain-language value proposition, prominent primary CTA (`Start Weighing Now`) + understated secondary button (`Learn More`), and a 3-stat strip. Right side features an interactive **Before / After Real Photo Comparison Slider** (`AspectRatio 4:3`, smooth intro sweep on first load, tactile `< >` circular handle, `Original Photo` vs `AI Silhouette & Sticker` chips).
+   - **6:6 Split Hero:** Left side holds a soft pill tag, bold headline, plain-language value proposition, prominent primary CTA (`Get Started` / `Launch Studio`) + understated secondary button (`Learn More`), and a 3-stat strip. Right side features an interactive **Before / After Real Visual Comparison Slider** (or interactive product preview matching `<PROJECT_DOMAIN>`, `AspectRatio 4:3`, smooth intro sweep on first load, tactile `< >` circular handle, `Original` vs `Processed / AI Output` chips).
    - **Asymmetric Bento Section Below Hero:** Varied proportions (`7:5` tall 3-step guide + unequal vertical stack on row 1; inverted `5:7` split on row 2; `12-col` full-width CTA banner on row 3). Reflows cleanly to 2-column pairs on tablets and a single-column stack on mobile.
 2. **8-Section Interactive `About` Monograph:**
    - **Navigation:** Use a **centered sticky top horizontal section-jump pill bar** (`01`–`08`) pinned cleanly above the scroll view — **never** place a floating secondary index box on the left side that clashes with page alignment or the app sidebar.
@@ -83,16 +83,16 @@ Approach this interface as a senior product designer and design engineer. Build 
 
 ---
 
-#### 6. Bounded Filterable Batch Queue, Live In-Memory Editing & Multi-Unit Conversion
-- **Non-Blocking Sequential Batch Queue:**
-  - Pair an `8-col` **Active Photo Stage** on the left with a `4-col` **Photo Queue** card on the right.
+#### 6. Bounded Filterable Batch Queue, Live In-Memory Editing & Unit/Format Conversion
+- **Non-Blocking Sequential Batch Queue (for AI / Media / Processing Apps):**
+  - Pair an `8-col` **Active Stage** on the left with a `4-col` **Queue** card on the right.
   - Wrap the queue list in a **bounded scrollable viewport (`maxHeight: 450px` + scrollbar)** so uploading 10–50 items stays compact and **never elongates the webpage**.
   - Include live **Queue Filter Pills** at the top of the queue: `All (N)`, `Needs Check (N)`, `Working (N)`, and `Done (N)`.
-  - Run fast pre-checks (`~0.4s`) immediately; dispatch heavy background jobs **strictly one-at-a-time sequentially** so queued items never sit on open HTTP receive timeouts.
+  - Run fast pre-checks (`< 0.5s`) immediately; dispatch heavy background jobs **strictly one-at-a-time sequentially** so queued items never sit on open HTTP receive timeouts.
 - **Live In-Memory Parameter Switching (Zero Re-Upload):**
-  - Provide inline quick-chips (`4.4 cm` | `20.0 cm` | `Other size…`) directly on queued, awaiting-check, completed, and retry items so changing calibration size recalculates in memory without re-uploading the file.
-- **Automatic Unit Conversion:**
-  - Store canonical metric values (`kg`) in the database/API, and let users select famous regional & international units in **Settings** (`Kilograms (kg)`, `Pounds (lb)`, `Maunds / Mann (40 kg)`, `Stones (st)`, `Quintals (100 kg)`), converting all predictions, charts, averages, and inputs automatically across the UI.
+  - Provide inline quick-chips for key item settings directly on queued, awaiting-check, completed, and retry items so changing a parameter recalculates in memory without forcing the user to re-upload the file.
+- **Automatic Unit / Format Conversion (where applicable):**
+  - Store canonical base values in the database/API, and let users select their preferred regional or international display units/formats in **Settings**, converting all outputs, charts, averages, and inputs automatically across the UI.
 
 ---
 
