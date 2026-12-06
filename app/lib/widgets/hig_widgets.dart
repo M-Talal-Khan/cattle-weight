@@ -182,17 +182,6 @@ class _ParticleFieldPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, glowPaint);
 
     final ptr = pointer;
-    if (ptr != null) {
-      final halo = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            colors.accent.withValues(alpha: colors.isDark ? 0.11 : 0.07),
-            colors.accent.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: ptr, radius: 190));
-      canvas.drawCircle(ptr, 190, halo);
-    }
-
     final baseDotColor = colors.isDark
         ? const Color(0xFFE2E8F0)
         : const Color(0xFF334155);
@@ -536,6 +525,7 @@ class HigStatCard extends StatefulWidget {
     this.decimals = 0,
     this.unit,
     this.caption,
+    this.onTap,
   });
 
   final IconData icon;
@@ -546,6 +536,7 @@ class HigStatCard extends StatefulWidget {
   final int decimals;
   final String? unit;
   final String? caption;
+  final VoidCallback? onTap;
 
   @override
   State<HigStatCard> createState() => _HigStatCardState();
@@ -558,9 +549,14 @@ class _HigStatCardState extends State<HigStatCard> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
         child: ClipRRect(
@@ -661,6 +657,7 @@ class _HigStatCardState extends State<HigStatCard> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

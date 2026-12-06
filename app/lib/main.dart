@@ -31,7 +31,7 @@ class CattleWeightApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return MaterialApp(
-      title: 'CattleWeight — AI Vision Scale',
+      title: 'CattleWeight — Vision Scale',
       debugShowCheckedModeBanner: false,
       theme: AppleHigTheme.light(),
       darkTheme: AppleHigTheme.dark(),
@@ -39,7 +39,7 @@ class CattleWeightApp extends StatelessWidget {
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
+              duration: const Duration(milliseconds: 300),
               child: state.isAuthenticated
                   ? const AdaptiveNavigationShell(key: ValueKey('shell'))
                   : const AuthScreen(key: ValueKey('auth')),
@@ -59,7 +59,7 @@ class _SplashScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppLogo(size: 62),
+              AppLogo(size: 56),
               SizedBox(height: 18),
               CupertinoActivityIndicator(radius: 13),
             ],
@@ -81,6 +81,7 @@ class AdaptiveNavigationShell extends StatefulWidget {
 class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
   int _tabIndex = 0;
   int? _preselectedAnimalId;
+  bool _sidebarCollapsed = false;
 
   void _openWeighTab({int? preselectedAnimalId}) {
     setState(() {
@@ -109,13 +110,14 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
     ];
 
     final pageSwitcher = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 260),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       child: pages[_tabIndex],
     );
 
     if (isDesktop) {
+      final railWidth = _sidebarCollapsed ? 76.0 : 256.0;
       return Scaffold(
         body: AuroraBackground(
           child: Row(
@@ -123,30 +125,80 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
               ClipRect(
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: Container(
-                    width: 272,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    width: railWidth,
                     decoration: BoxDecoration(
                       color: c.isDark
-                          ? Colors.white.withValues(alpha: 0.04)
-                          : Colors.white.withValues(alpha: 0.78),
+                          ? Colors.white.withValues(alpha: 0.035)
+                          : Colors.white.withValues(alpha: 0.80),
                       border: Border(
                         right: BorderSide(color: c.separator, width: 1.0),
                       ),
                     ),
                     child: SafeArea(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
+                        padding: EdgeInsets.fromLTRB(
+                          _sidebarCollapsed ? 12 : 16,
+                          20,
+                          _sidebarCollapsed ? 12 : 16,
+                          16,
+                        ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          crossAxisAlignment: _sidebarCollapsed
+                              ? CrossAxisAlignment.center
+                              : CrossAxisAlignment.stretch,
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 6),
-                              child: AppLogo(size: 40, showWordmark: true),
-                            ),
-                            const SizedBox(height: 30),
+                            // Header with Logo + Collapse Toggle
+                            if (_sidebarCollapsed)
+                              Column(
+                                children: [
+                                  const AppLogo(size: 36),
+                                  const SizedBox(height: 12),
+                                  IconButton(
+                                    tooltip: 'Expand sidebar',
+                                    icon: Icon(
+                                      CupertinoIcons.sidebar_left,
+                                      size: 18,
+                                      color: c.secondaryLabel,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _sidebarCollapsed = false,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: AppLogo(
+                                        size: 36,
+                                        showWordmark: true,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Collapse sidebar',
+                                    icon: Icon(
+                                      CupertinoIcons.sidebar_left,
+                                      size: 18,
+                                      color: c.secondaryLabel,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _sidebarCollapsed = true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            const SizedBox(height: 24),
                             _SidebarItem(
                               icon: CupertinoIcons.square_grid_2x2_fill,
                               label: 'Herd Overview',
+                              collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 0,
                               onTap: () => setState(() => _tabIndex = 0),
                             ),
@@ -154,6 +206,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             _SidebarItem(
                               icon: CupertinoIcons.viewfinder_circle_fill,
                               label: 'Weigh Cattle',
+                              collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 1,
                               onTap: () => setState(() => _tabIndex = 1),
                             ),
@@ -161,6 +214,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             _SidebarItem(
                               icon: CupertinoIcons.circle_grid_hex_fill,
                               label: 'Sticker Guide',
+                              collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 2,
                               onTap: () => setState(() => _tabIndex = 2),
                             ),
@@ -168,113 +222,162 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                             _SidebarItem(
                               icon: CupertinoIcons.slider_horizontal_3,
                               label: 'Settings',
+                              collapsed: _sidebarCollapsed,
                               selected: _tabIndex == 3,
                               onTap: () => setState(() => _tabIndex = 3),
                             ),
                             const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.tertiaryFill,
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(color: c.separator),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: c.accent,
-                                      shape: BoxShape.circle,
-                                    ),
+                            if (_sidebarCollapsed) ...[
+                              Tooltip(
+                                message: state.inferenceMode == 'real_models'
+                                    ? 'AI Models Ready'
+                                    : 'Demo Stub Mode',
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: c.accent,
+                                    shape: BoxShape.circle,
                                   ),
-                                  const SizedBox(width: 9),
-                                  Expanded(
-                                    child: Text(
-                                      state.inferenceMode == 'real_models'
-                                          ? 'AI Models Ready'
-                                          : 'Demo Stub Mode',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: c.secondaryLabel,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (state.currentUser != null) ...[
+                                const SizedBox(height: 14),
+                                Tooltip(
+                                  message:
+                                      '${state.currentUser!.fullName} (${state.currentUser!.email})',
+                                  child: Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: c.tertiaryFill,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: c.separator),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        state.currentUser!.fullName.isNotEmpty
+                                            ? state.currentUser!.fullName[0]
+                                                  .toUpperCase()
+                                            : 'U',
+                                        style: TextStyle(
+                                          color: c.label,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            if (state.currentUser != null) ...[
-                              const SizedBox(height: 10),
+                                ),
+                              ],
+                            ] else ...[
                               Container(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                                 decoration: BoxDecoration(
                                   color: c.tertiaryFill,
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(11),
                                   border: Border.all(color: c.separator),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
-                                      width: 32,
-                                      height: 32,
+                                      width: 7,
+                                      height: 7,
                                       decoration: BoxDecoration(
-                                        color: c.isDark
-                                            ? Colors.white12
-                                            : const Color(0xFFE2E8F0),
+                                        color: c.accent,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Center(
-                                        child: Text(
-                                          state.currentUser!.fullName.isNotEmpty
-                                              ? state.currentUser!.fullName[0]
-                                                    .toUpperCase()
-                                              : 'U',
-                                          style: TextStyle(
-                                            color: c.label,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
                                     ),
-                                    const SizedBox(width: 10),
+                                    const SizedBox(width: 9),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            state.currentUser!.fullName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: c.label,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          Text(
-                                            state.currentUser!.email,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: c.secondaryLabel,
-                                              fontSize: 11.2,
-                                            ),
-                                          ),
-                                        ],
+                                      child: Text(
+                                        state.inferenceMode == 'real_models'
+                                            ? 'AI Models Ready'
+                                            : 'Demo Stub Mode',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
+                              if (state.currentUser != null) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: c.tertiaryFill,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: c.separator),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          color: c.isDark
+                                              ? Colors.white12
+                                              : const Color(0xFFE2E8F0),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            state
+                                                    .currentUser!
+                                                    .fullName
+                                                    .isNotEmpty
+                                                ? state.currentUser!.fullName[0]
+                                                      .toUpperCase()
+                                                : 'U',
+                                            style: TextStyle(
+                                              color: c.label,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              state.currentUser!.fullName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: c.label,
+                                                fontSize: 12.8,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              state.currentUser!.email,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: c.secondaryLabel,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ],
                         ),
@@ -306,7 +409,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
               type: BottomNavigationBarType.fixed,
               backgroundColor: Colors.transparent,
               elevation: 0,
-              selectedItemColor: c.isDark ? c.cyan : c.accent,
+              selectedItemColor: c.label,
               unselectedItemColor: c.secondaryLabel,
               selectedFontSize: 11.5,
               unselectedFontSize: 11.5,
@@ -344,12 +447,14 @@ class _SidebarItem extends StatefulWidget {
   const _SidebarItem({
     required this.icon,
     required this.label,
+    required this.collapsed,
     required this.selected,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final bool collapsed;
   final bool selected;
   final VoidCallback onTap;
 
@@ -363,48 +468,62 @@ class _SidebarItemState extends State<_SidebarItem> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    return MouseRegion(
+    final item = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          duration: const Duration(milliseconds: 160),
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.collapsed ? 0 : 13,
+            vertical: 10.5,
+          ),
           decoration: BoxDecoration(
             color: widget.selected
                 ? (c.isDark ? Colors.white12 : const Color(0xFFE8ECF4))
                 : (_hovered ? c.tertiaryFill : Colors.transparent),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Row(
-            children: [
-              Icon(
-                widget.icon,
-                size: 17,
-                color: widget.selected ? c.label : c.secondaryLabel,
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+          child: widget.collapsed
+              ? Center(
+                  child: Icon(
+                    widget.icon,
+                    size: 19,
                     color: widget.selected ? c.label : c.secondaryLabel,
-                    fontSize: 13.8,
-                    fontWeight: widget.selected
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                    letterSpacing: -0.15,
                   ),
+                )
+              : Row(
+                  children: [
+                    Icon(
+                      widget.icon,
+                      size: 17,
+                      color: widget.selected ? c.label : c.secondaryLabel,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.selected ? c.label : c.secondaryLabel,
+                          fontSize: 13.8,
+                          fontWeight: widget.selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          letterSpacing: -0.15,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
+
+    if (!widget.collapsed) return item;
+    return Tooltip(message: widget.label, child: item);
   }
 }
