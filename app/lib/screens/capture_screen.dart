@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -343,27 +344,39 @@ class _CaptureScreenState extends State<CaptureScreen> {
       children: [
         if (state.sampleImages.isNotEmpty) ...[
           HigSection(
-            header: 'Instant Test Samples — Click Any Cow to Test Live!',
-            padding: const EdgeInsets.all(16),
-            glowColor: c.cyan,
+            header:
+                'Unseen Dataset Test Cows (${state.sampleImages.length} available — scroll & click to test)',
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             footer:
-                'No local photo handy? Click a sample cow above to run Step 1 ("Calculating dimensions...") immediately!',
+                'Click any test cow to load it with its ground-truth kg and run Step 1 ("Calculating dimensions...") automatically.',
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: state.sampleImages
-                    .map(
-                      (item) => _SampleCowCard(
+              SizedBox(
+                height: 82,
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                    },
+                  ),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: state.sampleImages.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, idx) {
+                      final item = state.sampleImages[idx];
+                      return _SampleCowCard(
                         item: item,
                         imageUrl:
                             '${state.serverUrl}/api/v1/samples/${item.filename}',
                         onTap: state.isLoading
                             ? null
                             : () => _selectSample(item),
-                      ),
-                    )
-                    .toList(),
+                      );
+                    },
+                  ),
+                ),
               ),
             ],
           ),
