@@ -7,13 +7,13 @@ import '../services/api_client.dart';
 
 class AppState extends ChangeNotifier {
   static const _keyServerUrl = 'server_url';
-  static const _keyStickerCm = 'sticker_diameter_cm';
-  static const _keyThemeMode = 'theme_mode';
+  static const _keyStickerCm = 'sticker_diameter_cm_v2';
+  static const _keyThemeMode = 'theme_mode_v2';
   static const _keyAuthToken = 'auth_token';
 
   String _serverUrl = defaultServerUrl();
-  double _stickerDiameterCm = 10.0;
-  ThemeMode _themeMode = ThemeMode.dark;
+  double _stickerDiameterCm = 20.0;
+  ThemeMode _themeMode = ThemeMode.light;
   String? _authToken;
   UserProfile? _currentUser;
   bool _initialized = false;
@@ -146,13 +146,13 @@ class AppState extends ChangeNotifier {
   Future<void> loadSettings({bool fetchRemote = true}) async {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
-    _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 10.0;
+    _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 20.0;
     _authToken = prefs.getString(_keyAuthToken);
-    final savedTheme = prefs.getString(_keyThemeMode) ?? 'dark';
+    final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
     _themeMode = switch (savedTheme) {
-      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
       'system' => ThemeMode.system,
-      _ => ThemeMode.dark,
+      _ => ThemeMode.light,
     };
 
     if (fetchRemote) {

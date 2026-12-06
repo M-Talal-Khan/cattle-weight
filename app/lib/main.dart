@@ -297,6 +297,16 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   ),
                                 ),
                               ],
+                              const SizedBox(height: 10),
+                              IconButton(
+                                tooltip: 'Sign Out',
+                                icon: Icon(
+                                  CupertinoIcons.square_arrow_right,
+                                  size: 19,
+                                  color: c.red,
+                                ),
+                                onPressed: state.signOut,
+                              ),
                             ] else ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -405,6 +415,15 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   ),
                                 ),
                               ],
+                              const SizedBox(height: 10),
+                              _SidebarItem(
+                                icon: CupertinoIcons.square_arrow_right,
+                                label: 'Sign Out',
+                                collapsed: false,
+                                selected: false,
+                                destructive: true,
+                                onTap: state.signOut,
+                              ),
                             ],
                           ],
                         ),
@@ -482,6 +501,7 @@ class _SidebarItem extends StatefulWidget {
     this.badgeCount = 0,
     required this.collapsed,
     required this.selected,
+    this.destructive = false,
     required this.onTap,
   });
 
@@ -490,6 +510,7 @@ class _SidebarItem extends StatefulWidget {
   final int badgeCount;
   final bool collapsed;
   final bool selected;
+  final bool destructive;
   final VoidCallback onTap;
 
   @override
@@ -502,6 +523,9 @@ class _SidebarItemState extends State<_SidebarItem> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final fgColor = widget.destructive
+        ? c.red
+        : (widget.selected ? c.label : c.secondaryLabel);
     final item = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -511,40 +535,42 @@ class _SidebarItemState extends State<_SidebarItem> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: EdgeInsets.symmetric(
-            horizontal: widget.collapsed ? 0 : 13,
-            vertical: 10.5,
+            horizontal: widget.collapsed ? 0 : 14,
+            vertical: 12,
           ),
           decoration: BoxDecoration(
-            color: widget.selected
-                ? (c.isDark ? Colors.white12 : const Color(0xFFE8ECF4))
-                : (_hovered ? c.tertiaryFill : Colors.transparent),
-            borderRadius: BorderRadius.circular(10),
+            color: widget.destructive
+                ? (_hovered ? c.red.withValues(alpha: 0.10) : Colors.transparent)
+                : (widget.selected
+                      ? (c.isDark ? Colors.white12 : const Color(0xFFE8ECF4))
+                      : (_hovered ? c.tertiaryFill : Colors.transparent)),
+            borderRadius: BorderRadius.circular(11),
           ),
           child: widget.collapsed
               ? Center(
                   child: Icon(
                     widget.icon,
-                    size: 19,
-                    color: widget.selected ? c.label : c.secondaryLabel,
+                    size: 20,
+                    color: fgColor,
                   ),
                 )
               : Row(
                   children: [
                     Icon(
                       widget.icon,
-                      size: 17,
-                      color: widget.selected ? c.label : c.secondaryLabel,
+                      size: 18,
+                      color: fgColor,
                     ),
-                    const SizedBox(width: 11),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         widget.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: widget.selected ? c.label : c.secondaryLabel,
-                          fontSize: 13.8,
-                          fontWeight: widget.selected
+                          color: fgColor,
+                          fontSize: 15,
+                          fontWeight: (widget.selected || widget.destructive)
                               ? FontWeight.w600
                               : FontWeight.w500,
                           letterSpacing: -0.15,

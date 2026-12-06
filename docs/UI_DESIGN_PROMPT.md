@@ -11,15 +11,8 @@
 
 1. **Design Language & Color System:**
    - Reject generic AI-dashboard aesthetics: NO purple/pink/cyan rainbow text gradients, NO glowing neon cards, NO decorative dead buttons, and NO green accents.
-   - **Graphite Instrument Dark Palette (Default):**
-     - Base Canvas: `#0A0D12`
-     - Recessed Telemetry / Formula Wells: `#0E1219`
-     - Primary Smoked-Graphite Surfaces: `rgba(18, 23, 33, 0.87)` (`#DD121721`) over `16px` backdrop blur
-     - Solid Modals: `#131822` · Elevated/Active Cards: `#1A212E`
-     - Hairline Borders: `1px solid #232C3D` · Hover Border: `#394863`
-     - Typography Ink: Primary `#F1F5F9`, Secondary `#94A3B8`, Muted `#64748B`
-     - Restrained Precision Accent: `#38BDF8` (Optical Sky-Cyan) · Physical Reference Marker Tint: `#F59E0B` (Ochre) · Error: `#EF4444`
-   - **Editorial Slate Light Palette:** Canvas `#F4F6FA`, Wells `#EBEEF5`, Surfaces `#FFFFFF`, Hairline `#DCE2EE`, Primary `#0F172A`, Accent `#0284C7`.
+   - **Editorial Slate Light Palette (Default):** Canvas `#F7F9FC`, Wells `#F1F5F9`, Surfaces `#FFFFFF` (+ soft `24px` architectural elevation shadow), Hairline `#E2E8F0`, Primary `#0F172A`, Secondary `#475569`, Precision Accent `#2563EB`.
+   - **Graphite Instrument Dark Palette (Optional):** Base Canvas `#0A0D12`, Wells `#0E1219`, Surfaces `#DD121721`, Hairline `#232C3D`, Primary `#F1F5F9`, Accent `#38BDF8`.
 
 2. **Typography (`Inter` + `JetBrains Mono`):**
    - **Display & Editorial Copy (`Inter`):** `54px` hero display (`-2.0` letter-spacing, `1.06` line-height), `24–30px` section titles (`-0.75` to `-0.95` tracking), and `610–740px` max measure body paragraphs (`height: 1.55–1.60`).

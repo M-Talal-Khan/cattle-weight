@@ -297,10 +297,10 @@ class MonoTag extends StatelessWidget {
     final c = HigColors.of(context);
     final fg = tint ?? c.secondaryLabel;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
       decoration: BoxDecoration(
         color: tint != null ? tint!.withValues(alpha: 0.10) : c.surfaceWell,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: tint != null ? tint!.withValues(alpha: 0.28) : c.separator,
         ),
@@ -310,14 +310,14 @@ class MonoTag extends StatelessWidget {
         children: [
           if (dotColor != null) ...[
             Container(
-              width: 6,
-              height: 6,
+              width: 6.5,
+              height: 6.5,
               decoration: BoxDecoration(
                 color: dotColor,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 7),
+            const SizedBox(width: 8),
           ],
           Flexible(
             child: Text(
@@ -326,9 +326,9 @@ class MonoTag extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: HigTypography.mono(
                 color: fg,
-                fontSize: 10.8,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.55,
+                letterSpacing: 0.45,
               ),
             ),
           ),
@@ -357,15 +357,15 @@ class HigPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 32),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.end,
-        runSpacing: 14,
-        spacing: 20,
+        runSpacing: 16,
+        spacing: 24,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: const BoxConstraints(maxWidth: 740),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -374,11 +374,11 @@ class HigPageHeader extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 8,
+                        width: 10,
                         height: 2,
                         color: c.accent,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 9),
                       Flexible(
                         child: Text(
                           eyebrow!.toUpperCase(),
@@ -386,33 +386,33 @@ class HigPageHeader extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: HigTypography.mono(
                             color: c.accent,
-                            fontSize: 11,
-                            letterSpacing: 0.9,
+                            fontSize: 12,
+                            letterSpacing: 0.85,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                 ],
                 Text(
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 30,
+                    fontSize: 36,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.95,
+                    letterSpacing: -1.1,
                     height: 1.14,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 10),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 14.5,
-                      height: 1.48,
+                      fontSize: 16.5,
+                      height: 1.56,
                     ),
                   ),
                 ],
@@ -555,16 +555,16 @@ class HigRow extends StatelessWidget {
     final fg = destructive ? c.red : c.label;
 
     final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 17),
       child: Row(
         children: [
           if (icon != null) ...[
             Icon(
               icon,
-              size: 18,
+              size: 20,
               color: destructive ? c.red : (iconTint ?? c.secondaryLabel),
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 14),
           ],
           Expanded(
             child: Column(
@@ -574,19 +574,19 @@ class HigRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 14.5,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 12.6,
-                      height: 1.38,
+                      fontSize: 14,
+                      height: 1.45,
                     ),
                   ),
                 ],
@@ -663,10 +663,10 @@ class _HigStatCardState extends State<HigStatCard> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
               child: Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   color: c.card,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: _hovered ? c.borderHover : c.separator,
                   ),
@@ -683,15 +683,15 @@ class _HigStatCardState extends State<HigStatCard> {
                             overflow: TextOverflow.ellipsis,
                             style: HigTypography.mono(
                               color: c.tertiaryLabel,
-                              fontSize: 10.5,
+                              fontSize: 11.5,
                               letterSpacing: 0.65,
                             ),
                           ),
                         ),
-                        Icon(widget.icon, size: 14, color: widget.tint),
+                        Icon(widget.icon, size: 16, color: widget.tint),
                       ],
                     ),
-                    const SizedBox(height: 11),
+                    const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
@@ -711,9 +711,9 @@ class _HigStatCardState extends State<HigStatCard> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: c.label,
-                                      fontSize: 26,
+                                      fontSize: 30,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.9,
+                                      letterSpacing: -1.0,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
@@ -726,9 +726,9 @@ class _HigStatCardState extends State<HigStatCard> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: c.label,
-                                    fontSize: 23,
+                                    fontSize: 27,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.7,
+                                    letterSpacing: -0.8,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
@@ -736,26 +736,26 @@ class _HigStatCardState extends State<HigStatCard> {
                                 ),
                         ),
                         if (widget.unit != null) ...[
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 6),
                           Text(
                             widget.unit!,
                             style: HigTypography.mono(
                               color: c.secondaryLabel,
-                              fontSize: 12,
+                              fontSize: 13.5,
                             ),
                           ),
                         ],
                       ],
                     ),
                     if (widget.caption != null) ...[
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 6),
                       Text(
                         widget.caption!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: c.secondaryLabel,
-                          fontSize: 11.8,
+                          fontSize: 13.2,
                         ),
                       ),
                     ],
@@ -782,7 +782,7 @@ class HigButton extends StatefulWidget {
     this.destructive = false,
     this.accentFill = false,
     this.expand = true,
-    this.height = 45,
+    this.height = 48,
   });
 
   final String label;
@@ -856,10 +856,10 @@ class _HigButtonState extends State<HigButton> {
             duration: const Duration(milliseconds: 150),
             height: widget.height,
             width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               border: border,
             ),
             child: Row(
@@ -867,8 +867,8 @@ class _HigButtonState extends State<HigButton> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 15.5, color: fg),
-                  const SizedBox(width: 8),
+                  Icon(widget.icon, size: 17, color: fg),
+                  const SizedBox(width: 9),
                 ],
                 Flexible(
                   child: Text(
@@ -877,15 +877,15 @@ class _HigButtonState extends State<HigButton> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: fg,
-                      fontSize: 13.8,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.15,
                     ),
                   ),
                 ),
                 if (widget.trailingIcon != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(widget.trailingIcon, size: 15, color: fg),
+                  const SizedBox(width: 9),
+                  Icon(widget.trailingIcon, size: 16, color: fg),
                 ],
               ],
             ),
@@ -1257,7 +1257,7 @@ class BentoTile extends StatefulWidget {
     this.subtitle,
     this.trailing,
     required this.child,
-    this.padding = const EdgeInsets.all(24),
+    this.padding = const EdgeInsets.all(30),
     this.accentTopRule = false,
     this.recessed = false,
     this.onTap,
@@ -1302,100 +1302,114 @@ class _BentoTileState extends State<BentoTile> {
             (_hovered && widget.onTap != null) ? -2 : 0,
             0,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: widget.recessed ? c.surfaceWell : c.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _hovered ? c.borderHover : c.separator,
-                    width: 1.0,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.accentTopRule)
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              c.accent.withValues(alpha: 0.85),
-                              c.accent.withValues(alpha: 0.0),
-                            ],
-                          ),
-                        ),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: c.isDark
+                  ? null
+                  : const [
+                      BoxShadow(
+                        color: Color(0x0A0F172A),
+                        blurRadius: 24,
+                        offset: Offset(0, 8),
                       ),
-                    Padding(
-                      padding: widget.padding,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (effectiveEyebrow != null ||
-                              widget.title != null ||
-                              widget.trailing != null) ...[
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (effectiveEyebrow != null) ...[
-                                        Text(
-                                          effectiveEyebrow.toUpperCase(),
-                                          style: HigTypography.mono(
-                                            color: widget.monoIndex != null
-                                                ? c.accent
-                                                : c.tertiaryLabel,
-                                            fontSize: 10.6,
-                                            letterSpacing: 0.85,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                      ],
-                                      if (widget.title != null)
-                                        Text(
-                                          widget.title!,
-                                          style: TextStyle(
-                                            color: c.label,
-                                            fontSize: 18.5,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -0.45,
-                                            height: 1.22,
-                                          ),
-                                        ),
-                                      if (widget.subtitle != null) ...[
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          widget.subtitle!,
-                                          style: TextStyle(
-                                            color: c.secondaryLabel,
-                                            fontSize: 13.5,
-                                            height: 1.48,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                ?widget.trailing,
+                    ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: widget.recessed ? c.surfaceWell : c.card,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _hovered ? c.borderHover : c.separator,
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.accentTopRule)
+                        Container(
+                          height: 2.5,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                c.accent.withValues(alpha: 0.85),
+                                c.accent.withValues(alpha: 0.0),
                               ],
                             ),
-                            const SizedBox(height: 18),
+                          ),
+                        ),
+                      Padding(
+                        padding: widget.padding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (effectiveEyebrow != null ||
+                                widget.title != null ||
+                                widget.trailing != null) ...[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (effectiveEyebrow != null) ...[
+                                          Text(
+                                            effectiveEyebrow.toUpperCase(),
+                                            style: HigTypography.mono(
+                                              color: widget.monoIndex != null
+                                                  ? c.accent
+                                                  : c.tertiaryLabel,
+                                              fontSize: 11.8,
+                                              letterSpacing: 0.8,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                        ],
+                                        if (widget.title != null)
+                                          Text(
+                                            widget.title!,
+                                            style: TextStyle(
+                                              color: c.label,
+                                              fontSize: 21.5,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -0.5,
+                                              height: 1.24,
+                                            ),
+                                          ),
+                                        if (widget.subtitle != null) ...[
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            widget.subtitle!,
+                                            style: TextStyle(
+                                              color: c.secondaryLabel,
+                                              fontSize: 15.4,
+                                              height: 1.58,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  ?widget.trailing,
+                                ],
+                              ),
+                              const SizedBox(height: 22),
+                            ],
+                            widget.child,
                           ],
-                          widget.child,
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,7 @@ const _kSections = <_MonographSectionMeta>[
   _MonographSectionMeta('02', 'Motivation'),
   _MonographSectionMeta('03', 'Methodology'),
   _MonographSectionMeta('04', 'CV Pipeline'),
-  _MonographSectionMeta('05', 'Features (102)'),
+  _MonographSectionMeta('05', 'Features'),
   _MonographSectionMeta('06', 'Evaluation'),
   _MonographSectionMeta('07', 'Tech Stack'),
   _MonographSectionMeta('08', 'Developer & Credits'),
@@ -179,7 +180,7 @@ class _AboutScreenState extends State<AboutScreen> {
       final box = ctx.findRenderObject();
       if (box is RenderBox && box.hasSize) {
         final offset = box.localToGlobal(Offset.zero).dy;
-        final dist = (offset - 160.0).abs();
+        final dist = (offset - 180.0).abs();
         if (dist < bestDist) {
           bestDist = dist;
           bestIdx = i;
@@ -199,7 +200,7 @@ class _AboutScreenState extends State<AboutScreen> {
         ctx,
         duration: const Duration(milliseconds: 420),
         curve: Curves.easeOutCubic,
-        alignment: 0.06,
+        alignment: 0.05,
       );
     }
   }
@@ -209,28 +210,67 @@ class _AboutScreenState extends State<AboutScreen> {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
-    final showStickyRail = viewportW >= 1140;
-    final horizontalPad = (viewportW * 0.035).clamp(18.0, 44.0);
+    final horizontalPad = (viewportW * 0.045).clamp(22.0, 56.0);
+
+    // Clean, centered sticky top horizontal section ribbon (replaces the off-place left side box!)
+    final stickySectionRibbon = ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: c.canvas.withValues(alpha: 0.88),
+            border: Border(bottom: BorderSide(color: c.separator)),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: 12,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1240),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: Text(
+                        'MONOGRAPH INDEX',
+                        style: HigTypography.mono(
+                          color: c.tertiaryLabel,
+                          fontSize: 11.2,
+                          letterSpacing: 0.85,
+                        ),
+                      ),
+                    ),
+                    for (var i = 0; i < _kSections.length; i++) ...[
+                      _TopIndexPill(
+                        code: _kSections[i].code,
+                        title: _kSections[i].shortTitle,
+                        active: _activeSection == i,
+                        onTap: () => _jumpToSection(i),
+                      ),
+                      if (i < _kSections.length - 1) const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
 
     final monographScroll = SingleChildScrollView(
       controller: _scrollController,
-      padding: EdgeInsets.fromLTRB(horizontalPad, 30, horizontalPad, 72),
+      padding: EdgeInsets.fromLTRB(horizontalPad, 48, horizontalPad, 96),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: showStickyRail ? 1060 : 1340,
-          ),
+          constraints: const BoxConstraints(maxWidth: 1240),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!showStickyRail) ...[
-                _MobileSectionJumpBar(
-                  activeIndex: _activeSection,
-                  onSelect: _jumpToSection,
-                ),
-                const SizedBox(height: 24),
-              ],
-
               // ============================================================
               // SECTION 01 — PROJECT INTRODUCTION
               // ============================================================
@@ -238,7 +278,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[0],
                 child: _buildSection01Introduction(c, state),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 02 — MOTIVATION & PROJECTIVE PHYSICS
@@ -247,7 +287,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[1],
                 child: _buildSection02Motivation(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 03 — METHODOLOGY
@@ -256,7 +296,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[2],
                 child: _buildSection03Methodology(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 04 — INTERACTIVE TECHNICAL PIPELINE
@@ -265,7 +305,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[3],
                 child: _buildSection04Pipeline(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 05 — FEATURE ENGINEERING (102 DESCRIPTORS)
@@ -274,7 +314,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[4],
                 child: _buildSection05Features(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 06 — MODEL & EVALUATION
@@ -283,7 +323,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[5],
                 child: _buildSection06Evaluation(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 07 — TECHNOLOGY STACK
@@ -292,7 +332,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 key: _sectionKeys[6],
                 child: _buildSection07Stack(c),
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 80),
 
               // ============================================================
               // SECTION 08 — DEVELOPER & CREDITS
@@ -307,32 +347,14 @@ class _AboutScreenState extends State<AboutScreen> {
       ),
     );
 
-    final contentLayout = showStickyRail
-        ? Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1420),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 236,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 34, 8, 24),
-                      child: _DesktopSectionIndexRail(
-                        activeIndex: _activeSection,
-                        onSelect: _jumpToSection,
-                        onOpenCredits: () => CreditsModal.show(context),
-                      ),
-                    ),
-                  ),
-                  Expanded(child: monographScroll),
-                ],
-              ),
-            ),
-          )
-        : monographScroll;
+    final contentColumn = Column(
+      children: [
+        stickySectionRibbon,
+        Expanded(child: monographScroll),
+      ],
+    );
 
-    if (!widget.isPublic) return contentLayout;
+    if (!widget.isPublic) return contentColumn;
 
     return Scaffold(
       body: AuroraBackground(
@@ -345,7 +367,7 @@ class _AboutScreenState extends State<AboutScreen> {
               onSignIn: () => state.openAuth(register: false),
               onGetStarted: () => state.openAuth(register: true),
             ),
-            Expanded(child: contentLayout),
+            Expanded(child: contentColumn),
           ],
         ),
       ),
@@ -369,6 +391,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 ? HigButton(
                     label: 'Launch Weighing Studio',
                     trailingIcon: CupertinoIcons.arrow_right,
+                    accentFill: !c.isDark,
                     expand: false,
                     onPressed: () => state.openAuth(register: false),
                   )
@@ -380,7 +403,7 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
           LayoutBuilder(
             builder: (ctx, cns) {
-              final wide = cns.maxWidth >= 820;
+              final wide = cns.maxWidth >= 840;
               final narrative = BentoTile(
                 accentTopRule: true,
                 monoIndex: 'SYSTEM DEFINITION',
@@ -391,20 +414,20 @@ class _AboutScreenState extends State<AboutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Rather than treating weight estimation as an opaque pixels-to-kilograms black box, the system decomposes the problem physically: segmenting the animal silhouette, anchoring metric millimeter-per-pixel scale via a circular reference disc on the animal’s flank, locating 9 skeletal landmarks, reconstructing 3D barrel relief via monocular depth estimation, and regressing over 102 explicit geometric descriptors.',
+                      'Rather than treating weight estimation as an opaque pixels-to-kilograms black box, the system decomposes the problem physically: segmenting the animal silhouette, anchoring millimeter-per-pixel scale via a rigid 20 cm circular reference disc on the flank, locating 9 skeletal landmarks, reconstructing 3D barrel curvature via monocular depth estimation, and regressing over 102 explicit geometric descriptors.',
                       style: TextStyle(
                         color: c.secondaryLabel,
-                        fontSize: 13.8,
-                        height: 1.6,
+                        fontSize: 15.8,
+                        height: 1.65,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 22),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 10,
+                      runSpacing: 10,
                       children: const [
                         MonoTag(text: 'SINGLE SIDE-VIEW PHOTO'),
-                        MonoTag(text: 'EXPLICIT METRIC CALIBRATION'),
+                        MonoTag(text: '20 CM METRIC CALIBRATION'),
                         MonoTag(text: 'INTERPRETABLE BIOMETRY'),
                         MonoTag(text: 'OFFLINE-READY BACKEND'),
                       ],
@@ -418,37 +441,35 @@ class _AboutScreenState extends State<AboutScreen> {
                 children: [
                   BentoTile(
                     recessed: true,
-                    padding: const EdgeInsets.all(20),
                     monoIndex: 'EMPIRICAL SCOPE',
                     child: Row(
                       children: [
-                        Expanded(
+                        const Expanded(
                           child: _InlineStatReadout(
                             value: '4,548',
                             unit: 'FRAMES',
-                            caption: 'B3 + B4 calibrated side-view corpus',
+                            caption: 'B3 + B4 calibrated corpus',
                           ),
                         ),
-                        Container(width: 1, height: 42, color: c.separator),
-                        const SizedBox(width: 16),
-                        Expanded(
+                        Container(width: 1, height: 52, color: c.separator),
+                        const SizedBox(width: 20),
+                        const Expanded(
                           child: _InlineStatReadout(
                             value: '21.8',
                             unit: 'KG MAE',
-                            caption: 'Cross-dataset unseen herd accuracy',
+                            caption: 'Cross-herd accuracy',
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  BentoTile(
-                    padding: const EdgeInsets.all(20),
+                  const SizedBox(height: 24),
+                  const BentoTile(
                     monoIndex: 'DESIGN PRINCIPLE',
                     title: 'Human-Verified Scale, Automated 3D Compute',
                     subtitle:
-                        'Operators confirm marker lock in ~0.4 s while heavy 3D point-cloud inference runs sequentially in a non-blocking queue.',
-                    child: const SizedBox.shrink(),
+                        'Operators confirm marker lock in ~0.4 s while heavy 3D point-cloud inference runs sequentially in a bounded FIFO queue.',
+                    child: SizedBox.shrink(),
                   ),
                 ],
               );
@@ -457,7 +478,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 return Column(
                   children: [
                     narrative,
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     anchorStack,
                   ],
                 );
@@ -467,7 +488,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(flex: 7, child: narrative),
-                    const SizedBox(width: 18),
+                    const SizedBox(width: 26),
                     Expanded(flex: 5, child: anchorStack),
                   ],
                 ),
@@ -480,17 +501,17 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 02 // MOTIVATION & PROJECTIVE PHYSICS (Interactive Simulator)
+  // 02 // MOTIVATION & PROJECTIVE PHYSICS (Interactive 20 cm vs 4.4 cm Simulator)
   // ---------------------------------------------------------------------------
   Widget _buildSection02Motivation(HigColors c) {
-    // Radius at ~3.8m typical stand-off (~8.4 px/cm):
-    // 4.4 cm disc -> r ≈ 18.5 px; 10.0 cm disc -> r ≈ 42.0 px
+    // At ~3.8m typical stand-off (~8.4 px/cm):
+    // 4.4 cm disc -> r ≈ 18.5 px; 20.0 cm disc -> r ≈ 84.0 px
     const r44 = 18.5;
-    const r100 = 42.0;
+    const r200 = 84.0;
     final err44Pct =
         ((math.pow((r44 + _pixelError) / r44, 3) - 1.0) * 100.0).abs();
-    final err100Pct =
-        ((math.pow((r100 + _pixelError) / r100, 3) - 1.0) * 100.0).abs();
+    final err200Pct =
+        ((math.pow((r200 + _pixelError) / r200, 3) - 1.0) * 100.0).abs();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -499,32 +520,30 @@ class _AboutScreenState extends State<AboutScreen> {
           code: '02 // MOTIVATION & PROJECTIVE PHYSICS',
           title: 'Why Walk-On Scales Fail — and Why Scale Error Cubes',
           subtitle:
-              'Routine weight monitoring governs feed rationing, veterinary dosing, growth tracking, and fair market valuation, yet physical weighing remains inaccessible on most farms.',
+              'Routine weight monitoring governs feed rationing, veterinary dosing, growth tracking, and fair market pricing, yet physical weighing remains costly and stressful.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         LayoutBuilder(
           builder: (ctx, cns) {
-            final wide = cns.maxWidth >= 840;
+            final wide = cns.maxWidth >= 860;
 
-            final constraintsCol = Column(
+            final constraintsCol = const Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 BentoTile(
-                  padding: const EdgeInsets.all(20),
                   monoIndex: 'FIELD BOTTLENECK A',
                   title: 'Capital & Logistics of Walk-On Weighbridges',
                   subtitle:
-                      'Calibrated electronic livestock load-cell platforms cost \$1,500–\$4,000+, require level concretechutes, and induce handling stress and weight shrinkage when herding cattle through narrow crushes.',
-                  child: const SizedBox.shrink(),
+                      'Calibrated electronic livestock load-cell platforms cost \$1,500–\$4,000+, require level concrete chutes, and induce handling stress and weight shrinkage.',
+                  child: SizedBox.shrink(),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 22),
                 BentoTile(
-                  padding: const EdgeInsets.all(20),
                   monoIndex: 'FIELD BOTTLENECK B',
-                  title: 'Inaccuracy & Risk of Manual Heart-Girth Tapes',
+                  title: 'Inaccuracy & Risk of Heart-Girth Tapes',
                   subtitle:
-                      'Wrapping a Schaeffer tape around the thorax requires close physical restraint of kick-prone animals and routinely suffers 5–12% operator tension and posture bias.',
-                  child: const SizedBox.shrink(),
+                      'Wrapping a tape around the thorax requires close restraint of heavy animals and routinely suffers 5–12% operator tension and posture bias.',
+                  child: SizedBox.shrink(),
                 ),
               ],
             );
@@ -534,12 +553,12 @@ class _AboutScreenState extends State<AboutScreen> {
               monoIndex: 'INTERACTIVE PHYSICS SIMULATOR',
               title: 'Projective Scale Ambiguity & Cubic Mass Sensitivity',
               subtitle:
-                  'Under pinhole projection, pixel length u = f · L / Z. Without Z, size is unrecoverable. Worse, because bovine mass is proportional to 3D volume (W ∝ s³), any pixel error Δr in reference-sticker radius compounds cubically.',
+                  'Under pinhole projection, pixel length u = f · L / Z. Because bovine mass scales with 3D volume (W ∝ s³), any pixel error Δr in detected sticker radius compounds cubically.',
               child: Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: c.surfaceWell,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: c.separator),
                 ),
                 child: Column(
@@ -553,7 +572,7 @@ class _AboutScreenState extends State<AboutScreen> {
                             'DRAG SIMULATED EDGE ERROR (Δr)',
                             style: HigTypography.mono(
                               color: c.secondaryLabel,
-                              fontSize: 10.6,
+                              fontSize: 12,
                             ),
                           ),
                         ),
@@ -561,7 +580,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           '±${_pixelError.toStringAsFixed(1)} px',
                           style: HigTypography.mono(
                             color: c.accent,
-                            fontSize: 13,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -571,7 +590,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       data: SliderTheme.of(context).copyWith(
                         activeTrackColor: c.accent,
                         inactiveTrackColor: c.separator,
-                        thumbColor: c.label,
+                        thumbColor: c.accent,
                         overlayColor: c.accent.withValues(alpha: 0.12),
                       ),
                       child: Slider(
@@ -582,27 +601,27 @@ class _AboutScreenState extends State<AboutScreen> {
                         onChanged: (v) => setState(() => _pixelError = v),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     _CubicDriftBar(
                       label: 'Ø 4.4 cm Dataset Sticker (r ≈ 18.5 px)',
                       pct: err44Pct,
                       maxPct: 80.0,
                       tint: err44Pct > 18 ? c.red : c.amber,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _CubicDriftBar(
-                      label: 'Ø 10.0 cm Rigid Field Disc (r ≈ 42.0 px)',
-                      pct: err100Pct,
+                      label: 'Ø 20.0 cm Rigid Field Disc (r ≈ 84.0 px)',
+                      pct: err200Pct,
                       maxPct: 80.0,
                       tint: c.accent,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Text(
-                      'At ±${_pixelError.toStringAsFixed(1)} px contour jitter, a 10.0 cm rigid marker cuts volumetric scale drift from ${err44Pct.toStringAsFixed(1)}% down to ${err100Pct.toStringAsFixed(1)}% — motivating both our 10 cm field recommendation and our ~0.4 s Step-1 human verification gate.',
+                      'At ±${_pixelError.toStringAsFixed(1)} px contour jitter, our 20.0 cm rigid field marker cuts volumetric scale drift from ${err44Pct.toStringAsFixed(1)}% down to ${err200Pct.toStringAsFixed(1)}%.',
                       style: TextStyle(
                         color: c.secondaryLabel,
-                        fontSize: 12.4,
-                        height: 1.48,
+                        fontSize: 14.8,
+                        height: 1.55,
                       ),
                     ),
                   ],
@@ -614,7 +633,7 @@ class _AboutScreenState extends State<AboutScreen> {
               return Column(
                 children: [
                   constraintsCol,
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   simulatorTile,
                 ],
               );
@@ -623,7 +642,7 @@ class _AboutScreenState extends State<AboutScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(flex: 5, child: constraintsCol),
-                const SizedBox(width: 18),
+                const SizedBox(width: 26),
                 Expanded(flex: 7, child: simulatorTile),
               ],
             );
@@ -644,53 +663,53 @@ class _AboutScreenState extends State<AboutScreen> {
           code: '03 // METHODOLOGY',
           title: 'Hybrid Classical DIP + Deep Structural Vision',
           subtitle:
-              'Direct CNN regression from raw farm photos memorizes chute textures and lighting. CattleWeight enforces geometric invariance by separating segmentation, metric calibration, 3D reconstruction, and sparse linear modeling.',
+              'Direct CNN regression from raw farm photos memorizes chute backgrounds and lighting. CattleWeight enforces geometric invariance across three complementary pillars.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         LayoutBuilder(
           builder: (ctx, cns) {
-            final wide = cns.maxWidth >= 860;
-            final p1 = BentoTile(
+            final wide = cns.maxWidth >= 880;
+            const p1 = BentoTile(
               monoIndex: 'PILLAR I // CLASSICAL DIP',
               title: 'Deterministic Metric Calibration',
               subtitle:
                   'Color-space chrominance isolation (HSV + CIE LAB), morphological top-hat filtering, and contour circularity measure the physical sticker without neural hallucination.',
-              child: const MonoTag(text: 'EXACT PIXEL-TO-CM RATIO'),
+              child: MonoTag(text: 'EXACT PIXEL-TO-CM RATIO'),
             );
-            final p2 = BentoTile(
+            const p2 = BentoTile(
               monoIndex: 'PILLAR II // DEEP STRUCTURAL PRIORS',
               title: 'Silhouette, 9-Pt Pose & ViT Depth',
               subtitle:
-                  'Pretrained and fine-tuned neural networks handle high-variance visual perception: YOLOv8s-seg masks the cow, YOLOv8s-pose locates skeletal joints, and Depth Pro recovers ribcage curvature.',
-              child: const MonoTag(text: '2D + 3D ANATOMICAL GEOMETRY'),
+                  'Fine-tuned neural networks handle visual perception: YOLOv8s-seg masks the cow, YOLOv8s-pose locates skeletal joints, and Depth Pro recovers ribcage curvature.',
+              child: MonoTag(text: '2D + 3D ANATOMICAL GEOMETRY'),
             );
-            final p3 = BentoTile(
+            const p3 = BentoTile(
               monoIndex: 'PILLAR III // STATISTICAL SPARSITY',
               title: 'NMI Screening + L1 LASSO',
               subtitle:
-                  'Normalized Mutual Information removes uninformative descriptors before L1-penalized regression learns a compact, cross-herd generalizable linear mapping to kilograms.',
-              child: const MonoTag(text: 'ZERO BACKGROUND OVERFITTING'),
+                  'Normalized Mutual Information removes uninformative descriptors before L1-penalized regression learns a compact, cross-herd linear mapping to kilograms.',
+              child: MonoTag(text: 'ZERO BACKGROUND OVERFITTING'),
             );
 
             if (!wide) {
-              return Column(
+              return const Column(
                 children: [
                   p1,
-                  const SizedBox(height: 14),
+                  SizedBox(height: 22),
                   p2,
-                  const SizedBox(height: 14),
+                  SizedBox(height: 22),
                   p3,
                 ],
               );
             }
-            return IntrinsicHeight(
+            return const IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(flex: 4, child: p1),
-                  const SizedBox(width: 16),
+                  SizedBox(width: 24),
                   Expanded(flex: 5, child: p2),
-                  const SizedBox(width: 16),
+                  SizedBox(width: 24),
                   Expanded(flex: 4, child: p3),
                 ],
               ),
@@ -715,14 +734,13 @@ class _AboutScreenState extends State<AboutScreen> {
           code: '04 // TECHNICAL PIPELINE',
           title: 'Interactive 6-Stage Computer Vision & ML Architecture',
           subtitle:
-              'Select any pipeline stage below to inspect its mathematical operator, tensor contract, latency profile, and production failure-mode guardrails.',
+              'Click any pipeline stage below to inspect its mathematical operator, tensor contract, latency profile, and production reliability guardrails.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
 
-        // Interactive Stage Progression Stepper
         BentoTile(
           recessed: true,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -741,8 +759,8 @@ class _AboutScreenState extends State<AboutScreen> {
                       ),
                       if (i < _kPipelineStages.length - 1)
                         Container(
-                          width: 22,
-                          height: 1.5,
+                          width: 24,
+                          height: 2,
                           color: i < _selectedPipelineStage
                               ? c.accent
                               : c.separator,
@@ -751,11 +769,11 @@ class _AboutScreenState extends State<AboutScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
                 child: Container(
-                  height: 4,
+                  height: 5,
                   color: c.cardSolid,
                   alignment: Alignment.centerLeft,
                   child: AnimatedFractionallySizedBox(
@@ -769,9 +787,8 @@ class _AboutScreenState extends State<AboutScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
-        // Active Stage Detail Inspector (Asymmetric 7 : 5 Split)
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
           child: BentoTile(
@@ -786,12 +803,12 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
             child: LayoutBuilder(
               builder: (ctx, cns) {
-                final wide = cns.maxWidth >= 760;
+                final wide = cns.maxWidth >= 780;
                 final mathBox = Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: c.separator),
                   ),
                   child: Column(
@@ -801,26 +818,26 @@ class _AboutScreenState extends State<AboutScreen> {
                         'FORMULATION & OPERATOR',
                         style: HigTypography.mono(
                           color: c.tertiaryLabel,
-                          fontSize: 10.2,
+                          fontSize: 11.2,
                           letterSpacing: 0.75,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       SelectableText(
                         stage.formula,
                         style: HigTypography.mono(
-                          color: c.cyan,
-                          fontSize: 12.5,
+                          color: c.accent,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       Text(
                         stage.inputsOutputs,
                         style: TextStyle(
                           color: c.secondaryLabel,
-                          fontSize: 12.6,
-                          height: 1.45,
+                          fontSize: 14.8,
+                          height: 1.55,
                         ),
                       ),
                     ],
@@ -828,30 +845,30 @@ class _AboutScreenState extends State<AboutScreen> {
                 );
 
                 final guardrailBox = Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: c.separator),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'PRODUCTION RELIABILITY GUARDRAIL',
+                        'RELIABILITY GUARDRAIL',
                         style: HigTypography.mono(
                           color: c.amber,
-                          fontSize: 10.2,
+                          fontSize: 11.2,
                           letterSpacing: 0.75,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         stage.engineeringGuardrail,
                         style: TextStyle(
                           color: c.label,
-                          fontSize: 12.8,
-                          height: 1.48,
+                          fontSize: 14.8,
+                          height: 1.55,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -865,14 +882,14 @@ class _AboutScreenState extends State<AboutScreen> {
                           ),
                           icon: Icon(
                             CupertinoIcons.arrow_right_circle,
-                            size: 15,
+                            size: 17,
                             color: c.accent,
                           ),
                           label: Text(
                             'Next Stage (${_kPipelineStages[(_selectedPipelineStage + 1) % _kPipelineStages.length].code})',
                             style: HigTypography.mono(
                               color: c.accent,
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                           ),
                         ),
@@ -885,7 +902,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   return Column(
                     children: [
                       mathBox,
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 18),
                       guardrailBox,
                     ],
                   );
@@ -894,7 +911,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 6, child: mathBox),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 22),
                     Expanded(flex: 5, child: guardrailBox),
                   ],
                 );
@@ -915,80 +932,77 @@ class _AboutScreenState extends State<AboutScreen> {
       children: [
         const _SectionHeading(
           code: '05 // FEATURE ENGINEERING',
-          title: '102 Multi-Modal Anatomical, Contour & Volumetric Descriptors',
+          title: '102 Anatomical, Contour & Volumetric Descriptors',
           subtitle:
               'Every cattle frame is mapped into 102 physically grounded measurements across three geometric families before NMI screening retains 98 active predictors.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         LayoutBuilder(
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 840;
 
-            final poseTile = BentoTile(
+            const poseTile = BentoTile(
               monoIndex: 'FAMILY A // 44 SKELETAL POSE FEATURES',
-              title: '8 Canonical Biometrics (BM1–BM8) + 36 Pairwise KPDs',
+              title: '8 Canonical Biometrics + 36 Pairwise KPDs',
               subtitle:
                   'Computed from the 9 anatomical landmarks after scaling pixel coordinates by the sticker normalization factor s.',
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
+                spacing: 10,
+                runSpacing: 10,
+                children: [
                   MonoTag(text: 'WITHERS HEIGHT'),
                   MonoTag(text: 'HIP HEIGHT'),
-                  MonoTag(text: 'BODY LENGTH (SHOULDER→PIN)'),
+                  MonoTag(text: 'BODY LENGTH'),
                   MonoTag(text: 'HEART GIRTH PROXY'),
                   MonoTag(text: 'FLANK DEPTH'),
-                  MonoTag(text: 'TOPLINE SPANS'),
-                  MonoTag(text: '36 PAIRWISE EUCLIDEAN KPDs'),
+                  MonoTag(text: '36 PAIRWISE KPDs'),
                 ],
               ),
             );
 
-            final cloudTile = BentoTile(
+            const cloudTile = BentoTile(
               monoIndex: 'FAMILY B // 24 VOLUMETRIC 3D FEATURES',
               title: 'Point-Cloud Hull, PCA Axes & SDCPC',
               subtitle:
                   'Captures barrel thickness and ribcage roundness invisible to 2D side silhouettes.',
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
+                spacing: 10,
+                runSpacing: 10,
+                children: [
                   MonoTag(text: '3D CONVEX HULL VOLUME'),
                   MonoTag(text: '3D SURFACE AREA'),
-                  MonoTag(text: 'OBB VOLUME'),
                   MonoTag(text: 'PCA λ₁, λ₂, λ₃'),
-                  MonoTag(text: 'SPHERICITY & PLANARITY'),
                   MonoTag(text: 'SDCPC POLAR HISTOGRAMS'),
                 ],
               ),
             );
 
             if (!wide) {
-              return Column(
+              return const Column(
                 children: [
                   poseTile,
-                  const SizedBox(height: 16),
+                  SizedBox(height: 24),
                   cloudTile,
                 ],
               );
             }
-            return IntrinsicHeight(
+            return const IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(flex: 7, child: poseTile),
-                  const SizedBox(width: 18),
+                  SizedBox(width: 26),
                   Expanded(flex: 5, child: cloudTile),
                 ],
               ),
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
-        // Expandable 2D Classical DIP Descriptors + NMI Gate
         BentoTile(
-          monoIndex: 'FAMILY C // 34 CLASSICAL 2D DIP DESCRIPTORS + NMI SELECTION',
+          monoIndex:
+              'FAMILY C // 34 CLASSICAL 2D DIP DESCRIPTORS + NMI SELECTION',
           title: 'Region Moments, Boundary Signatures & Chain Codes',
           subtitle:
               'Scale-normalized region geometry combined with rotation-invariant boundary descriptors, screened via Normalized Mutual Information (NMI > 0 → 98/102 retained).',
@@ -999,62 +1013,49 @@ class _AboutScreenState extends State<AboutScreen> {
               _expandDipFormulas
                   ? CupertinoIcons.chevron_up
                   : CupertinoIcons.chevron_down,
-              size: 14,
+              size: 16,
               color: c.accent,
             ),
             label: Text(
               _expandDipFormulas ? 'Collapse Specs' : 'Expand 34 Descriptors',
-              style: HigTypography.mono(color: c.accent, fontSize: 10.8),
+              style: HigTypography.mono(color: c.accent, fontSize: 12),
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: const [
                   MonoTag(text: 'SCALED AREA & PERIMETER'),
-                  MonoTag(text: 'MAJOR / MINOR ELLIPSE AXES'),
+                  MonoTag(text: 'ELLIPSE AXES'),
                   MonoTag(text: 'ECCENTRICITY & SOLIDITY'),
-                  MonoTag(text: '7 HU INVARIANT MOMENTS'),
-                  MonoTag(text: 'CENTROID DISTANCE SIGNATURE'),
-                  MonoTag(text: 'BEAM ANGLE STATISTICS (BAS)'),
-                  MonoTag(text: '8-DIR FREEMAN CHAIN CODES'),
+                  MonoTag(text: '7 HU MOMENTS'),
+                  MonoTag(text: 'CENTROID SIGNATURE'),
+                  MonoTag(text: 'BEAM ANGLE (BAS)'),
+                  MonoTag(text: 'FREEMAN CHAIN CODES'),
                 ],
               ),
               if (_expandDipFormulas) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: c.separator),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'CLASSICAL DIP DESCRIPTOR BREAKDOWN (backend/src/cattle_weight/pipeline/features.py)',
-                        style: HigTypography.mono(
-                          color: c.accent,
-                          fontSize: 10.4,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '• Region & Convex Geometry (11): Scaled area (s²·A), perimeter (s·P), convex hull area & perimeter, solidity (A/A_hull), extent, equivalent diameter, fitted-ellipse major/minor axis lengths, eccentricity, and circularity (4πA/P²).\n'
-                        '• Hu Moment Invariants (7): Log-transformed central normalized moments η_pq capturing mass distribution symmetry across torso vs. legs.\n'
-                        '• Centroid Distance & Beam Angle Statistics (8): Mean, standard deviation, skewness, and kurtosis of radial contour distances r(t) and boundary curvature beam angles θ(t).\n'
-                        '• 8-Directional Freeman Chain Code Histogram (8): Normalized directional step frequencies along the outer cow contour.',
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 12.6,
-                          height: 1.55,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    '• Region & Convex Geometry (11): Scaled area (s²·A), perimeter (s·P), convex hull area & perimeter, solidity (A/A_hull), extent, equivalent diameter, fitted-ellipse major/minor axis lengths, eccentricity, and circularity (4πA/P²).\n'
+                    '• Hu Moment Invariants (7): Log-transformed central normalized moments capturing mass distribution symmetry.\n'
+                    '• Centroid Distance & Beam Angle Statistics (8): Mean, standard deviation, skewness, and kurtosis of radial contour distances and boundary curvature angles.\n'
+                    '• 8-Directional Freeman Chain Code Histogram (8): Normalized directional step frequencies along the outer cow contour.',
+                    style: TextStyle(
+                      color: c.secondaryLabel,
+                      fontSize: 14.8,
+                      height: 1.62,
+                    ),
                   ),
                 ),
               ],
@@ -1076,14 +1077,13 @@ class _AboutScreenState extends State<AboutScreen> {
           code: '06 // MODEL & EVALUATION',
           title: 'Animal-Grouped Validation & Cross-Dataset Benchmarks',
           subtitle:
-              'Evaluated on 4,548 side-view cattle photographs (2,603 B3 + 1,945 B4) using a strict animal-grouped 70 / 15 / 15 split by (batch, animal_id) to guarantee zero identity leakage.',
+              'Evaluated on 4,548 side-view cattle photographs (2,603 B3 + 1,945 B4) using an animal-grouped 70 / 15 / 15 split by (batch, animal_id) so zero cattle span train and test.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
 
-        // 4 KPI Summary Strip
         LayoutBuilder(
           builder: (ctx, cns) {
-            final wide = cns.maxWidth >= 760;
+            final wide = cns.maxWidth >= 780;
             final cards = [
               HigStatCard(
                 icon: CupertinoIcons.chart_bar_alt_fill,
@@ -1122,7 +1122,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 children: [
                   for (var i = 0; i < cards.length; i++) ...[
                     Expanded(child: cards[i]),
-                    if (i < cards.length - 1) const SizedBox(width: 14),
+                    if (i < cards.length - 1) const SizedBox(width: 18),
                   ],
                 ],
               );
@@ -1132,15 +1132,15 @@ class _AboutScreenState extends State<AboutScreen> {
                 Row(
                   children: [
                     Expanded(child: cards[0]),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(child: cards[1]),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(child: cards[2]),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(child: cards[3]),
                   ],
                 ),
@@ -1148,9 +1148,8 @@ class _AboutScreenState extends State<AboutScreen> {
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
-        // Interactive Benchmark Regime Explorer
         BentoTile(
           accentTopRule: true,
           monoIndex: 'EMPIRICAL BENCHMARK EXPLORER // LOWER MAE IS BETTER',
@@ -1159,8 +1158,8 @@ class _AboutScreenState extends State<AboutScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   _TabChip(
                     label: 'B3 Test Split',
@@ -1184,7 +1183,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               ..._buildBenchmarkRowsForTab(_selectedBenchmarkTab, c),
             ],
           ),
@@ -1196,28 +1195,28 @@ class _AboutScreenState extends State<AboutScreen> {
   List<Widget> _buildBenchmarkRowsForTab(int tab, HigColors c) {
     switch (tab) {
       case 0:
-        return [
+        return const [
           _MetricBarRow(
             model: 'Random Forest (2D + 3D + Pose, 98 NMI features)',
             maeKg: 21.56,
             note: '14.63% MAPE · Best within-distribution B3 accuracy',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'OLS Linear Regression (NMI-filtered)',
             maeKg: 22.35,
             note: '15.05% MAPE · Unregularized baseline',
             primary: false,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'LASSO Regression (Deployed Production Bundle)',
             maeKg: 24.27,
             note: '16.51% MAPE · Sparse L1 model chosen for cross-herd stability',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'Botazzo Rozendo et al. (2025) — Reference Paper Best B3',
             maeKg: 25.45,
@@ -1226,21 +1225,21 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
         ];
       case 1:
-        return [
+        return const [
           _MetricBarRow(
             model: 'LASSO Regression — Unseen B4 Herd (Outliers Removed)',
             maeKg: 21.80,
             note: '13.91% MAPE · Trained strictly on B3, zero B4 fine-tuning',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'LASSO Regression — Unseen B4 Herd (All Frames Included)',
             maeKg: 21.96,
             note: '14.03% MAPE · Strong cross-camera / cross-farm transfer',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'Botazzo Rozendo et al. (2025) — Reference Paper B4',
             maeKg: 24.56,
@@ -1249,28 +1248,28 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
         ];
       case 2:
-        return [
+        return const [
           _MetricBarRow(
             model: 'Random Forest — Full 2D + 3D Point Cloud (102 features)',
             maeKg: 21.56,
             note: 'Adding 24 Depth Pro 3D features reduces RF MAE by 0.89 kg',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'Random Forest — 2D Silhouette + Pose Only (78 features)',
             maeKg: 22.45,
             note: 'Without monocular 3D point-cloud descriptors',
             primary: false,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'LASSO — Full 2D + 3D Point Cloud',
             maeKg: 24.27,
             note: '0.53 kg improvement over 2D-only LASSO (24.80 kg)',
             primary: true,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'LASSO — 2D Silhouette + Pose Only',
             maeKg: 24.80,
@@ -1279,14 +1278,14 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
         ];
       default:
-        return [
+        return const [
           _MetricBarRow(
             model: 'Human Ground-Truth Keypoints (Upper-Bound Oracle)',
             maeKg: 21.30,
             note: 'Manual anatomical annotations on B3 test split',
             primary: false,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 16),
           _MetricBarRow(
             model: 'YOLOv8s-pose Predicted Keypoints (Automated Pipeline)',
             maeKg: 21.56,
@@ -1310,56 +1309,54 @@ class _AboutScreenState extends State<AboutScreen> {
           subtitle:
               'Single-source-of-truth Python vision package shared identically between Kaggle GPU training notebooks and the FastAPI inference server, paired with a unified Flutter Web & Android client.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         LayoutBuilder(
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 840;
-            final visionTile = BentoTile(
+            const visionTile = BentoTile(
               monoIndex: 'LAYER 01 // COMPUTER VISION & ML',
               title: 'DIP, Neural Perception & Statistical Learning',
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
+                spacing: 10,
+                runSpacing: 10,
+                children: [
                   MonoTag(text: 'PYTHON 3.11+'),
                   MonoTag(text: 'OPENCV (CV2)'),
                   MonoTag(text: 'NUMPY & SCIPY'),
                   MonoTag(text: 'PYTORCH'),
-                  MonoTag(text: 'ULTRALYTICS YOLOV8-SEG'),
-                  MonoTag(text: 'ULTRALYTICS YOLOV8-POSE'),
-                  MonoTag(text: 'APPLE DEPTH PRO (HF)'),
-                  MonoTag(text: 'SCIKIT-LEARN (NMI + LASSOCV)'),
+                  MonoTag(text: 'YOLOV8-SEG & POSE'),
+                  MonoTag(text: 'APPLE DEPTH PRO'),
+                  MonoTag(text: 'SCIKIT-LEARN (NMI + LASSO)'),
                 ],
               ),
             );
 
-            final serviceTile = BentoTile(
+            const serviceTile = BentoTile(
               monoIndex: 'LAYER 02 // API & PERSISTENCE',
               title: 'Asynchronous Backend & Herd Store',
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
+                spacing: 10,
+                runSpacing: 10,
+                children: [
                   MonoTag(text: 'FASTAPI (/API/V1)'),
                   MonoTag(text: 'SQLMODEL ORM'),
                   MonoTag(text: 'POSTGRESQL 16 / SQLITE'),
-                  MonoTag(text: 'BCRYPT + PYJWT AUTH'),
-                  MonoTag(text: 'THREAD-SAFE MODEL LOCKS'),
-                  MonoTag(text: 'PYTEST (32 TESTS) + RUFF'),
+                  MonoTag(text: 'BCRYPT + PYJWT'),
+                  MonoTag(text: 'PYTEST (32 TESTS)'),
                 ],
               ),
             );
 
-            final clientTile = BentoTile(
+            const clientTile = BentoTile(
               monoIndex: 'LAYER 03 // CLIENT INTERFACE',
               title: 'Unified Flutter Web & Mobile Studio',
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
+                spacing: 10,
+                runSpacing: 10,
+                children: [
                   MonoTag(text: 'FLUTTER 3 (WEB & ANDROID)'),
                   MonoTag(text: 'PROVIDER STATE ENGINE'),
-                  MonoTag(text: 'SEQUENTIAL FIFO QUEUE'),
+                  MonoTag(text: 'BOUNDED FIFO QUEUE'),
                   MonoTag(text: 'CUSTOMPAINTER TELEMETRY'),
                   MonoTag(text: 'DIO MULTIPART CLIENT'),
                   MonoTag(text: 'INTER + JETBRAINS MONO'),
@@ -1368,29 +1365,29 @@ class _AboutScreenState extends State<AboutScreen> {
             );
 
             if (!wide) {
-              return Column(
+              return const Column(
                 children: [
                   visionTile,
-                  const SizedBox(height: 14),
+                  SizedBox(height: 22),
                   serviceTile,
-                  const SizedBox(height: 14),
+                  SizedBox(height: 22),
                   clientTile,
                 ],
               );
             }
-            return Column(
+            return const Column(
               children: [
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(flex: 7, child: visionTile),
-                      const SizedBox(width: 18),
+                      SizedBox(width: 26),
                       Expanded(flex: 5, child: serviceTile),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 24),
                 clientTile,
               ],
             );
@@ -1401,7 +1398,7 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 08 // DEVELOPER & CREDITS (Understated Developer + Accurate Dataset Credits)
+  // 08 // DEVELOPER & CREDITS
   // ---------------------------------------------------------------------------
   Widget _buildSection08DeveloperAndCredits(
     BuildContext context,
@@ -1417,12 +1414,11 @@ class _AboutScreenState extends State<AboutScreen> {
           subtitle:
               'Academic engineering authorship and open-access dataset / methodological acknowledgments.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         LayoutBuilder(
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 820;
 
-            // Dedicated, understated Developer card
             final developerCard = BentoTile(
               accentTopRule: true,
               monoIndex: 'SYSTEM DEVELOPER',
@@ -1431,28 +1427,28 @@ class _AboutScreenState extends State<AboutScreen> {
                   'Designed and engineered the complete CattleWeight platform: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose pipelines, Apple Depth Pro 3D point-cloud integration, FastAPI backend, and cross-platform Flutter application.',
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
+                  horizontal: 16,
+                  vertical: 14,
                 ),
                 decoration: BoxDecoration(
                   color: c.surfaceWell,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: c.separator),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       CupertinoIcons.chevron_left_slash_chevron_right,
-                      size: 16,
+                      size: 18,
                       color: c.accent,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Digital Image Processing & Computer Vision Engineering Project',
                         style: HigTypography.mono(
                           color: c.secondaryLabel,
-                          fontSize: 10.8,
+                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -1461,7 +1457,6 @@ class _AboutScreenState extends State<AboutScreen> {
               ),
             );
 
-            // Subtle Dataset & Paper Credits Card (Expandable + Modal Button)
             final creditsCard = BentoTile(
               recessed: true,
               monoIndex: 'DATASET & LITERATURE CREDITS',
@@ -1472,7 +1467,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Wrap(
-                    spacing: 10,
+                    spacing: 12,
                     runSpacing: 10,
                     children: [
                       HigButton(
@@ -1484,7 +1479,7 @@ class _AboutScreenState extends State<AboutScreen> {
                             : CupertinoIcons.chevron_down,
                         secondary: true,
                         expand: false,
-                        height: 38,
+                        height: 44,
                         onPressed: () => setState(
                           () => _expandDatasetCredits = !_expandDatasetCredits,
                         ),
@@ -1494,18 +1489,18 @@ class _AboutScreenState extends State<AboutScreen> {
                         icon: CupertinoIcons.doc_text,
                         secondary: true,
                         expand: false,
-                        height: 38,
+                        height: 44,
                         onPressed: () => CreditsModal.show(context),
                       ),
                     ],
                   ),
                   if (_expandDatasetCredits) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 18),
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         color: c.cardSolid,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: c.separator),
                       ),
                       child: Column(
@@ -1515,10 +1510,10 @@ class _AboutScreenState extends State<AboutScreen> {
                             'DATASET · CC BY 4.0',
                             style: HigTypography.mono(
                               color: c.accent,
-                              fontSize: 10.2,
+                              fontSize: 11.5,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           SelectableText(
                             'Cattle Weight Detection Model + Dataset (12k~) (BMGF-LivestockWeight-CV, Batches B3 & B4).\n'
                             'Creator & Publisher: Acme AI Ltd. (www.acmeai.tech), hosted on Kaggle (sadhliroomyprime).\n'
@@ -1526,11 +1521,11 @@ class _AboutScreenState extends State<AboutScreen> {
                             'License: Creative Commons Attribution 4.0 International (CC BY 4.0).',
                             style: TextStyle(
                               color: c.secondaryLabel,
-                              fontSize: 12.2,
-                              height: 1.48,
+                              fontSize: 14,
+                              height: 1.55,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton.icon(
@@ -1556,33 +1551,33 @@ class _AboutScreenState extends State<AboutScreen> {
                               },
                               icon: Icon(
                                 CupertinoIcons.doc_on_doc,
-                                size: 13,
+                                size: 15,
                                 color: c.accent,
                               ),
                               label: Text(
                                 'Copy Kaggle Dataset Link',
                                 style: HigTypography.mono(
                                   color: c.accent,
-                                  fontSize: 10.8,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
                           ),
-                          Divider(height: 18, color: c.separator),
+                          Divider(height: 24, color: c.separator),
                           Text(
                             'METHODOLOGICAL CITATION',
                             style: HigTypography.mono(
                               color: c.tertiaryLabel,
-                              fontSize: 10.2,
+                              fontSize: 11.5,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           SelectableText(
                             CreditsModal.paperCitation,
                             style: TextStyle(
                               color: c.secondaryLabel,
-                              fontSize: 12.0,
-                              height: 1.45,
+                              fontSize: 13.8,
+                              height: 1.52,
                             ),
                           ),
                         ],
@@ -1597,7 +1592,7 @@ class _AboutScreenState extends State<AboutScreen> {
               return Column(
                 children: [
                   developerCard,
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   creditsCard,
                 ],
               );
@@ -1606,32 +1601,32 @@ class _AboutScreenState extends State<AboutScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(flex: 6, child: developerCard),
-                const SizedBox(width: 18),
+                const SizedBox(width: 26),
                 Expanded(flex: 6, child: creditsCard),
               ],
             );
           },
         ),
         if (widget.isPublic) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: 36),
           BentoTile(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 26),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 16,
-              runSpacing: 12,
+              runSpacing: 14,
               children: [
                 Text(
                   'Ready to inspect live cattle frames and test the 6-stage pipeline?',
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 15.5,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Wrap(
-                  spacing: 10,
+                  spacing: 12,
                   children: [
                     HigButton(
                       label: 'Back to Overview',
@@ -1642,6 +1637,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     HigButton(
                       label: 'Launch Weighing Studio',
                       trailingIcon: CupertinoIcons.arrow_right,
+                      accentFill: !c.isDark,
                       expand: false,
                       onPressed: () => state.openAuth(register: false),
                     ),
@@ -1656,79 +1652,8 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 }
 
-class _DesktopSectionIndexRail extends StatelessWidget {
-  const _DesktopSectionIndexRail({
-    required this.activeIndex,
-    required this.onSelect,
-    required this.onOpenCredits,
-  });
-
-  final int activeIndex;
-  final ValueChanged<int> onSelect;
-  final VoidCallback onOpenCredits;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'MONOGRAPH INDEX',
-            style: HigTypography.mono(
-              color: c.tertiaryLabel,
-              fontSize: 10.2,
-              letterSpacing: 0.85,
-            ),
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < _kSections.length; i++) ...[
-            _RailIndexItem(
-              code: _kSections[i].code,
-              title: _kSections[i].shortTitle,
-              active: activeIndex == i,
-              onTap: () => onSelect(i),
-            ),
-            if (i < _kSections.length - 1) const SizedBox(height: 3),
-          ],
-          const SizedBox(height: 14),
-          Divider(height: 1, color: c.separator),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            ),
-            onPressed: onOpenCredits,
-            icon: Icon(
-              CupertinoIcons.doc_text,
-              size: 13.5,
-              color: c.secondaryLabel,
-            ),
-            label: Text(
-              'Credits & CC BY 4.0',
-              style: HigTypography.mono(
-                color: c.secondaryLabel,
-                fontSize: 10.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RailIndexItem extends StatelessWidget {
-  const _RailIndexItem({
+class _TopIndexPill extends StatelessWidget {
+  const _TopIndexPill({
     required this.code,
     required this.title,
     required this.active,
@@ -1748,89 +1673,38 @@ class _RailIndexItem extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
           decoration: BoxDecoration(
-            color: active ? c.accentSubtle : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border(
-              left: BorderSide(
-                color: active ? c.accent : Colors.transparent,
-                width: 2,
-              ),
+            color: active ? c.accentSubtle : c.cardSolid,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: active ? c.accent : c.separator,
             ),
           ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 code,
                 style: HigTypography.mono(
                   color: active ? c.accent : c.tertiaryLabel,
-                  fontSize: 10.6,
+                  fontSize: 11.2,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: active ? c.label : c.secondaryLabel,
-                    fontSize: 12.8,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                  ),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  color: active ? c.label : c.secondaryLabel,
+                  fontSize: 13.8,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MobileSectionJumpBar extends StatelessWidget {
-  const _MobileSectionJumpBar({
-    required this.activeIndex,
-    required this.onSelect,
-  });
-
-  final int activeIndex;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _kSections.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final active = i == activeIndex;
-          return GestureDetector(
-            onTap: () => onSelect(i),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: active ? c.accentSubtle : c.card,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: active ? c.accent : c.separator,
-                ),
-              ),
-              child: Text(
-                '${_kSections[i].code} · ${_kSections[i].shortTitle}',
-                style: HigTypography.mono(
-                  color: active ? c.accent : c.secondaryLabel,
-                  fontSize: 10.8,
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
@@ -1859,37 +1733,37 @@ class _SectionHeading extends StatelessWidget {
               code,
               style: HigTypography.mono(
                 color: c.accent,
-                fontSize: 11,
-                letterSpacing: 0.9,
+                fontSize: 12,
+                letterSpacing: 0.85,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 16),
             Expanded(child: Container(height: 1, color: c.separator)),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 820),
           child: Text(
             title,
             style: TextStyle(
               color: c.label,
-              fontSize: 25,
+              fontSize: 31,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.75,
+              letterSpacing: -0.9,
               height: 1.2,
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 740),
+          constraints: const BoxConstraints(maxWidth: 780),
           child: Text(
             subtitle,
             style: TextStyle(
               color: c.secondaryLabel,
-              fontSize: 14.2,
-              height: 1.52,
+              fontSize: 16.5,
+              height: 1.58,
             ),
           ),
         ),
@@ -1923,26 +1797,26 @@ class _InlineStatReadout extends StatelessWidget {
               value,
               style: TextStyle(
                 color: c.label,
-                fontSize: 28,
+                fontSize: 32,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -1.0,
               ),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 unit,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: HigTypography.mono(color: c.accent, fontSize: 10.5),
+                style: HigTypography.mono(color: c.accent, fontSize: 11.8),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           caption,
-          style: TextStyle(color: c.secondaryLabel, fontSize: 12),
+          style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
         ),
       ],
     );
@@ -1979,27 +1853,27 @@ class _CubicDriftBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.label,
-                  fontSize: 12.6,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Text(
               '+${pct.toStringAsFixed(1)}% vol/mass drift',
               style: HigTypography.mono(
                 color: tint,
-                fontSize: 11.2,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
           child: Container(
-            height: 7,
+            height: 8,
             color: c.cardSolid,
             alignment: Alignment.centerLeft,
             child: AnimatedFractionallySizedBox(
@@ -2038,10 +1912,10 @@ class _StageStepButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
           decoration: BoxDecoration(
             color: active ? c.accentSubtle : c.cardSolid,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(11),
             border: Border.all(
               color: active
                   ? c.accent
@@ -2057,16 +1931,16 @@ class _StageStepButton extends StatelessWidget {
                 code,
                 style: HigTypography.mono(
                   color: active ? c.accent : c.tertiaryLabel,
-                  fontSize: 10.8,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
                   color: active ? c.label : c.secondaryLabel,
-                  fontSize: 12.4,
+                  fontSize: 14.2,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
@@ -2098,10 +1972,10 @@ class _TabChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: active ? c.accentSubtle : c.surfaceWell,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: active ? c.accent : c.separator,
             ),
@@ -2110,7 +1984,7 @@ class _TabChip extends StatelessWidget {
             label,
             style: TextStyle(
               color: active ? c.accent : c.secondaryLabel,
-              fontSize: 12.6,
+              fontSize: 14.2,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
@@ -2138,12 +2012,12 @@ class _MetricBarRow extends StatelessWidget {
     final c = HigColors.of(context);
     final frac = (maeKg / 28.0).clamp(0.15, 1.0);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: primary ? c.accent.withValues(alpha: 0.35) : c.separator,
+          color: primary ? c.accent.withValues(alpha: 0.40) : c.separator,
         ),
       ),
       child: Column(
@@ -2157,27 +2031,27 @@ class _MetricBarRow extends StatelessWidget {
                   model,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 13.4,
+                    fontSize: 15.2,
                     fontWeight: primary ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Text(
                 '${maeKg.toStringAsFixed(2)} kg MAE',
                 style: HigTypography.mono(
                   color: primary ? c.accent : c.secondaryLabel,
-                  fontSize: 12.2,
+                  fontSize: 13.8,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: Container(
-              height: 6,
+              height: 7,
               color: c.cardSolid,
               alignment: Alignment.centerLeft,
               child: TweenAnimationBuilder<double>(
@@ -2193,10 +2067,10 @@ class _MetricBarRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             note,
-            style: TextStyle(color: c.secondaryLabel, fontSize: 11.8),
+            style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
           ),
         ],
       ),

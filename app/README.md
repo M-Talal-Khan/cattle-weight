@@ -21,21 +21,21 @@ Implemented in [`lib/theme/apple_hig.dart`](lib/theme/apple_hig.dart) via `HigCo
 
 ### Color Tokens
 
-| Semantic Role | Graphite Instrument (Dark — Default) | Editorial Slate (Light) | Purpose |
+| Semantic Role | Editorial Slate (Light — Default) | Graphite Instrument (Dark) | Purpose |
 | :--- | :--- | :--- | :--- |
-| `canvas` | `#0A0D12` | `#F4F6FA` | Base viewport backdrop behind particle mesh |
-| `surfaceWell` | `#0E1219` | `#EBEEF5` | Recessed code, formula, and telemetry wells |
-| `card` | `#DD121721` (~87% alpha + 16px blur) | `#EBFFFFFF` | Primary smoked-graphite Bento & section cards |
-| `cardSolid` | `#131822` | `#FFFFFF` | Modals, dialogs, and solid surfaces |
-| `cardElevated` | `#1A212E` | `#F8FAFC` | Selected queue cards and hover fills |
-| `separator` | `#232C3D` | `#DCE2EE` | 1px structural hairlines |
-| `borderHover` | `#394863` | `#94A3B8` | Interactive hover border state |
-| `label` | `#F1F5F9` | `#0F172A` | Primary headings and metric figures |
-| `secondaryLabel` | `#94A3B8` | `#475569` | Body copy (`height: 1.48–1.60`) |
+| `canvas` | `#F7F9FC` | `#0A0D12` | Base viewport backdrop behind particle mesh |
+| `surfaceWell` | `#F1F5F9` | `#0E1219` | Recessed code, formula, and telemetry wells |
+| `card` | `#F7FFFFFF` (+ soft architectural shadow) | `#DD121721` | Primary Bento & section cards |
+| `cardSolid` | `#FFFFFF` | `#131822` | Modals, dialogs, and solid surfaces |
+| `cardElevated` | `#F8FAFC` | `#1A212E` | Selected queue cards and hover fills |
+| `separator` | `#E2E8F0` | `#232C3D` | 1px structural hairlines |
+| `borderHover` | `#94A3B8` | `#394863` | Interactive hover border state |
+| `label` | `#0F172A` | `#F1F5F9` | Primary headings and metric figures |
+| `secondaryLabel` | `#475569` | `#94A3B8` | Body copy (`15.4px–18px`, `height: 1.56–1.65`) |
 | `tertiaryLabel` | `#64748B` | `#64748B` | Muted captions and coordinate labels |
-| `accent` | `#38BDF8` | `#0284C7` | Restrained optical sky-cyan precision accent |
-| `amber` | `#F59E0B` | `#D97706` | Physical yellow calibration disc indicators |
-| `red` | `#EF4444` | `#DC2626` | Destructive actions & high scale-drift alerts |
+| `accent` | `#2563EB` | `#38BDF8` | Precision optical blue/cyan accent |
+| `amber` | `#D97706` | `#F59E0B` | Physical yellow calibration disc indicators |
+| `red` | `#DC2626` | `#EF4444` | Destructive actions & high scale-drift alerts |
 
 ### Dual-Font Hierarchy (`google_fonts`)
 
@@ -60,12 +60,12 @@ Implemented in [`lib/theme/apple_hig.dart`](lib/theme/apple_hig.dart) via `HigCo
 ### Public Entry Flow (Unauthenticated)
 1. **Overview / Landing Page ([`lib/screens/landing_screen.dart`](lib/screens/landing_screen.dart)):**
    - **Shared `PublicTopBar`:** Brand mark, `Overview`, `About`, `Credits` (opens `CreditsModal`), `Sign In`, and `Get Started`.
-   - **7:5 Asymmetric Split Hero:** Prominent **`Launch Weighing Studio`** primary CTA, understated **`Read Technical Monograph`** secondary button, 4-cell inline benchmark strip (`4,548` frames, `98.0%` lock, `102` features, `21.8 kg` cross-set MAE), and an **Interactive Specimen Viewport** with clickable `[01 Silhouette]`, `[02 Ø Sticker]`, `[03 9-Pt Pose]`, and `[04 3D Cloud]` canvas overlays.
-   - **Asymmetric Bento Matrix:** `8:4` top composition (tall Projective Scale Calibration anchor with live `Ø 10.0 cm` vs `Ø 4.4 cm` cubic drift toggle + stacked `98.0%` DIP Lock & Sequential Queue preview) followed by an inverted `5:7` row (Masked Depth Pro 3D Cloud well + 9-Keypoint Pose & empirical MAE bars) and a full-width Studio entry banner.
+   - **Spacious 6:6 Split Hero:** Prominent **`Launch Weighing Studio`** primary CTA, understated **`Explore Methodology`** button, 4-cell benchmark strip, and the interactive **`CowScanSlider`** ([`lib/widgets/cow_scan_slider.dart`](lib/widgets/cow_scan_slider.dart)) before/after draggable silhouette & sticker comparison canvas.
+   - **Asymmetric Bento Matrix:** `7:5` top composition (Projective Scale Calibration anchor with live `Ø 20.0 cm Field Disc` vs `Ø 4.4 cm Dataset` toggle + stacked `98.0%` DIP Lock & Bounded FIFO Queue preview) followed by an inverted `5:7` row (Masked Depth Pro 3D Cloud + 9-Keypoint Pose & MAE bars) and a full-width Studio banner.
 2. **About Page — 8-Section Interactive Monograph ([`lib/screens/about_screen.dart`](lib/screens/about_screen.dart)):**
-   - Accessible both publicly (`isPublic: true`) and inside the authenticated workspace:
+   - Features a centered sticky top **Monograph Index Ribbon** (`01`–`08`) and generous `80px` vertical breathing room between sections:
      - **`01 // Project Introduction`:** Editorial thesis + `7:5` scope anchors.
-     - **`02 // Motivation & Projective Physics`:** Walk-on weighbridge/tape bottlenecks + **Interactive Cubic Scale-Error Simulator** slider (`Δr = ±0.0–4.0 px` comparing `4.4 cm` vs `10.0 cm` markers).
+     - **`02 // Motivation & Projective Physics`:** Walk-on weighbridge/tape bottlenecks + **Interactive Cubic Scale-Error Simulator** slider (`Δr = ±0.0–4.0 px` comparing `4.4 cm` vs `20.0 cm` markers).
      - **`03 // Methodology`:** 3-pillar hybrid paradigm (Classical DIP + Deep Structural Priors + NMI/LASSO Sparsity).
      - **`04 // Technical Pipeline`:** Interactive 6-stage stepper (`01 Seg` → `02 DIP Disc` → `03 Pose-9` → `04 Depth-3D` → `05 Features` → `06 LASSO`) inspecting equations, I/O contracts, latencies, and guardrails.
      - **`05 // Feature Engineering`:** Asymmetric breakdown of `44` Pose (`8 BM + 36 KPD`), `24` 3D Point-Cloud, and expandable `34` Classical 2D DIP descriptors (`Hu Moments`, `BAS`, `Freeman Chain Codes`) + `NMI > 0` selection.
@@ -78,14 +78,14 @@ Implemented in [`lib/theme/apple_hig.dart`](lib/theme/apple_hig.dart) via `HigCo
 ### Authenticated Workspace (`AdaptiveNavigationShell` in [`lib/main.dart`](lib/main.dart))
 - **Herd Overview ([`lib/screens/home_screen.dart`](lib/screens/home_screen.dart)):** `7:5` Bento split pairing an `AnimatedWeightSplineChart` with 2×2 herd KPIs, ear-tag search, registration modal, and longitudinal [`AnimalDetailScreen`](lib/screens/animal_detail_screen.dart).
 - **Weighing Studio ([`lib/screens/capture_screen.dart`](lib/screens/capture_screen.dart)):**
-  - 4 KPI tiles + `Default Calibration` modal (`Quick Scan` or linked ear tag, default `cm`).
+  - 4 KPI tiles + `Default Calibration` modal (`Quick Scan` or linked ear tag, default `20.0 cm`).
   - Horizontal strip of 50 unseen B3 test cattle for rapid 1-click batch testing.
-  - `8:4` Bento workspace: **Active Stage** on the left + **Live Queue** on the right.
-  - **Live Per-Photo `stickerCm` Switching (`_InlineItemStickerCmBar`):** Switch any uploaded/queued/completed photo between `4.4 cm`, `10.0 cm`, or custom `cm` directly in memory (`AppState.updateQueueItemStickerCm`)—recalculating scale or weight immediately **without re-uploading**.
+  - `8:4` Bento workspace: **Active Stage** on the left + **Bounded Scrollable Live Queue (`maxHeight: 460px`)** on the right so queuing 10+ cattle never elongates the webpage.
+  - **Live Per-Photo `stickerCm` Switching (`_InlineItemStickerCmBar`):** Switch any uploaded/queued/completed photo between `4.4 cm`, `20.0 cm`, or custom `cm` directly in memory (`AppState.updateQueueItemStickerCm`)—recalculating scale or weight immediately **without re-uploading**.
   - **Sequential FIFO Estimation Worker (`_drainEstimationQueue`):** Step-1 `/predict/sticker-preview` (`~0.4 s`) runs immediately; once approved, items enter `QueueStage.queuedForEstimation` and execute `/predict` strictly one-at-a-time in FIFO order with automatic retry so CPU Depth Pro passes never time out concurrently.
 - **Weight Telemetry & Overlay ([`lib/screens/result_screen.dart`](lib/screens/result_screen.dart)):** Count-up kg display, ground-truth scale logger (`PATCH /api/v1/measurements/{id}`), `AI Skeleton & Silhouette | Original` switcher, and per-stage latency bars.
-- **Sticker Guide ([`lib/screens/sticker_guide_screen.dart`](lib/screens/sticker_guide_screen.dart)):** Custom-painted 10.0 cm golden disc with red `+` crosshair blueprint and rigid-backing field protocol.
-- **Settings ([`lib/screens/settings_screen.dart`](lib/screens/settings_screen.dart)):** Dark/Light/System theme selector, backend URL health tester, `CreditsModal` row, and session sign-out.
+- **Sticker Guide ([`lib/screens/sticker_guide_screen.dart`](lib/screens/sticker_guide_screen.dart)):** Custom-painted `20.0 cm` golden disc with red `+` crosshair blueprint and rigid-backing field protocol.
+- **Left Sidebar & Settings ([`lib/main.dart`](lib/main.dart), [`lib/screens/settings_screen.dart`](lib/screens/settings_screen.dart)):** Direct **Sign Out** action in the left sidebar (both expanded and collapsed icon modes), Light/Dark/System theme selector, backend URL health tester, and `CreditsModal` row.
 
 ---
 

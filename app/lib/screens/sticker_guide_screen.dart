@@ -11,11 +11,11 @@ class StickerGuideScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 28, 26, 48),
+      padding: const EdgeInsets.fromLTRB(32, 36, 32, 64),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1320),
+            constraints: const BoxConstraints(maxWidth: 1280),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -38,9 +38,9 @@ class StickerGuideScreen extends StatelessWidget {
                           icon: CupertinoIcons.resize,
                           tint: c.accent,
                           label: 'Target Diameter',
-                          value: '≥ 10.0',
+                          value: '20.0',
                           unit: 'cm',
-                          caption: 'Minimizes edge pixel error',
+                          caption: 'Recommended field disc',
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.sun_max_fill,
@@ -131,21 +131,21 @@ class StickerGuideScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '10.0 cm Rigid Dark-Yellow Disc + Red Crosshair',
+                                  '20.0 cm Rigid Dark-Yellow Disc + Red Crosshair',
                                   style: TextStyle(
                                     color: c.label,
-                                    fontSize: 17,
+                                    fontSize: 20,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
+                                    letterSpacing: -0.4,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 10),
                                 Text(
-                                  'Because cattle mass scales cubically with linear scale (Weight ∝ s³), mounting the sticker on stiff card, PVC, or foam board prevents cylindrical flank bending — preserving a true 1:1 circular projection.',
+                                  'Because cattle mass scales cubically with linear scale (Weight ∝ s³), a 20.0 cm rigid disc mounted on stiff card, PVC, or foam board minimizes pixel-boundary error and prevents cylindrical flank bending — preserving a true 1:1 circular projection.',
                                   style: TextStyle(
                                     color: c.secondaryLabel,
-                                    fontSize: 13.8,
-                                    height: 1.45,
+                                    fontSize: 15.5,
+                                    height: 1.58,
                                   ),
                                 ),
                               ],

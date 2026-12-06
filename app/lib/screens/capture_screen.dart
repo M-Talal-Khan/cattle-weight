@@ -121,10 +121,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                       runSpacing: 8,
                       children: [
                         _PresetChip(
-                          label: '10.0 cm Field Disc',
-                          selected: cmCtrl.text.trim() == '10.0',
+                          label: '20.0 cm Field Disc',
+                          selected: cmCtrl.text.trim() == '20.0',
                           onTap: () =>
-                              setModalState(() => cmCtrl.text = '10.0'),
+                              setModalState(() => cmCtrl.text = '20.0'),
                         ),
                         _PresetChip(
                           label: '4.4 cm Dataset',
@@ -306,7 +306,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final horizontalPad = (viewportW * 0.03).clamp(18.0, 38.0);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(horizontalPad, 26, horizontalPad, 48),
+      padding: EdgeInsets.fromLTRB(horizontalPad, 34, horizontalPad, 64),
       children: [
         Center(
           child: ConstrainedBox(
@@ -526,7 +526,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         monoIndex: 'STAGE INPUT // UPLOAD TO QUEUE',
         title: 'Upload Cattle Photographs',
         subtitle:
-            'Select one or multiple side-view frames. Initial preset is ${_stickerCm.toStringAsFixed(1)} cm — and you can switch 4.4 cm ↔ 10.0 cm on any queued photo later without re-uploading.',
+            'Select one or multiple side-view frames. Initial preset is ${_stickerCm.toStringAsFixed(1)} cm — and you can switch 4.4 cm ↔ 20.0 cm on any queued photo later without re-uploading.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -961,36 +961,41 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     color: c.tertiaryLabel,
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    'Queue is empty.\nSelect sample cattle above or upload multiple frames to begin.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: c.secondaryLabel,
-                      fontSize: 12.8,
-                      height: 1.45,
-                    ),
+                Text(
+                  'Queue is empty.\nSelect sample cattle above or upload multiple frames to begin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 14.5,
+                    height: 1.5,
                   ),
+                ),
                 ],
               ),
             )
-          : Column(
-              children: [
-                for (var i = 0; i < queue.length; i++) ...[
-                  _QueueItemCard(
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 460),
+              child: Scrollbar(
+                thumbVisibility: queue.length > 5,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(right: 6),
+                  itemCount: queue.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (_, i) => _QueueItemCard(
                     item: queue[i],
                     selected: state.activeQueueItemId == queue[i].id,
                     onTap: () => state.selectQueueItem(queue[i].id),
                     onRemove: () => state.removeQueueItem(queue[i].id),
                   ),
-                  if (i < queue.length - 1) const SizedBox(height: 8),
-                ],
-              ],
+                ),
+              ),
             ),
     );
   }
 }
 
-/// Live in-memory Sticker Diameter bar allowing instant 4.4 cm / 10.0 cm / Custom
+/// Live in-memory Sticker Diameter bar allowing instant 4.4 cm / 20.0 cm / Custom
 /// switching on an already-uploaded photo without re-uploading!
 class _InlineItemStickerCmBar extends StatelessWidget {
   const _InlineItemStickerCmBar({
@@ -1009,26 +1014,26 @@ class _InlineItemStickerCmBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final is44 = (currentCm - 4.4).abs() < 0.05;
-    final is100 = (currentCm - 10.0).abs() < 0.05;
+    final is200 = (currentCm - 20.0).abs() < 0.05;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: c.separator),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 10,
+        spacing: 12,
         runSpacing: 8,
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(CupertinoIcons.circle_grid_hex, size: 15, color: c.amber),
-              const SizedBox(width: 8),
+              Icon(CupertinoIcons.circle_grid_hex, size: 17, color: c.amber),
+              const SizedBox(width: 9),
               Flexible(
                 child: Text(
                   completedMode
@@ -1038,14 +1043,14 @@ class _InlineItemStickerCmBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: HigTypography.mono(
                     color: c.secondaryLabel,
-                    fontSize: 10.5,
+                    fontSize: 12,
                   ),
                 ),
               ),
             ],
           ),
           Wrap(
-            spacing: 6,
+            spacing: 8,
             runSpacing: 6,
             children: [
               _MiniCmChip(
@@ -1054,15 +1059,15 @@ class _InlineItemStickerCmBar extends StatelessWidget {
                 onTap: () => onSelectPreset(4.4),
               ),
               _MiniCmChip(
-                label: '10.0 cm',
-                active: is100,
-                onTap: () => onSelectPreset(10.0),
+                label: '20.0 cm',
+                active: is200,
+                onTap: () => onSelectPreset(20.0),
               ),
               _MiniCmChip(
-                label: (!is44 && !is100)
+                label: (!is44 && !is200)
                     ? '${currentCm.toStringAsFixed(1)} cm ✎'
                     : 'Custom…',
-                active: !is44 && !is100,
+                active: !is44 && !is200,
                 onTap: onOpenCustom,
               ),
             ],
