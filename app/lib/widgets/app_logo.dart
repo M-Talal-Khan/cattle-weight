@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../theme/apple_hig.dart';
 
-/// Clean, monochrome hardware-style brand mark (Antigravity / Samsung restraint).
-/// Replace the inner FittedBox with `Image.asset('assets/logo.png', fit: BoxFit.contain)`
-/// once your custom logo is ready — scales cleanly with zero cropping.
+/// Precision optical-instrument brand mark for CattleWeight.
 class AppLogo extends StatelessWidget {
   const AppLogo({
     super.key,
-    this.size = 42,
+    this.size = 38,
     this.showWordmark = false,
   });
 
@@ -22,18 +20,31 @@ class AppLogo extends StatelessWidget {
     final mark = Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.18),
       decoration: BoxDecoration(
-        color: c.isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0B0F19),
-        borderRadius: BorderRadius.circular(size * 0.26),
-      ),
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: Icon(
-          CupertinoIcons.viewfinder,
-          color: c.isDark ? const Color(0xFF090A0F) : Colors.white,
-          size: size,
+        color: c.isDark ? const Color(0xFF151C28) : const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(size * 0.25),
+        border: Border.all(
+          color: c.isDark ? c.borderHover : const Color(0xFF1E293B),
+          width: 1.0,
         ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            CupertinoIcons.viewfinder,
+            color: c.isDark ? c.label : Colors.white,
+            size: size * 0.56,
+          ),
+          Container(
+            width: size * 0.14,
+            height: size * 0.14,
+            decoration: BoxDecoration(
+              color: c.accent,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ],
       ),
     );
 
@@ -43,7 +54,7 @@ class AppLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         mark,
-        const SizedBox(width: 12),
+        const SizedBox(width: 11),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,19 +66,19 @@ class AppLogo extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.label,
-                  fontSize: 17.5,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.45,
                 ),
               ),
               Text(
-                'Vision Scale',
+                'OPTICAL BIOMETRY',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: c.secondaryLabel,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
+                style: HigTypography.mono(
+                  color: c.tertiaryLabel,
+                  fontSize: 9.8,
+                  letterSpacing: 0.9,
                 ),
               ),
             ],

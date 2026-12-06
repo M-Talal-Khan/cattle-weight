@@ -58,9 +58,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final state = context.watch<AppState>();
     final user = state.currentUser;
     final themeLabel = switch (state.themeMode) {
-      ThemeMode.dark => 'Aurora Dark',
-      ThemeMode.light => 'Pearl Light',
-      ThemeMode.system => 'Auto',
+      ThemeMode.dark => 'Graphite Dark',
+      ThemeMode.light => 'Slate Light',
+      ThemeMode.system => 'System Auto',
     };
 
     return ListView(
@@ -68,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: const BoxConstraints(maxWidth: 1280),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -97,9 +97,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         HigStatCard(
                           icon: CupertinoIcons.paintbrush_fill,
                           tint: c.indigo,
-                          label: 'Glass Theme',
+                          label: 'Interface Theme',
                           value: themeLabel,
-                          caption: 'Zero-green palette',
+                          caption: 'Optical instrument UI',
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.circle,
@@ -156,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 FadeSlideIn(
                   delayMs: 110,
                   child: HigSection(
-                    header: 'Glassmorphic Appearance',
+                    header: 'Interface Appearance',
                     padding: const EdgeInsets.all(16),
                     children: [
                       CupertinoSlidingSegmentedControl<ThemeMode>(
@@ -167,10 +167,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ThemeMode.dark: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             child: Text(
-                              'Midnight Aurora (Dark)',
+                              'Graphite Instrument (Dark)',
                               style: TextStyle(
                                 color: state.themeMode == ThemeMode.dark
-                                    ? Colors.white
+                                    ? const Color(0xFF07111A)
                                     : c.label,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -180,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ThemeMode.light: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             child: Text(
-                              'Frosted Pearl (Light)',
+                              'Editorial Slate (Light)',
                               style: TextStyle(
                                 color: state.themeMode == ThemeMode.light
                                     ? Colors.white
@@ -196,7 +196,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'System Auto',
                               style: TextStyle(
                                 color: state.themeMode == ThemeMode.system
-                                    ? Colors.white
+                                    ? (c.isDark
+                                          ? const Color(0xFF07111A)
+                                          : Colors.white)
                                     : c.label,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -264,7 +266,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
                 const SizedBox(height: 24),
                 HigSection(
+                  header: 'Attribution & Session',
                   children: [
+                    HigRow(
+                      icon: CupertinoIcons.doc_text,
+                      iconTint: c.accent,
+                      title: 'Credits, Dataset & License (CC BY 4.0)',
+                      subtitle:
+                          'Developer authorship, Acme AI Ltd. dataset source, and academic citation.',
+                      onTap: () => CreditsModal.show(context),
+                    ),
                     HigRow(
                       icon: CupertinoIcons.square_arrow_right,
                       title: 'Sign Out of Session',

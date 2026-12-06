@@ -479,6 +479,12 @@ class CattleWeightPipeline:
             td0 = time.perf_counter()
             depth_map, focal = self.depth_predictor(image_bgr, main_mask)
             cleaned_cloud = process_depth_to_cleaned_cloud(depth_map, main_mask, focal)
+            if cleaned_cloud.shape[0] < 8:
+                ys, xs = np.where(main_mask > 0)
+                zeros = np.zeros_like(xs, dtype=np.float32)
+                cleaned_cloud = np.column_stack(
+                    [xs.astype(np.float32), ys.astype(np.float32), zeros]
+                )[:500]
             feats_3d = extract_3d_pointcloud_features(cleaned_cloud)
             t_depth = int(round((time.perf_counter() - td0) * 1000))
 

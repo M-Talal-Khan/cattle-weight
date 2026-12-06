@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
 
@@ -29,9 +30,9 @@ class _Particle {
   bool initialized = false;
 }
 
-/// Antigravity-inspired interactive Mouse-Repulsion Particle Field backdrop.
-/// Particles float gently in space and noticeably push away with spring physics
-/// whenever the cursor moves across the viewport.
+/// Interactive Photogrammetric Particle & Spiderweb Network Backdrop.
+/// Preserves the computer-vision point-cloud / triangulation mesh identity
+/// with spring-damped cursor repulsion and zero intrusive cursor circles.
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
@@ -53,13 +54,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   void initState() {
     super.initState();
     final rng = math.Random(42);
-    _particles = List.generate(98, (_) {
+    _particles = List.generate(96, (_) {
       return _Particle(
         anchorRx: rng.nextDouble(),
         anchorRy: rng.nextDouble(),
-        radius: 1.6 + rng.nextDouble() * 1.8,
+        radius: 1.4 + rng.nextDouble() * 1.5,
         phase: rng.nextDouble() * math.pi * 2,
-        speed: 0.42 + rng.nextDouble() * 0.65,
+        speed: 0.38 + rng.nextDouble() * 0.58,
       );
     });
     _ticker = createTicker(_onTick)..start();
@@ -71,18 +72,18 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _time = nextTime;
     if (_lastSize == Size.zero) return;
 
-    const repelRadius = 175.0;
-    const repelForce = 2600.0;
-    const springK = 5.2;
+    const repelRadius = 170.0;
+    const repelForce = 2450.0;
+    const springK = 5.0;
     const damping = 0.86;
 
     for (final p in _particles) {
       final homeX =
           p.anchorRx * _lastSize.width +
-          math.sin(_time * p.speed + p.phase) * 14.0;
+          math.sin(_time * p.speed + p.phase) * 13.0;
       final homeY =
           p.anchorRy * _lastSize.height +
-          math.cos(_time * p.speed * 0.85 + p.phase) * 14.0;
+          math.cos(_time * p.speed * 0.85 + p.phase) * 13.0;
 
       if (!p.initialized) {
         p.x = homeX;
@@ -169,29 +170,28 @@ class _ParticleFieldPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Very subtle architectural top-center ambient vignette (Samsung/Oppo style)
-    final glowPaint = Paint()
+    // Restrained optical top-horizon illumination (no heavy gradient blobs).
+    final horizonPaint = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(0, -0.75),
-        radius: 0.9,
+        center: const Alignment(0, -0.88),
+        radius: 0.95,
         colors: [
-          colors.accent.withValues(alpha: colors.isDark ? 0.09 : 0.05),
+          colors.accent.withValues(alpha: colors.isDark ? 0.065 : 0.04),
           colors.canvas.withValues(alpha: 0.0),
         ],
       ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, glowPaint);
+    canvas.drawRect(Offset.zero & size, horizonPaint);
 
     final ptr = pointer;
     final baseDotColor = colors.isDark
-        ? const Color(0xFFE2E8F0)
+        ? const Color(0xFFCBD5E1)
         : const Color(0xFF334155);
     final webBaseColor = colors.isDark
-        ? const Color(0xFF94A3B8)
-        : const Color(0xFF475569);
-    final linePaint = Paint()..strokeWidth = 0.95;
-    const maxLinkDist = 152.0;
+        ? const Color(0xFF64748B)
+        : const Color(0xFF64748B);
+    final linePaint = Paint()..strokeWidth = 0.85;
+    const maxLinkDist = 150.0;
 
-    // 1. Ambient & cursor-energized geometric spiderweb / plexus mesh
     for (var i = 0; i < particles.length; i++) {
       final p = particles[i];
       if (!p.initialized) continue;
@@ -199,12 +199,12 @@ class _ParticleFieldPainter extends CustomPainter {
       var pBoost = 0.0;
       if (ptr != null) {
         final dPtr = (Offset(p.x, p.y) - ptr).distance;
-        if (dPtr < 230) {
-          pBoost = 1.0 - dPtr / 230.0;
+        if (dPtr < 220) {
+          pBoost = 1.0 - dPtr / 220.0;
         }
-        // Direct spiderweb tether to cursor when within 150px
-        if (dPtr < 150) {
-          final ptrAlpha = (1.0 - dPtr / 150.0) * (colors.isDark ? 0.38 : 0.28);
+        if (dPtr < 145) {
+          final ptrAlpha =
+              (1.0 - dPtr / 145.0) * (colors.isDark ? 0.30 : 0.22);
           linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
           canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
         }
@@ -219,21 +219,24 @@ class _ParticleFieldPainter extends CustomPainter {
         if (distSq < maxLinkDist * maxLinkDist) {
           final dist = math.sqrt(distSq);
           final proximity = 1.0 - (dist / maxLinkDist);
-          final baseAlpha = proximity * (colors.isDark ? 0.22 : 0.16);
-          final energizedAlpha = proximity * pBoost * 0.42;
-          final lineColor = Color.lerp(webBaseColor, colors.accent, pBoost * 0.75)!
-              .withValues(alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.65));
+          final baseAlpha = proximity * (colors.isDark ? 0.19 : 0.14);
+          final energizedAlpha = proximity * pBoost * 0.34;
+          final lineColor =
+              Color.lerp(webBaseColor, colors.accent, pBoost * 0.7)!
+                  .withValues(
+                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.55),
+                  );
           linePaint.color = lineColor;
           canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
         }
       }
 
-      final dotAlpha = (colors.isDark ? 0.42 : 0.34) + pBoost * 0.50;
+      final dotAlpha = (colors.isDark ? 0.36 : 0.28) + pBoost * 0.45;
       final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.65)!
-          .withValues(alpha: dotAlpha.clamp(0.0, 0.95));
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.90));
       canvas.drawCircle(
         Offset(p.x, p.y),
-        p.radius + pBoost * 1.1,
+        p.radius + pBoost * 0.9,
         Paint()..color = dotColor,
       );
     }
@@ -249,7 +252,7 @@ class FadeSlideIn extends StatelessWidget {
     super.key,
     required this.child,
     this.delayMs = 0,
-    this.offsetY = 12,
+    this.offsetY = 10,
   });
 
   final Widget child;
@@ -260,7 +263,7 @@ class FadeSlideIn extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: 380 + delayMs),
+      duration: Duration(milliseconds: 340 + delayMs),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
         return Opacity(
@@ -276,7 +279,66 @@ class FadeSlideIn extends StatelessWidget {
   }
 }
 
-/// Clean architectural page header (no fake AI badges or gradients).
+/// Precision Monospace Telemetry Pill (`JetBrains Mono`).
+class MonoTag extends StatelessWidget {
+  const MonoTag({
+    super.key,
+    required this.text,
+    this.tint,
+    this.dotColor,
+  });
+
+  final String text;
+  final Color? tint;
+  final Color? dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    final fg = tint ?? c.secondaryLabel;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: tint != null ? tint!.withValues(alpha: 0.10) : c.surfaceWell,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: tint != null ? tint!.withValues(alpha: 0.28) : c.separator,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dotColor != null) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: HigTypography.mono(
+                color: fg,
+                fontSize: 10.8,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.55,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Editorial & Technical Page Header with optional Monospace Index Eyebrow.
 class HigPageHeader extends StatelessWidget {
   const HigPageHeader({
     super.key,
@@ -295,36 +357,62 @@ class HigPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.end,
         runSpacing: 14,
-        spacing: 16,
+        spacing: 20,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (eyebrow != null) ...[
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 2,
+                        color: c.accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          eyebrow!.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: HigTypography.mono(
+                            color: c.accent,
+                            fontSize: 11,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Text(
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 28,
+                    fontSize: 30,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.8,
-                    height: 1.15,
+                    letterSpacing: -0.95,
+                    height: 1.14,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 14,
-                      height: 1.4,
+                      fontSize: 14.5,
+                      height: 1.48,
                     ),
                   ),
                 ],
@@ -338,7 +426,7 @@ class HigPageHeader extends StatelessWidget {
   }
 }
 
-/// Clean smoked-glass card with subtle BackdropFilter blur & thin hairline border.
+/// Machined Smoked-Graphite Card Section with thin hairline dividers.
 class HigSection extends StatefulWidget {
   const HigSection({
     super.key,
@@ -372,7 +460,7 @@ class _HigSectionState extends State<HigSection> {
         items.add(
           Divider(
             height: 1,
-            thickness: 0.7,
+            thickness: 0.8,
             indent: 18,
             endIndent: 18,
             color: c.separator,
@@ -386,14 +474,13 @@ class _HigSectionState extends State<HigSection> {
       children: [
         if (widget.header != null)
           Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            padding: const EdgeInsets.only(left: 2, bottom: 9),
             child: Text(
-              widget.header!,
-              style: TextStyle(
+              widget.header!.toUpperCase(),
+              style: HigTypography.mono(
                 color: c.secondaryLabel,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.1,
+                fontSize: 11.2,
+                letterSpacing: 0.75,
               ),
             ),
           ),
@@ -401,20 +488,18 @@ class _HigSectionState extends State<HigSection> {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 width: double.infinity,
                 padding: widget.padding,
                 decoration: BoxDecoration(
                   color: c.card,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _hovered
-                        ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
-                        : c.separator,
+                    color: _hovered ? c.borderHover : c.separator,
                     width: 1.0,
                   ),
                 ),
@@ -428,13 +513,13 @@ class _HigSectionState extends State<HigSection> {
         ),
         if (widget.footer != null)
           Padding(
-            padding: const EdgeInsets.only(left: 2, top: 7),
+            padding: const EdgeInsets.only(left: 2, top: 8),
             child: Text(
               widget.footer!,
               style: TextStyle(
                 color: c.tertiaryLabel,
                 fontSize: 12.2,
-                height: 1.4,
+                height: 1.45,
               ),
             ),
           ),
@@ -443,7 +528,7 @@ class _HigSectionState extends State<HigSection> {
   }
 }
 
-/// Clean minimal row without cartoon icon boxes.
+/// Clean minimal row for structured lists and settings.
 class HigRow extends StatelessWidget {
   const HigRow({
     super.key,
@@ -477,7 +562,7 @@ class HigRow extends StatelessWidget {
             Icon(
               icon,
               size: 18,
-              color: destructive ? c.red : c.secondaryLabel,
+              color: destructive ? c.red : (iconTint ?? c.secondaryLabel),
             ),
             const SizedBox(width: 13),
           ],
@@ -495,13 +580,13 @@ class HigRow extends StatelessWidget {
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 12.5,
-                      height: 1.35,
+                      fontSize: 12.6,
+                      height: 1.38,
                     ),
                   ),
                 ],
@@ -527,7 +612,7 @@ class HigRow extends StatelessWidget {
   }
 }
 
-/// Restrained Samsung/Oppo-style summary card with clean typography & subtle glass.
+/// Telemetry Metric Card with tabular figures and crisp border hierarchy.
 class HigStatCard extends StatefulWidget {
   const HigStatCard({
     super.key,
@@ -571,131 +656,144 @@ class _HigStatCardState extends State<HigStatCard> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _hovered
-                      ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
-                      : c.separator,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.secondaryLabel,
-                      fontSize: 12.2,
-                      fontWeight: FontWeight.w500,
-                    ),
+          duration: const Duration(milliseconds: 160),
+          transform: Matrix4.translationValues(0, _hovered ? -1.5 : 0, 0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _hovered ? c.borderHover : c.separator,
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: widget.numericValue != null
-                            ? TweenAnimationBuilder<double>(
-                                tween: Tween(
-                                  begin: 0,
-                                  end: widget.numericValue!,
-                                ),
-                                duration: const Duration(milliseconds: 650),
-                                curve: Curves.easeOutCubic,
-                                builder: (_, val, _) => Text(
-                                  val.toStringAsFixed(widget.decimals),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.label.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HigTypography.mono(
+                              color: c.tertiaryLabel,
+                              fontSize: 10.5,
+                              letterSpacing: 0.65,
+                            ),
+                          ),
+                        ),
+                        Icon(widget.icon, size: 14, color: widget.tint),
+                      ],
+                    ),
+                    const SizedBox(height: 11),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: widget.numericValue != null
+                              ? TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin: 0,
+                                    end: widget.numericValue!,
+                                  ),
+                                  duration: const Duration(milliseconds: 620),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, val, _) => Text(
+                                    val.toStringAsFixed(widget.decimals),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: c.label,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.9,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  widget.value,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: c.label,
-                                    fontSize: 26,
+                                    fontSize: 23,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.8,
+                                    letterSpacing: -0.7,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
-                              )
-                            : Text(
-                                widget.value,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.6,
-                                ),
-                              ),
-                      ),
-                      if (widget.unit != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          widget.unit!,
-                          style: TextStyle(
-                            color: c.secondaryLabel,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
+                        if (widget.unit != null) ...[
+                          const SizedBox(width: 5),
+                          Text(
+                            widget.unit!,
+                            style: HigTypography.mono(
+                              color: c.secondaryLabel,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  if (widget.caption != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.caption!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: c.tertiaryLabel,
-                        fontSize: 11.5,
-                      ),
                     ),
+                    if (widget.caption != null) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        widget.caption!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 11.8,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
-        ),
         ),
       ),
     );
   }
 }
 
-/// Crisp high-contrast monochrome hardware button (Antigravity / Samsung style).
+/// High-Contrast Architectural Action Button.
 class HigButton extends StatefulWidget {
   const HigButton({
     super.key,
     required this.label,
     this.icon,
+    this.trailingIcon,
     this.onPressed,
     this.secondary = false,
     this.destructive = false,
+    this.accentFill = false,
     this.expand = true,
+    this.height = 45,
   });
 
   final String label;
   final IconData? icon;
+  final IconData? trailingIcon;
   final VoidCallback? onPressed;
   final bool secondary;
   final bool destructive;
+  final bool accentFill;
   final bool expand;
+  final double height;
 
   @override
   State<HigButton> createState() => _HigButtonState();
@@ -709,25 +807,34 @@ class _HigButtonState extends State<HigButton> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final disabled = widget.onPressed == null;
-    final scale = disabled ? 1.0 : (_pressed ? 0.98 : (_hovered ? 1.01 : 1.0));
+    final scale = disabled ? 1.0 : (_pressed ? 0.985 : 1.0);
 
     final Color bg;
     final Color fg;
+    Border? border;
+
     if (disabled) {
       bg = c.tertiaryFill;
       fg = c.tertiaryLabel;
+      border = Border.all(color: c.separator);
     } else if (widget.destructive) {
       bg = widget.secondary ? c.red.withValues(alpha: 0.12) : c.red;
       fg = widget.secondary ? c.red : Colors.white;
+      if (widget.secondary) {
+        border = Border.all(color: c.red.withValues(alpha: 0.35));
+      }
     } else if (widget.secondary) {
-      bg = _hovered ? c.separator : c.tertiaryFill;
+      bg = _hovered ? c.cardElevated : c.tertiaryFill;
       fg = c.label;
+      border = Border.all(color: _hovered ? c.borderHover : c.separator);
+    } else if (widget.accentFill) {
+      bg = _hovered ? c.cyan : c.accent;
+      fg = c.isDark ? const Color(0xFF07111A) : Colors.white;
     } else {
-      // Primary: crisp white pill on dark mode, deep ink on light mode
       bg = c.isDark
           ? (_hovered ? Colors.white : const Color(0xFFF1F5F9))
-          : (_hovered ? const Color(0xFF1E293B) : const Color(0xFF0B0F19));
-      fg = c.isDark ? const Color(0xFF090A0F) : Colors.white;
+          : (_hovered ? const Color(0xFF1E293B) : const Color(0xFF0F172A));
+      fg = c.isDark ? const Color(0xFF0A0D12) : Colors.white;
     }
 
     return MouseRegion(
@@ -744,25 +851,23 @@ class _HigButtonState extends State<HigButton> {
         onTap: widget.onPressed,
         child: AnimatedScale(
           scale: scale,
-          duration: const Duration(milliseconds: 120),
+          duration: const Duration(milliseconds: 110),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            height: 46,
+            height: widget.height,
             width: widget.expand ? double.infinity : null,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(11),
-              border: widget.secondary
-                  ? Border.all(color: c.separator)
-                  : null,
+              borderRadius: BorderRadius.circular(10),
+              border: border,
             ),
             child: Row(
               mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (widget.icon != null) ...[
-                  Icon(iconOrNull(widget.icon), size: 16, color: fg),
+                  Icon(widget.icon, size: 15.5, color: fg),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
@@ -772,12 +877,16 @@ class _HigButtonState extends State<HigButton> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: fg,
-                      fontSize: 14,
+                      fontSize: 13.8,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.15,
                     ),
                   ),
                 ),
+                if (widget.trailingIcon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(widget.trailingIcon, size: 15, color: fg),
+                ],
               ],
             ),
           ),
@@ -785,8 +894,6 @@ class _HigButtonState extends State<HigButton> {
       ),
     );
   }
-
-  IconData? iconOrNull(IconData? ic) => ic;
 }
 
 /// Clean minimal 4-segment Password Strength Meter (Zero Green).
@@ -881,7 +988,7 @@ class _ReqDot extends StatelessWidget {
   }
 }
 
-/// Smooth animated cubic Bezier spline graph (restrained Cobalt/Monochrome stroke).
+/// Smooth animated cubic Bezier spline graph.
 class AnimatedWeightSplineChart extends StatelessWidget {
   const AnimatedWeightSplineChart({
     super.key,
@@ -943,7 +1050,7 @@ class _SplineChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padL = 40.0;
+    const padL = 42.0;
     const padR = 14.0;
     const padT = 16.0;
     const padB = 18.0;
@@ -957,17 +1064,24 @@ class _SplineChartPainter extends CustomPainter {
 
     final gridPaint = Paint()
       ..color = colors.separator
-      ..strokeWidth = 0.7;
+      ..strokeWidth = 0.8;
 
     for (var i = 0; i <= 3; i++) {
       final frac = i / 3.0;
       final y = padT + chartH * (1.0 - frac);
-      canvas.drawLine(Offset(padL, y), Offset(size.width - padR, y), gridPaint);
+      canvas.drawLine(
+        Offset(padL, y),
+        Offset(size.width - padR, y),
+        gridPaint,
+      );
       final kgVal = baseMin + span * frac;
       final tp = TextPainter(
         text: TextSpan(
           text: kgVal.toStringAsFixed(0),
-          style: TextStyle(color: colors.tertiaryLabel, fontSize: 10.5),
+          style: HigTypography.mono(
+            color: colors.tertiaryLabel,
+            fontSize: 10.2,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1006,7 +1120,7 @@ class _SplineChartPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            colors.accent.withValues(alpha: 0.20 * progress),
+            colors.accent.withValues(alpha: 0.18 * progress),
             colors.accent.withValues(alpha: 0.0),
           ],
         ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH)),
@@ -1016,7 +1130,7 @@ class _SplineChartPainter extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.0
         ..color = colors.accent,
     );
 
@@ -1048,8 +1162,8 @@ class HigBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: tint.withValues(alpha: 0.30)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tint.withValues(alpha: 0.32)),
       ),
       child: Row(
         children: [
@@ -1064,7 +1178,7 @@ class HigBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: c.label, fontSize: 13, height: 1.35),
+              style: TextStyle(color: c.label, fontSize: 13, height: 1.38),
             ),
           ),
         ],
@@ -1087,14 +1201,14 @@ class HigLoadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
           decoration: BoxDecoration(
-            color: c.cardSolid.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(18),
+            color: c.cardSolid.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: c.separator),
           ),
           child: Column(
@@ -1132,25 +1246,32 @@ class HigLoadingCard extends StatelessWidget {
   }
 }
 
-/// Asymmetric Bento Grid Card with smoked-glass blur, optional eyebrow/title, and hover lift.
+/// Asymmetric Bento Architecture Tile with calibrated graphite contrast,
+/// optional monospace coordinate index (`01 // MODULE`), and subtle top hairline.
 class BentoTile extends StatefulWidget {
   const BentoTile({
     super.key,
+    this.monoIndex,
     this.eyebrow,
     this.title,
     this.subtitle,
     this.trailing,
     required this.child,
-    this.padding = const EdgeInsets.all(22),
+    this.padding = const EdgeInsets.all(24),
+    this.accentTopRule = false,
+    this.recessed = false,
     this.onTap,
   });
 
+  final String? monoIndex;
   final String? eyebrow;
   final String? title;
   final String? subtitle;
   final Widget? trailing;
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final bool accentTopRule;
+  final bool recessed;
   final VoidCallback? onTap;
 
   @override
@@ -1163,6 +1284,8 @@ class _BentoTileState extends State<BentoTile> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final effectiveEyebrow = widget.monoIndex ?? widget.eyebrow;
+
     return MouseRegion(
       cursor: widget.onTap != null
           ? SystemMouseCursors.click
@@ -1172,22 +1295,23 @@ class _BentoTileState extends State<BentoTile> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 170),
           curve: Curves.easeOut,
-          transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
+          transform: Matrix4.translationValues(
+            0,
+            (_hovered && widget.onTap != null) ? -2 : 0,
+            0,
+          ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: Container(
-                padding: widget.padding,
                 decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(20),
+                  color: widget.recessed ? c.surfaceWell : c.card,
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: _hovered
-                        ? (c.isDark ? Colors.white24 : const Color(0xFFCBD5E1))
-                        : c.separator,
+                    color: _hovered ? c.borderHover : c.separator,
                     width: 1.0,
                   ),
                 ),
@@ -1195,64 +1319,330 @@ class _BentoTileState extends State<BentoTile> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (widget.eyebrow != null ||
-                        widget.title != null ||
-                        widget.trailing != null) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    if (widget.accentTopRule)
+                      Container(
+                        height: 2,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              c.accent.withValues(alpha: 0.85),
+                              c.accent.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: widget.padding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: Column(
+                          if (effectiveEyebrow != null ||
+                              widget.title != null ||
+                              widget.trailing != null) ...[
+                            Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (widget.eyebrow != null) ...[
-                                  Text(
-                                    widget.eyebrow!.toUpperCase(),
-                                    style: TextStyle(
-                                      color: c.tertiaryLabel,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.9,
-                                    ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (effectiveEyebrow != null) ...[
+                                        Text(
+                                          effectiveEyebrow.toUpperCase(),
+                                          style: HigTypography.mono(
+                                            color: widget.monoIndex != null
+                                                ? c.accent
+                                                : c.tertiaryLabel,
+                                            fontSize: 10.6,
+                                            letterSpacing: 0.85,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                      ],
+                                      if (widget.title != null)
+                                        Text(
+                                          widget.title!,
+                                          style: TextStyle(
+                                            color: c.label,
+                                            fontSize: 18.5,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.45,
+                                            height: 1.22,
+                                          ),
+                                        ),
+                                      if (widget.subtitle != null) ...[
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          widget.subtitle!,
+                                          style: TextStyle(
+                                            color: c.secondaryLabel,
+                                            fontSize: 13.5,
+                                            height: 1.48,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                  const SizedBox(height: 5),
-                                ],
-                                if (widget.title != null)
-                                  Text(
-                                    widget.title!,
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 17.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.4,
-                                    ),
-                                  ),
-                                if (widget.subtitle != null) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    widget.subtitle!,
-                                    style: TextStyle(
-                                      color: c.secondaryLabel,
-                                      fontSize: 13.2,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
+                                ),
+                                ?widget.trailing,
                               ],
                             ),
-                          ),
-                          ?widget.trailing,
+                            const SizedBox(height: 18),
+                          ],
+                          widget.child,
                         ],
                       ),
-                      const SizedBox(height: 16),
-                    ],
-                    widget.child,
+                    ),
                   ],
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Subtle, Accurate Developer, Dataset & Literature Attribution Modal.
+class CreditsModal {
+  static const String datasetUrl =
+      'https://www.kaggle.com/datasets/sadhliroomyprime/cattle-weight-detection-model-dataset-12k';
+  static const String datasetVersionUrl = 'https://www.kaggle.com/dsv/8858637';
+  static const String paperCitation =
+      'G. Botazzo Rozendo, M. Dadi, A. Franco, A. Lumini, "Cattle weight estimation using 2D side-view images and estimated depth-based 3D modeling," Smart Agricultural Technology, vol. 12, 101099, 2025. doi:10.1016/j.atech.2025.101099';
+
+  static Future<void> show(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final c = HigColors.of(ctx);
+        return Dialog(
+          backgroundColor: c.cardSolid,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: c.separator),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'CREDITS · LICENSING · ATTRIBUTION',
+                              style: HigTypography.mono(
+                                color: c.accent,
+                                fontSize: 10.8,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Project Authorship & Data Sources',
+                              style: TextStyle(
+                                color: c.label,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(
+                          CupertinoIcons.xmark,
+                          size: 17,
+                          color: c.secondaryLabel,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Developer
+                          _CreditBlock(
+                            index: '01 // DEVELOPER',
+                            title: 'Muhammad Talal Khan',
+                            body:
+                                'End-to-end engineering of the CattleWeight system: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose training, Apple Depth Pro point-cloud integration, FastAPI backend, and cross-platform Flutter client.',
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 2. Dataset Attribution (Acme AI Ltd. — CC BY 4.0)
+                          _CreditBlock(
+                            index: '02 // DATASET ATTRIBUTION · CC BY 4.0',
+                            title:
+                                'Cattle Weight Detection Model + Dataset (12k~) — Acme AI Ltd.',
+                            body:
+                                'Original Creator & Publisher: Acme AI Ltd. (www.acmeai.tech), published on Kaggle (sadhliroomyprime) under the BMGF-LivestockWeight-CV initiative.\n'
+                                'Subset Used: Side-view cattle photographs with reference stickers from Batches B3 (2,603 frames) and B4 (1,945 frames).\n'
+                                'License: Creative Commons Attribution 4.0 International (CC BY 4.0).\n'
+                                'Source: $datasetUrl',
+                            actionLabel: 'Copy Dataset URL',
+                            onAction: () async {
+                              await Clipboard.setData(
+                                const ClipboardData(text: datasetUrl),
+                              );
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Dataset URL copied to clipboard.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 3. Methodological Reference
+                          _CreditBlock(
+                            index: '03 // METHODOLOGICAL REFERENCE',
+                            title: 'Botazzo Rozendo et al. (2025)',
+                            body: paperCitation,
+                            actionLabel: 'Copy Citation',
+                            onAction: () async {
+                              await Clipboard.setData(
+                                const ClipboardData(text: paperCitation),
+                              );
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Academic citation copied to clipboard.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: HigButton(
+                      label: 'Done',
+                      expand: false,
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CreditBlock extends StatelessWidget {
+  const _CreditBlock({
+    required this.index,
+    required this.title,
+    required this.body,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String index;
+  final String title;
+  final String body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.surfaceWell,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  index,
+                  style: HigTypography.mono(
+                    color: c.tertiaryLabel,
+                    fontSize: 10.4,
+                    letterSpacing: 0.75,
+                  ),
+                ),
+              ),
+              if (actionLabel != null && onAction != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                  ),
+                  onPressed: onAction,
+                  icon: Icon(
+                    CupertinoIcons.doc_on_doc,
+                    size: 13,
+                    color: c.accent,
+                  ),
+                  label: Text(
+                    actionLabel!,
+                    style: HigTypography.mono(
+                      color: c.accent,
+                      fontSize: 10.8,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            style: TextStyle(
+              color: c.label,
+              fontSize: 14.8,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.25,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SelectableText(
+            body,
+            style: TextStyle(
+              color: c.secondaryLabel,
+              fontSize: 12.8,
+              height: 1.5,
+            ),
+          ),
+        ],
       ),
     );
   }

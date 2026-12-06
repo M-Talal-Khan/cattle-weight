@@ -2,19 +2,25 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Restrained Hardware-Flagship Monochrome & Smoked-Glass Design System
-/// Inspired by Google Antigravity, Samsung, and OPPO web aesthetics:
-/// Deep matte obsidian, clean architectural whitespace, subtle frosted glass,
-/// crisp high-contrast actions, and zero cluttered rainbow gradients or green.
+/// Graphite Optical Instrument & Editorial Slate Design System.
+/// Engineered for scientific computer-vision & livestock biometry software:
+/// - Calibrated obsidian-graphite dark surfaces with distinct elevation tiers
+/// - Machined 1px hairlines and recessed telemetry wells
+/// - Restrained optical sky-cyan precision accent + ochre calibration marker tint
+/// - Zero green accents and zero generic AI-dashboard neon/purple gradients.
 class HigColors {
   const HigColors({
     required this.isDark,
     required this.canvas,
+    required this.surfaceWell,
     required this.card,
     required this.cardSolid,
+    required this.cardElevated,
     required this.tertiaryFill,
     required this.separator,
+    required this.borderHover,
     required this.accent,
+    required this.accentSubtle,
     required this.indigo,
     required this.cyan,
     required this.amber,
@@ -26,11 +32,15 @@ class HigColors {
 
   final bool isDark;
   final Color canvas;
+  final Color surfaceWell;
   final Color card;
   final Color cardSolid;
+  final Color cardElevated;
   final Color tertiaryFill;
   final Color separator;
+  final Color borderHover;
   final Color accent;
+  final Color accentSubtle;
   final Color indigo;
   final Color cyan;
   final Color amber;
@@ -40,8 +50,8 @@ class HigColors {
   final Color tertiaryLabel;
 
   LinearGradient get primaryGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
     colors: [accent, cyan],
   );
 
@@ -55,40 +65,100 @@ class HigColors {
 
   static const dark = HigColors(
     isDark: true,
-    canvas: Color(0xFF090A0F),
-    card: Color(0x0FFFFFFF),
-    cardSolid: Color(0xFF12141C),
-    tertiaryFill: Color(0x12FFFFFF),
-    separator: Color(0x1FFFFFFF),
-    accent: Color(0xFF3B82F6),
+    canvas: Color(0xFF0A0D12),
+    surfaceWell: Color(0xFF0E1219),
+    card: Color(0xDD121721),
+    cardSolid: Color(0xFF131822),
+    cardElevated: Color(0xFF1A212E),
+    tertiaryFill: Color(0xFF171E2A),
+    separator: Color(0xFF232C3D),
+    borderHover: Color(0xFF394863),
+    accent: Color(0xFF38BDF8),
+    accentSubtle: Color(0x1C38BDF8),
     indigo: Color(0xFF64748B),
-    cyan: Color(0xFF60A5FA),
+    cyan: Color(0xFF7DD3FC),
     amber: Color(0xFFF59E0B),
     red: Color(0xFFEF4444),
-    label: Color(0xFFF8FAFC),
+    label: Color(0xFFF1F5F9),
     secondaryLabel: Color(0xFF94A3B8),
     tertiaryLabel: Color(0xFF64748B),
   );
 
   static const light = HigColors(
     isDark: false,
-    canvas: Color(0xFFF7F8FA),
-    card: Color(0xD9FFFFFF),
+    canvas: Color(0xFFF4F6FA),
+    surfaceWell: Color(0xFFEBEEF5),
+    card: Color(0xEBFFFFFF),
     cardSolid: Color(0xFFFFFFFF),
-    tertiaryFill: Color(0xFFEEF1F6),
-    separator: Color(0xFFE2E6EE),
-    accent: Color(0xFF2563EB),
+    cardElevated: Color(0xFFF8FAFC),
+    tertiaryFill: Color(0xFFEDF1F7),
+    separator: Color(0xFFDCE2EE),
+    borderHover: Color(0xFF94A3B8),
+    accent: Color(0xFF0284C7),
+    accentSubtle: Color(0x140284C7),
     indigo: Color(0xFF475569),
-    cyan: Color(0xFF2563EB),
+    cyan: Color(0xFF0369A1),
     amber: Color(0xFFD97706),
     red: Color(0xFFDC2626),
-    label: Color(0xFF0B0F19),
-    secondaryLabel: Color(0xFF525E71),
-    tertiaryLabel: Color(0xFF94A3B8),
+    label: Color(0xFF0F172A),
+    secondaryLabel: Color(0xFF475569),
+    tertiaryLabel: Color(0xFF64748B),
   );
 
   static HigColors of(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark ? dark : light;
+  }
+}
+
+/// Editorial + Technical Monospace Typography Helpers (`Inter` + `JetBrains Mono`).
+class HigTypography {
+  static TextStyle mono({
+    required Color color,
+    double fontSize = 11.5,
+    FontWeight fontWeight = FontWeight.w600,
+    double letterSpacing = 0.4,
+    double? height,
+  }) {
+    return GoogleFonts.jetBrainsMono(
+      color: color,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      height: height,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
+  static TextStyle display({
+    required Color color,
+    double fontSize = 48,
+    FontWeight fontWeight = FontWeight.w700,
+    double letterSpacing = -1.8,
+    double height = 1.08,
+  }) {
+    return GoogleFonts.inter(
+      color: color,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      height: height,
+    );
+  }
+
+  static TextStyle heading({
+    required Color color,
+    double fontSize = 24,
+    FontWeight fontWeight = FontWeight.w700,
+    double letterSpacing = -0.7,
+    double height = 1.2,
+  }) {
+    return GoogleFonts.inter(
+      color: color,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      height: height,
+    );
   }
 }
 
@@ -101,7 +171,7 @@ class AppleHigTheme {
     final scheme = ColorScheme(
       brightness: c.isDark ? Brightness.dark : Brightness.light,
       primary: c.accent,
-      onPrimary: Colors.white,
+      onPrimary: c.isDark ? const Color(0xFF08111B) : Colors.white,
       secondary: c.indigo,
       onSecondary: Colors.white,
       tertiary: c.cyan,
@@ -122,7 +192,7 @@ class AppleHigTheme {
       scaffoldBackgroundColor: c.canvas,
       dividerColor: c.separator,
       splashFactory: NoSplash.splashFactory,
-      highlightColor: c.label.withValues(alpha: 0.05),
+      highlightColor: c.label.withValues(alpha: 0.04),
       cupertinoOverrideTheme: CupertinoThemeData(
         brightness: c.isDark ? Brightness.dark : Brightness.light,
         primaryColor: c.accent,
@@ -139,53 +209,51 @@ class AppleHigTheme {
           color: c.label,
           fontSize: 16.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.3,
+          letterSpacing: -0.35,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.isDark
-            ? const Color(0x0DFFFFFF)
-            : const Color(0xCCF1F4F9),
+        fillColor: c.surfaceWell,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 15,
+          vertical: 14,
+        ),
         hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14),
         labelStyle: GoogleFonts.inter(
           color: c.secondaryLabel,
-          fontSize: 13.5,
+          fontSize: 13.2,
           fontWeight: FontWeight.w500,
         ),
         prefixIconColor: c.secondaryLabel,
         suffixIconColor: c.secondaryLabel,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(11),
           borderSide: BorderSide(color: c.separator, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(11),
           borderSide: BorderSide(color: c.separator, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: c.isDark ? Colors.white54 : c.label,
-            width: 1.4,
-          ),
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: c.accent, width: 1.4),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.cardSolid,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: c.separator),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: c.cardSolid,
+        backgroundColor: c.cardElevated,
         contentTextStyle: GoogleFonts.inter(color: c.label, fontSize: 13.5),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(11),
           side: BorderSide(color: c.separator),
         ),
       ),

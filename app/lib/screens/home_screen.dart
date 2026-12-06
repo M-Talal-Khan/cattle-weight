@@ -106,12 +106,13 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
+              constraints: const BoxConstraints(maxWidth: 1360),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   FadeSlideIn(
                     child: HigPageHeader(
+                      eyebrow: 'LONGITUDINAL HERD TELEMETRY',
                       title: 'Herd Overview',
                       subtitle: state.currentUser != null
                           ? 'Signed in as ${state.currentUser!.fullName} — monitor cattle profiles and recent estimations.'

@@ -36,6 +36,7 @@ class AppState extends ChangeNotifier {
   final List<WeighQueueItem> _weighQueue = [];
   String? _activeQueueItemId;
   int _queueSeq = 0;
+  bool _estimationWorkerActive = false;
 
   static String defaultServerUrl() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -80,10 +81,15 @@ class AppState extends ChangeNotifier {
   int get queueAwaitingApprovalCount =>
       _weighQueue.where((i) => i.stage == QueueStage.awaitingApproval).length;
 
+  int get queueWaitingWorkerCount => _weighQueue
+      .where((i) => i.stage == QueueStage.queuedForEstimation)
+      .length;
+
   int get queueProcessingCount => _weighQueue
       .where(
         (i) =>
             i.stage == QueueStage.detectingSticker ||
+            i.stage == QueueStage.queuedForEstimation ||
             i.stage == QueueStage.estimatingWeight,
       )
       .length;
@@ -375,7 +381,10 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<void> _runStickerPreviewForItem(WeighQueueItem item) async {
+  Future<void> _runStickerPreviewForItem(
+    WeighQueueItem item, {
+    bool autoQueueEstimation = false,
+  }) async {
     item.stage = QueueStage.detectingSticker;
     item.errorMessage = null;
     notifyListeners();
@@ -386,6 +395,12 @@ class AppState extends ChangeNotifier {
         stickerDiameterCm: item.stickerCm,
       );
       item.stickerPreview = preview;
+      if (autoQueueEstimation) {
+        item.stage = QueueStage.queuedForEstimation;
+        notifyListeners();
+        _drainEstimationQueue();
+        return;
+      }
       item.stage = QueueStage.awaitingApproval;
       final cur = activeQueueItem;
       if (cur == null || cur.stage != QueueStage.awaitingApproval) {
@@ -398,9 +413,42 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Approves sticker detection for [itemId], immediately flips it to background
-  /// weight estimation, and auto-advances the active view to the next cow waiting
-  /// for sticker verification so the user never waits on Depth Pro!
+  /// Updates the physical reference sticker diameter (`cm`) for an already-uploaded
+  /// queue item in memory — recalculating scale or weight without re-uploading!
+  Future<void> updateQueueItemStickerCm(
+    String itemId,
+    double newStickerCm, {
+    bool autoRecalculateIfCompleted = true,
+  }) async {
+    if (newStickerCm < 2.0 || newStickerCm > 30.0) return;
+    WeighQueueItem? target;
+    for (final it in _weighQueue) {
+      if (it.id == itemId) {
+        target = it;
+        break;
+      }
+    }
+    if (target == null) return;
+    if ((target.stickerCm - newStickerCm).abs() < 0.01 &&
+        target.stage != QueueStage.failed) {
+      return;
+    }
+
+    final wasCompleted = target.stage == QueueStage.completed;
+    target.stickerCm = newStickerCm;
+    target.result = null;
+    target.errorMessage = null;
+    notifyListeners();
+
+    await _runStickerPreviewForItem(
+      target,
+      autoQueueEstimation: wasCompleted && autoRecalculateIfCompleted,
+    );
+  }
+
+  /// Approves sticker detection for [itemId], places it into the sequential
+  /// background estimation queue (preventing concurrent Depth Pro CPU timeouts),
+  /// and auto-advances the active view to the next cow awaiting verification.
   void approveQueueItem(String itemId) {
     WeighQueueItem? target;
     for (final it in _weighQueue) {
@@ -411,7 +459,7 @@ class AppState extends ChangeNotifier {
     }
     if (target == null || target.stickerPreview == null) return;
 
-    target.stage = QueueStage.estimatingWeight;
+    target.stage = QueueStage.queuedForEstimation;
     target.errorMessage = null;
 
     // Auto-advance screen to next cow awaiting sticker approval (or null = Add More view!)
@@ -437,31 +485,71 @@ class AppState extends ChangeNotifier {
     }
 
     notifyListeners();
-    _runWeightEstimationForItem(target);
+    _drainEstimationQueue();
+  }
+
+  /// Drains `queuedForEstimation` items strictly one at a time in FIFO order
+  /// so waiting items never sit on open HTTP receive timers while Depth Pro runs.
+  Future<void> _drainEstimationQueue() async {
+    if (_estimationWorkerActive) return;
+    _estimationWorkerActive = true;
+    try {
+      while (true) {
+        WeighQueueItem? nextItem;
+        // _weighQueue inserts newest at index 0, so scan from tail for FIFO order.
+        for (var i = _weighQueue.length - 1; i >= 0; i--) {
+          if (_weighQueue[i].stage == QueueStage.queuedForEstimation) {
+            nextItem = _weighQueue[i];
+            break;
+          }
+        }
+        if (nextItem == null) break;
+
+        nextItem.stage = QueueStage.estimatingWeight;
+        nextItem.errorMessage = null;
+        notifyListeners();
+
+        await _runWeightEstimationForItem(nextItem);
+      }
+    } finally {
+      _estimationWorkerActive = false;
+    }
   }
 
   Future<void> _runWeightEstimationForItem(WeighQueueItem item) async {
     final approved = item.stickerPreview?.sticker;
     if (approved == null) return;
-    try {
-      final result = await _client.predict(
-        imageBytes: item.imageBytes,
-        filename: item.filename,
-        stickerDiameterCm: item.stickerCm,
-        animalId: item.animalId,
-        actualKg: item.knownActualKg,
-        verifiedCenterX: approved.centerX,
-        verifiedCenterY: approved.centerY,
-        verifiedRadiusPx: approved.radiusPx,
-      );
-      item.result = result;
-      item.stage = QueueStage.completed;
-      _lastResult = result;
-      _lastOriginalBytes = item.imageBytes;
-      await refreshHerd();
-    } catch (e) {
-      item.stage = QueueStage.failed;
-      item.errorMessage = e.toString();
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final result = await _client.predict(
+          imageBytes: item.imageBytes,
+          filename: item.filename,
+          stickerDiameterCm: item.stickerCm,
+          animalId: item.animalId,
+          actualKg: item.knownActualKg,
+          verifiedCenterX: approved.centerX,
+          verifiedCenterY: approved.centerY,
+          verifiedRadiusPx: approved.radiusPx,
+        );
+        item.result = result;
+        item.stage = QueueStage.completed;
+        item.errorMessage = null;
+        _lastResult = result;
+        _lastOriginalBytes = item.imageBytes;
+        await refreshHerd();
+        notifyListeners();
+        return;
+      } catch (e) {
+        final stillPresent = _weighQueue.any((q) => q.id == item.id);
+        if (!stillPresent) return;
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+          continue;
+        }
+        item.stage = QueueStage.failed;
+        item.errorMessage = e.toString();
+      }
     }
     notifyListeners();
   }

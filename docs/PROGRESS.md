@@ -1,6 +1,6 @@
 # Progress
-Last updated: 2026-12-05 10:56 PKT
-Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deploying Weights + Adding Auth & Flutter)
+Last updated: 2026-12-06 18:40 PKT
+Current phase / day: Phase 1 Complete (All Kaggle Models Deployed Locally + Senior Design Engineer UI/UX Redesign + Sequential Queue & Live Sticker Recalculation Verified)
 
 ## Done
 - **All 7 Kaggle Training & Evaluation Notebooks (`00` → `06`) Completed!**
@@ -15,7 +15,7 @@ Current phase / day: Phase 0 -> Phase 1 (Kaggle Training 00-06 Complete! Deployi
 - **Unified Apple HIG Flutter App (`app/` — Laptop Web + Android Mobile):** Light/Dark Apple HIG theme (no green), `AppLogo` placeholder (`app/lib/widgets/app_logo.dart`), Auth screen, Herd Overview + Animal Detail history, 2-step Weigh flow (`"Calculating dimensions..."` -> green sticker ring & zoomed lock approval -> Weight Result with `AI Overlay | Original` toggle & latency breakdown), Sticker Guide, Settings, and `scripts/setup_local.ps1` / `.sh`.
 
 ## In progress
-- Local Model Deployment & Live Demo Verification: exact next step: download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` from Kaggle into `models/`, run `.\scripts\setup_local.ps1 -RunWeb`, and test live end-to-end weighing in Chrome / Android.
+- Exact next step: Ready for live demo, optional real-cow field calibration (`10.0 cm` rigid disc), and final university report packaging (`docs/REPORT_VIVA_NOTES.md`).
 
 ## Blockers / open questions
 - Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`

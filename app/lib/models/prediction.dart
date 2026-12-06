@@ -5,6 +5,7 @@ enum PublicRoute { landing, about, auth }
 enum QueueStage {
   detectingSticker,
   awaitingApproval,
+  queuedForEstimation,
   estimatingWeight,
   completed,
   failed,

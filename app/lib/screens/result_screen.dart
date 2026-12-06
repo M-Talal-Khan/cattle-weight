@@ -99,7 +99,7 @@ class _ResultScreenState extends State<ResultScreen> {
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 940),
+                  constraints: const BoxConstraints(maxWidth: 1240),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

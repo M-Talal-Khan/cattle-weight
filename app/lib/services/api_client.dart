@@ -30,8 +30,8 @@ class ApiClient {
     return Dio(
       BaseOptions(
         baseUrl: normalized,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 120),
+        connectTimeout: const Duration(seconds: 20),
+        receiveTimeout: const Duration(seconds: 300),
         sendTimeout: const Duration(seconds: 60),
         headers: {
           if (bearerToken != null && bearerToken.isNotEmpty)
