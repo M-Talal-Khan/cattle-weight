@@ -13,7 +13,12 @@ from cattle_weight.pipeline.features import (
 )
 from cattle_weight.pipeline.pointcloud import process_depth_to_cleaned_cloud
 from cattle_weight.pipeline.pose_utils import extract_pose_features
-from cattle_weight.pipeline.predict import CattleWeightPipeline, PipelineError, is_valid_png_base64
+from cattle_weight.pipeline.predict import (
+    CattleWeightPipeline,
+    PipelineError,
+    _mask_lcc_ratio,
+    is_valid_png_base64,
+)
 from cattle_weight.pipeline.regression import fit_lasso_bundle
 
 
@@ -139,3 +144,15 @@ def test_detect_sticker_preview_then_approved_predict() -> None:
     out = pipeline.predict_image(img, sticker_diameter_cm=4.4, verified_sticker=preview.sticker_obj)
     assert out.weight_kg > 50.0
     assert out.sticker["radius_px"] == preview.sticker["radius_px"]
+
+
+def test_mask_lcc_ratio_detects_fragmented_vs_solid_silhouette() -> None:
+    solid = np.zeros((240, 360), dtype=np.uint8)
+    cv2.rectangle(solid, (40, 50), (300, 190), 255, thickness=-1)
+    assert _mask_lcc_ratio(solid) > 0.96
+
+    fragmented = np.zeros((240, 360), dtype=np.uint8)
+    cv2.rectangle(fragmented, (120, 50), (300, 180), 255, thickness=-1)
+    cv2.rectangle(fragmented, (25, 65), (90, 125), 255, thickness=-1)
+    assert _mask_lcc_ratio(fragmented) < 0.90
+

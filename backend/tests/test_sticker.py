@@ -132,3 +132,27 @@ def test_detect_sticker_dark_yellow_10cm_with_red_crosshair_in_shade() -> None:
     assert res.center_xy[0] == pytest.approx(float(cx), abs=3.0)
     assert res.center_xy[1] == pytest.approx(float(cy), abs=3.0)
     assert res.radius_px == pytest.approx(float(r), abs=3.5)
+
+
+def test_detect_sticker_vivid_yellow_does_not_bleed_into_flash_lit_fur() -> None:
+    # Simulates indoor flash bounce off a large 20 cm yellow sticker onto cream/spotted fur below.
+    hsv_canvas = np.zeros((480, 640, 3), dtype=np.uint8)
+    cow_mask = np.zeros((480, 640), dtype=np.uint8)
+    cv2.rectangle(cow_mask, (60, 50), (580, 410), 255, thickness=-1)
+    # Neutral white/speckled hide (H=20, S=14, V=190)
+    hsv_canvas[50:410, 60:580] = (20, 14, 190)
+    # Warm yellow flash bounce halo below sticker (H=22, S=64, V=115: passes S>=28, fails S>=80)
+    cv2.ellipse(hsv_canvas, (320, 248), (68, 46), 0, 0, 360, (22, 64, 115), thickness=-1)
+    # Actual vivid 20 cm yellow circular sticker (cx=320, cy=195, r=46 -> H=27, S=195, V=252)
+    cx, cy, r = 320, 195, 46
+    cv2.circle(hsv_canvas, (cx, cy), r, (27, 195, 252), thickness=-1)
+    bgr = cv2.cvtColor(hsv_canvas, cv2.COLOR_HSV2BGR)
+
+    res = detect_sticker(bgr, region_mask=cow_mask, user_sticker_cm=20.0, training_sticker_cm=4.4)
+    assert res.found is True
+    assert res.center_xy is not None
+    assert res.center_xy[0] == pytest.approx(float(cx), abs=2.0)
+    assert res.center_xy[1] == pytest.approx(float(cy), abs=2.0)
+    assert res.radius_px == pytest.approx(float(r), abs=2.0)
+    assert res.circularity > 0.94
+

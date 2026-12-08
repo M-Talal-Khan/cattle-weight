@@ -310,6 +310,7 @@ def detect_sticker(
             erode_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
             work_region = cv2.erode(work_region, erode_k)
 
+    custom_hsv = hsv_ranges is not None
     if hsv_ranges is None:
         hsv_ranges = [
             ((18, 28, 105), (52, 255, 255)),
@@ -324,6 +325,52 @@ def detect_sticker(
     for lower, upper in hsv_ranges:
         part = cv2.inRange(hsv, np.array(lower, dtype=np.uint8), np.array(upper, dtype=np.uint8))
         hsv_mask = cv2.bitwise_or(hsv_mask, part)
+
+    def _build_saturation_ladder() -> list[np.ndarray]:
+        """Build crisp-to-pale HSV masks so vivid stickers do not bleed into flash-lit fur."""
+        if custom_hsv:
+            return [hsv_mask]
+        m_dark_y = cv2.inRange(
+            hsv, np.array((19, 120, 70), dtype=np.uint8), np.array((36, 255, 255), dtype=np.uint8)
+        )
+        m_orange_red = cv2.bitwise_or(
+            cv2.inRange(
+                hsv,
+                np.array((0, 175, 130), dtype=np.uint8),
+                np.array((17, 255, 255), dtype=np.uint8),
+            ),
+            cv2.inRange(
+                hsv,
+                np.array((166, 145, 130), dtype=np.uint8),
+                np.array((179, 255, 255), dtype=np.uint8),
+            ),
+        )
+        m_accents = cv2.bitwise_or(m_dark_y, m_orange_red)
+        m_vivid = cv2.bitwise_or(
+            cv2.inRange(
+                hsv,
+                np.array((17, 80, 95), dtype=np.uint8),
+                np.array((48, 255, 255), dtype=np.uint8),
+            ),
+            m_accents,
+        )
+        m_mid = cv2.bitwise_or(
+            cv2.inRange(
+                hsv,
+                np.array((17, 52, 100), dtype=np.uint8),
+                np.array((50, 255, 255), dtype=np.uint8),
+            ),
+            m_accents,
+        )
+        m_pale_y = cv2.bitwise_or(
+            cv2.inRange(
+                hsv,
+                np.array((16, 28, 100), dtype=np.uint8),
+                np.array((54, 255, 255), dtype=np.uint8),
+            ),
+            m_dark_y,
+        )
+        return [m_vivid, m_mid, m_pale_y, hsv_mask]
 
     def _pick_best(
         masks: list[np.ndarray],
@@ -345,12 +392,8 @@ def detect_sticker(
                 valid_region=work_region,
             )
             if cand.found and cand.center_xy is not None:
-                contrast = (
-                    _annulus_lab_contrast(
-                        lab, cand.center_xy[0], cand.center_xy[1], cand.radius_px, work_region
-                    )
-                    if work_region is not None
-                    else math.log1p(cand.area_px)
+                contrast = _annulus_lab_contrast(
+                    lab, cand.center_xy[0], cand.center_xy[1], cand.radius_px, work_region
                 )
                 rnk = (cand.circularity**2) * contrast
                 if rnk > best_rnk:
@@ -358,29 +401,18 @@ def detect_sticker(
                     best_res = cand
         return best_res
 
+    ladder_masks = _build_saturation_ladder()
     if work_region is not None and int(np.count_nonzero(work_region)) > 500:
         reg_bool = work_region > 0
         cow_px = float(np.count_nonzero(reg_bool))
-        # Tier 1: Chromatic yellow/marker masks with crosshair-gap bridging (preferred)
+        # Tier 1: Multi-saturation chromatic masks (vivid S>=80 down to pale S>=28) + gap bridging
         max_r_est = math.sqrt((eff_max_area or 3600.0) / math.pi)
         bridge_k = max(19, min(33, int(round(max_r_est * 0.72)) | 1))
-        m_yellow = cv2.inRange(
-            hsv, np.array((16, 28, 100), dtype=np.uint8), np.array((54, 255, 255), dtype=np.uint8)
-        )
-        # Recommended field sticker: dark/golden yellow (H~20-34, highly saturated) which stays
-        # saturated in shade (V down to ~70) where pale yellow washes out; brown hide is H<18.
-        m_dark_yellow = cv2.inRange(
-            hsv, np.array((19, 120, 70), dtype=np.uint8), np.array((36, 255, 255), dtype=np.uint8)
-        )
-        m_yellow = cv2.bitwise_or(m_yellow, m_dark_yellow)
-        m_yellow_reg = cv2.bitwise_and(m_yellow, work_region)
-        m_hsv_reg = cv2.bitwise_and(hsv_mask, work_region)
-        tier1_masks = [
-            m_yellow_reg,
-            _seal_crosshair_gaps(m_yellow_reg, close_size=bridge_k),
-            m_hsv_reg,
-            _seal_crosshair_gaps(m_hsv_reg, close_size=bridge_k),
-        ]
+        tier1_masks: list[np.ndarray] = []
+        for base_mask in ladder_masks:
+            reg_mask = cv2.bitwise_and(base_mask, work_region)
+            tier1_masks.append(reg_mask)
+            tier1_masks.append(_seal_crosshair_gaps(reg_mask, close_size=bridge_k))
         result = _pick_best(tier1_masks, max_area_override=eff_max_area, circ_floor=0.70)
 
         # Tier 2: Sunlit/bleached fallback (top 1.8% Top-Hat & Coat-DeltaE) only if Tier 1 misses
@@ -407,7 +439,11 @@ def detect_sticker(
                 circ_floor=min_circularity,
             )
     else:
-        result = _pick_best([hsv_mask, _seal_crosshair_gaps(hsv_mask, 19)])
+        unmasked_tier: list[np.ndarray] = []
+        for base_mask in ladder_masks:
+            unmasked_tier.append(base_mask)
+            unmasked_tier.append(_seal_crosshair_gaps(base_mask, 19))
+        result = _pick_best(unmasked_tier)
     if not result.found and use_hough_fallback:
         min_r_hough = max(8, int(math.sqrt(eff_min_area / math.pi)))
         max_r_hough = (

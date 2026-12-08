@@ -188,31 +188,102 @@ def _render_overlay_png_base64(
     return base64.b64encode(encoded.tobytes()).decode("ascii")
 
 
+def _mask_lcc_ratio(mask: np.ndarray) -> float:
+    """Return largest-contour area / foreground pixel count (1.0 = cohesive, <0.95 = fragmented)."""
+    mask_u8 = (mask > 0).astype(np.uint8)
+    total = int(np.count_nonzero(mask_u8))
+    if total == 0:
+        return 0.0
+    contours, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return 0.0
+    largest = max(float(cv2.contourArea(c)) for c in contours)
+    return largest / float(total)
+
+
+def _extract_seg_candidates(
+    results: list[object],
+    target_cls: int,
+    hw: tuple[int, int],
+) -> list[tuple[np.ndarray, tuple[float, float, float, float], float]]:
+    if not results:
+        return []
+    res = results[0]
+    masks_obj = getattr(res, "masks", None)
+    boxes_obj = getattr(res, "boxes", None)
+    if masks_obj is None or boxes_obj is None:
+        return []
+    masks_np = masks_obj.data.cpu().numpy()
+    boxes_np = boxes_obj.xyxy.cpu().numpy()
+    confs_np = boxes_obj.conf.cpu().numpy()
+    classes_np = boxes_obj.cls.cpu().numpy().astype(int)
+    h, w = hw
+    out: list[tuple[np.ndarray, tuple[float, float, float, float], float]] = []
+    for idx, cls_id in enumerate(classes_np):
+        if cls_id != target_cls:
+            continue
+        mask = (masks_np[idx] > 0.5).astype(np.uint8)
+        if mask.shape[:2] != (h, w):
+            mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
+        x1, y1, x2, y2 = (float(v) for v in boxes_np[idx])
+        out.append((mask, (x1, y1, x2, y2), float(confs_np[idx])))
+    return out
+
+
 def _build_yolo_seg_predictor(weights_path: Path) -> SegPredictor:
     from ultralytics import YOLO
 
     model = YOLO(str(weights_path))
+    coco_path = weights_path.parent / "yolov8s-seg.pt"
     seg_lock = threading.Lock()
+    coco_state: dict[str, object] = {}
+
+    def _get_coco_model() -> object | None:
+        if "loaded" not in coco_state:
+            try:
+                coco_state["model"] = YOLO(str(coco_path))
+            except Exception:
+                coco_state["model"] = None
+            coco_state["loaded"] = True
+        return coco_state["model"]
 
     def _predict(image_bgr: np.ndarray) -> list[SegInstance]:
+        hw = (image_bgr.shape[0], image_bgr.shape[1])
         with seg_lock:
-            results = model.predict(image_bgr, retina_masks=True, verbose=False)
-        if not results:
-            return []
-        res = results[0]
-        if res.masks is None or res.boxes is None:
-            return []
-        masks_np = res.masks.data.cpu().numpy()
-        boxes_np = res.boxes.xyxy.cpu().numpy()
-        classes_np = res.boxes.cls.cpu().numpy().astype(int)
-        instances: list[SegInstance] = []
-        for idx, cls_id in enumerate(classes_np):
-            if cls_id != 0:
-                continue
-            mask = (masks_np[idx] > 0.5).astype(np.uint8)
-            x1, y1, x2, y2 = (float(v) for v in boxes_np[idx])
-            instances.append((mask, (x1, y1, x2, y2)))
-        return instances
+            res_primary = model.predict(image_bgr, retina_masks=True, verbose=False)
+        primary = _extract_seg_candidates(res_primary, target_cls=0, hw=hw)
+
+        p_conf, p_qual = 0.0, 0.0
+        if primary:
+            top_p = max(primary, key=lambda item: int(np.count_nonzero(item[0])))
+            p_conf = top_p[2]
+            p_qual = _mask_lcc_ratio(top_p[0])
+            if p_conf >= 0.80 and p_qual >= 0.96:
+                return [(m, bx) for m, bx, _ in primary]
+
+        # Out-of-domain coat/lighting (e.g. speckled breeds or night flash): query COCO cow (cls 19)
+        with seg_lock:
+            coco_model = _get_coco_model()
+            res_coco = (
+                coco_model.predict(  # type: ignore[attr-defined]
+                    image_bgr, classes=[19], conf=0.15, retina_masks=True, verbose=False
+                )
+                if coco_model is not None
+                else []
+            )
+        coco = _extract_seg_candidates(res_coco, target_cls=19, hw=hw)
+        if coco:
+            top_c = max(coco, key=lambda item: int(np.count_nonzero(item[0])))
+            c_score = top_c[2] * _mask_lcc_ratio(top_c[0])
+            if not primary or c_score >= (p_conf * p_qual * 0.92):
+                return [(m, bx) for m, bx, _ in coco]
+
+        if not primary and coco_model is None:
+            with seg_lock:
+                res_low = model.predict(image_bgr, conf=0.02, retina_masks=True, verbose=False)
+            primary = _extract_seg_candidates(res_low, target_cls=0, hw=hw)
+
+        return [(m, bx) for m, bx, _ in primary]
 
     return _predict
 
