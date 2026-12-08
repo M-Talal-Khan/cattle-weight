@@ -20,6 +20,7 @@ Current phase / day: Phase 1 Complete (KiloMoo Web & Backend Verified — Next: 
 3. **Optimize GitHub Repository for Public / Portfolio Viewing:** Polish root `README.md` with KiloMoo branding, badges, hero demo visuals/screenshots, architecture diagram, clear quickstart, clean repo metadata/topics, and ensure zero internal scratch/clutter leaks when showcasing publicly.
 4. **Optimize & Publish Properly on Kaggle:** Clean, document, and structure the Kaggle notebooks / model weights / inference showcase with proper markdown narratives, reproducible execution, and `CC BY 4.0` dataset attribution so it publishes cleanly on Kaggle.
 5. **Iterative UI Touches & Refinements:** Apply targeted visual/UX polish across Web & Mobile screens as requested during testing.
+6. **Smart Model Memory Management (`On-Demand Load/Offload` vs. `Keep All Loaded`):** Add a selectable memory mode (configurable in App Settings & FastAPI backend) supporting **(a) On-Call Load & Automatic Offload** (`gc.collect()` / cache release after inference or queue idle so Apple Depth Pro + YOLO don't stay pinned in RAM when idle) and **(b) Load All at All Times** (keeps all models resident in RAM for fastest back-to-back batch runs).
 
 ## Blockers / open questions
 - Verifying `07_demo_test.ipynb` (20+ unseen cows) and `08_custom_image_test.ipynb` (user's own cow with red `+` crosshair inside yellow sticker); next download `seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib` into `models/`
