@@ -8,12 +8,15 @@ import '../services/api_client.dart';
 class AppState extends ChangeNotifier {
   static const _keyServerUrl = 'server_url';
   static const _keyStickerCm = 'sticker_diameter_cm_v2';
+  static const _keySavedCustomStickerSizes = 'saved_custom_sticker_sizes_v1';
   static const _keyThemeMode = 'theme_mode_v2';
   static const _keyWeightUnit = 'preferred_weight_unit';
   static const _keyAuthToken = 'auth_token';
 
   String _serverUrl = defaultServerUrl();
   double _stickerDiameterCm = 20.0;
+  double _sessionStickerCm = 20.0;
+  List<double> _savedCustomStickerSizes = [];
   ThemeMode _themeMode = ThemeMode.light;
   WeightUnit _weightUnit = WeightUnit.kg;
   String? _authToken;
@@ -55,6 +58,9 @@ class AppState extends ChangeNotifier {
 
   String get serverUrl => _serverUrl;
   double get stickerDiameterCm => _stickerDiameterCm;
+  double get sessionStickerCm => _sessionStickerCm;
+  List<double> get savedCustomStickerSizes =>
+      List.unmodifiable(_savedCustomStickerSizes);
   ThemeMode get themeMode => _themeMode;
   WeightUnit get weightUnit => _weightUnit;
 
@@ -152,6 +158,15 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
     _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 20.0;
+    _sessionStickerCm = _stickerDiameterCm;
+    final rawCustom = prefs.getStringList(_keySavedCustomStickerSizes) ?? [];
+    _savedCustomStickerSizes = rawCustom
+        .map((s) => double.tryParse(s))
+        .whereType<double>()
+        .where((v) => v >= 2.0 && v <= 30.0 && !_isBuiltInPreset(v))
+        .map(_roundCm)
+        .toSet()
+        .toList();
     _weightUnit = WeightUnit.fromKey(prefs.getString(_keyWeightUnit));
     _authToken = prefs.getString(_keyAuthToken);
     final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
@@ -201,12 +216,82 @@ class AppState extends ChangeNotifier {
     await prefs.setString(_keyWeightUnit, unit.key);
   }
 
+  static double _roundCm(double cm) => double.parse(cm.toStringAsFixed(1));
+
+  static bool _isBuiltInPreset(double cm) =>
+      (cm - 4.4).abs() < 0.05 || (cm - 20.0).abs() < 0.05;
+
+  void setSessionStickerCm(double cm) {
+    if (cm < 2.0 || cm > 30.0) return;
+    _sessionStickerCm = _roundCm(cm);
+    notifyListeners();
+  }
+
+  Future<void> saveCustomStickerSize(
+    double cm, {
+    bool applyToSession = true,
+    bool saveAsDefault = false,
+  }) async {
+    if (cm < 2.0 || cm > 30.0) return;
+    final rounded = _roundCm(cm);
+    if (!_isBuiltInPreset(rounded)) {
+      _savedCustomStickerSizes.removeWhere((v) => (v - rounded).abs() < 0.05);
+      _savedCustomStickerSizes.insert(0, rounded);
+      if (_savedCustomStickerSizes.length > 5) {
+        _savedCustomStickerSizes = _savedCustomStickerSizes.sublist(0, 5);
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _keySavedCustomStickerSizes,
+        _savedCustomStickerSizes.map((v) => v.toStringAsFixed(1)).toList(),
+      );
+    }
+    if (applyToSession) {
+      _sessionStickerCm = rounded;
+    }
+    if (saveAsDefault) {
+      _stickerDiameterCm = rounded;
+      _sessionStickerCm = rounded;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_keyStickerCm, rounded);
+    }
+    notifyListeners();
+  }
+
+  Future<void> removeCustomStickerSize(double cm) async {
+    _savedCustomStickerSizes.removeWhere((v) => (v - cm).abs() < 0.05);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _keySavedCustomStickerSizes,
+      _savedCustomStickerSizes.map((v) => v.toStringAsFixed(1)).toList(),
+    );
+    notifyListeners();
+  }
+
+  Future<void> reapplyStickerSizeToUnconfirmed(double cm) async {
+    if (cm < 2.0 || cm > 30.0) return;
+    final rounded = _roundCm(cm);
+    _sessionStickerCm = rounded;
+    final targets = _weighQueue
+        .where(
+          (i) =>
+              i.stage == QueueStage.awaitingApproval ||
+              i.stage == QueueStage.failed,
+        )
+        .toList();
+    for (final it in targets) {
+      await updateQueueItemStickerCm(it.id, rounded);
+    }
+    notifyListeners();
+  }
+
   Future<void> saveSettings({
     required String serverUrl,
     required double stickerDiameterCm,
   }) async {
     _serverUrl = serverUrl.trim();
-    _stickerDiameterCm = stickerDiameterCm;
+    _stickerDiameterCm = _roundCm(stickerDiameterCm);
+    _sessionStickerCm = _stickerDiameterCm;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyServerUrl, _serverUrl);
     await prefs.setDouble(_keyStickerCm, _stickerDiameterCm);
@@ -258,6 +343,7 @@ class AppState extends ChangeNotifier {
     _authToken = null;
     _currentUser = null;
     _publicRoute = PublicRoute.landing;
+    _sessionStickerCm = _stickerDiameterCm;
     _animals = [];
     _recentMeasurements = [];
     _weighQueue.clear();

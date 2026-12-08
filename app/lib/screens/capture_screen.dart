@@ -17,9 +17,11 @@ class CaptureScreen extends StatefulWidget {
   const CaptureScreen({
     super.key,
     this.preselectedAnimalId,
+    this.onOpenStickerGuide,
   });
 
   final int? preselectedAnimalId;
+  final VoidCallback? onOpenStickerGuide;
 
   @override
   State<CaptureScreen> createState() => _CaptureScreenState();
@@ -27,16 +29,13 @@ class CaptureScreen extends StatefulWidget {
 
 class _CaptureScreenState extends State<CaptureScreen> {
   final _picker = ImagePicker();
-  late double _stickerCm;
   int? _selectedAnimalId;
   QueueFilter _queueFilter = QueueFilter.all;
 
   @override
   void initState() {
     super.initState();
-    final state = context.read<AppState>();
     _selectedAnimalId = widget.preselectedAnimalId;
-    _stickerCm = state.stickerDiameterCm;
   }
 
   @override
@@ -55,7 +54,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
         ? _selectedAnimalId
         : null;
     WeightUnit tempUnit = state.weightUnit;
-    final cmCtrl = TextEditingController(text: _stickerCm.toStringAsFixed(1));
+    bool saveAsCustomPreset = true;
+    bool saveAsPermanentDefault = false;
+    final cmCtrl = TextEditingController(
+      text: state.sessionStickerCm.toStringAsFixed(1),
+    );
 
     final applied = await showDialog<bool>(
       context: context,
@@ -63,17 +66,26 @@ class _CaptureScreenState extends State<CaptureScreen> {
         final c = HigColors.of(ctx);
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            final parsedPreview = double.tryParse(cmCtrl.text.trim());
+            final isCustomTyped =
+                parsedPreview != null &&
+                parsedPreview >= 2.0 &&
+                parsedPreview <= 30.0 &&
+                (parsedPreview - 20.0).abs() >= 0.05 &&
+                (parsedPreview - 4.4).abs() >= 0.05;
+            final currentSaved = context.watch<AppState>().savedCustomStickerSizes;
+
             return AlertDialog(
               title: const Text('Weighing Options'),
               content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: const BoxConstraints(maxWidth: 440),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Choose an ear tag, default sticker size, and preferred weight unit.',
+                        'Choose an ear tag, preferred weight unit, and sticker size for this session.',
                         style: TextStyle(
                           color: c.secondaryLabel,
                           fontSize: 13.8,
@@ -134,7 +146,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         ),
                         onChanged: (_) => setModalState(() {}),
                         decoration: const InputDecoration(
-                          labelText: 'Default Sticker Diameter (cm)',
+                          labelText: 'Session Sticker Diameter (2.0 – 30.0 cm)',
                           prefixIcon: Icon(CupertinoIcons.circle, size: 17),
                         ),
                       ),
@@ -155,7 +167,46 @@ class _CaptureScreenState extends State<CaptureScreen> {
                             onTap: () =>
                                 setModalState(() => cmCtrl.text = '4.4'),
                           ),
+                          for (final savedCm in currentSaved)
+                            _PresetChip(
+                              label: '${savedCm.toStringAsFixed(1)} cm (Saved)',
+                              selected:
+                                  cmCtrl.text.trim() ==
+                                  savedCm.toStringAsFixed(1),
+                              onTap: () => setModalState(
+                                () => cmCtrl.text = savedCm.toStringAsFixed(1),
+                              ),
+                              onRemove: () =>
+                                  state.removeCustomStickerSize(savedCm),
+                            ),
                         ],
+                      ),
+                      if (isCustomTyped) ...[
+                        const SizedBox(height: 12),
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: saveAsCustomPreset,
+                          onChanged: (v) => setModalState(
+                            () => saveAsCustomPreset = v ?? true,
+                          ),
+                          title: Text(
+                            'Save ${parsedPreview.toStringAsFixed(1)} cm as reusable quick preset',
+                            style: TextStyle(color: c.label, fontSize: 13.5),
+                          ),
+                        ),
+                      ],
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: saveAsPermanentDefault,
+                        onChanged: (v) => setModalState(
+                          () => saveAsPermanentDefault = v ?? false,
+                        ),
+                        title: Text(
+                          'Remember as default even after restart',
+                          style: TextStyle(color: c.secondaryLabel, fontSize: 13),
+                        ),
                       ),
                     ],
                   ),
@@ -168,7 +219,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Save'),
+                  child: const Text('Apply'),
                 ),
               ],
             );
@@ -180,12 +231,26 @@ class _CaptureScreenState extends State<CaptureScreen> {
     if (applied == true && mounted) {
       final parsed = double.tryParse(cmCtrl.text.trim());
       await state.setWeightUnit(tempUnit);
+      if (parsed != null && parsed >= 2.0 && parsed <= 30.0) {
+        if (saveAsCustomPreset) {
+          await state.saveCustomStickerSize(
+            parsed,
+            applyToSession: true,
+            saveAsDefault: saveAsPermanentDefault,
+          );
+        } else {
+          state.setSessionStickerCm(parsed);
+          if (saveAsPermanentDefault) {
+            await state.saveSettings(
+              serverUrl: state.serverUrl,
+              stickerDiameterCm: parsed,
+            );
+          }
+        }
+      }
       if (!mounted) return;
       setState(() {
         _selectedAnimalId = tempAnimalId;
-        if (parsed != null && parsed >= 2.0 && parsed <= 30.0) {
-          _stickerCm = parsed;
-        }
       });
     }
   }
@@ -193,59 +258,165 @@ class _CaptureScreenState extends State<CaptureScreen> {
   Future<void> _promptCustomStickerCmForItem(WeighQueueItem item) async {
     final state = context.read<AppState>();
     final ctrl = TextEditingController(text: item.stickerCm.toStringAsFixed(1));
-    final newCm = await showDialog<double>(
+    bool saveForReuse = true;
+    bool applyToSession = true;
+    bool applyToWaitingQueue = false;
+    final unconfirmedCount = state.weighQueue
+        .where(
+          (i) =>
+              i.stage == QueueStage.awaitingApproval ||
+              i.stage == QueueStage.failed,
+        )
+        .length;
+
+    final result = await showDialog<({
+      double cm,
+      bool saveForReuse,
+      bool applyToSession,
+      bool applyToWaitingQueue,
+    })>(
       context: context,
       builder: (ctx) {
         final c = HigColors.of(ctx);
-        return AlertDialog(
-          title: const Text('Change Sticker Size'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Updates ${item.filename} right away — no need to re-upload the photo.',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.5),
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final savedList = context.watch<AppState>().savedCustomStickerSizes;
+            return AlertDialog(
+              title: const Text('Custom Sticker Size'),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Updates ${item.filename} right away — no need to re-upload the photo.',
+                        style: TextStyle(color: c.secondaryLabel, fontSize: 13.5),
+                      ),
+                      if (savedList.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          'Saved custom sizes (tap to fill):',
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 12.2,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final savedCm in savedList)
+                              _PresetChip(
+                                label: '${savedCm.toStringAsFixed(1)} cm',
+                                selected:
+                                    ctrl.text.trim() ==
+                                    savedCm.toStringAsFixed(1),
+                                onTap: () => setModalState(
+                                  () => ctrl.text = savedCm.toStringAsFixed(1),
+                                ),
+                                onRemove: () =>
+                                    state.removeCustomStickerSize(savedCm),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: ctrl,
+                        autofocus: true,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setModalState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Sticker Diameter (2.0 – 30.0 cm)',
+                          prefixIcon: Icon(CupertinoIcons.circle, size: 17),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: saveForReuse,
+                        onChanged: (v) =>
+                            setModalState(() => saveForReuse = v ?? true),
+                        title: Text(
+                          'Save custom size for quick reuse',
+                          style: TextStyle(color: c.label, fontSize: 13.5),
+                        ),
+                      ),
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: applyToSession,
+                        onChanged: (v) =>
+                            setModalState(() => applyToSession = v ?? true),
+                        title: Text(
+                          'Keep using this size for new photos in this session',
+                          style: TextStyle(color: c.label, fontSize: 13.5),
+                        ),
+                      ),
+                      if (unconfirmedCount > 1)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: applyToWaitingQueue,
+                          onChanged: (v) => setModalState(
+                            () => applyToWaitingQueue = v ?? false,
+                          ),
+                          title: Text(
+                            'Reapply to all $unconfirmedCount unconfirmed photos in queue',
+                            style: TextStyle(color: c.label, fontSize: 13.5),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: ctrl,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Sticker Diameter (2.0 – 30.0 cm)',
-                    prefixIcon: Icon(CupertinoIcons.circle, size: 17),
-                  ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final val = double.tryParse(ctrl.text.trim());
+                    if (val != null && val >= 2.0 && val <= 30.0) {
+                      Navigator.pop(ctx, (
+                        cm: val,
+                        saveForReuse: saveForReuse,
+                        applyToSession: applyToSession,
+                        applyToWaitingQueue: applyToWaitingQueue,
+                      ));
+                    }
+                  },
+                  child: const Text('Apply Size'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final val = double.tryParse(ctrl.text.trim());
-                if (val != null && val >= 2.0 && val <= 30.0) {
-                  Navigator.pop(ctx, val);
-                }
-              },
-              child: const Text('Update Weight'),
-            ),
-          ],
+            );
+          },
         );
       },
     );
 
-    if (newCm != null && mounted) {
-      setState(() => _stickerCm = newCm);
-      await state.updateQueueItemStickerCm(item.id, newCm);
+    if (result != null && mounted) {
+      if (result.saveForReuse) {
+        await state.saveCustomStickerSize(
+          result.cm,
+          applyToSession: result.applyToSession,
+        );
+      } else if (result.applyToSession) {
+        state.setSessionStickerCm(result.cm);
+      }
+      if (result.applyToWaitingQueue) {
+        await state.reapplyStickerSizeToUnconfirmed(result.cm);
+      } else {
+        await state.updateQueueItemStickerCm(item.id, result.cm);
+      }
     }
   }
 
@@ -264,7 +435,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         state.enqueueCow(
           imageBytes: bytes,
           filename: f.name.isNotEmpty ? f.name : 'cattle.jpg',
-          stickerCm: _stickerCm,
+          stickerCm: state.sessionStickerCm,
           animalId: _selectedAnimalId,
         );
       }
@@ -291,7 +462,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       state.enqueueCow(
         imageBytes: bytes,
         filename: f.name.isNotEmpty ? f.name : 'camera_cow.jpg',
-        stickerCm: _stickerCm,
+        stickerCm: state.sessionStickerCm,
         animalId: _selectedAnimalId,
       );
     } catch (e) {
@@ -415,10 +586,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         HigStatCard(
                           icon: CupertinoIcons.circle_grid_hex,
                           tint: c.amber,
-                          label: 'Sticker Size',
-                          value: _stickerCm.toStringAsFixed(1),
+                          label: 'Session Sticker',
+                          value: state.sessionStickerCm.toStringAsFixed(1),
                           unit: 'cm',
-                          caption: 'Tap to change default',
+                          caption: 'Tap to change or save size',
                           onTap: _openCalibrationModal,
                         ),
                         HigStatCard(
@@ -575,94 +746,183 @@ class _CaptureScreenState extends State<CaptureScreen> {
   ) {
     // 1. Upload / Add-Photos Tile
     if (item == null) {
-      return BentoTile(
-        eyebrow: 'Add Photos',
-        title: 'Upload Cattle Side Photos',
-        subtitle:
-            'Choose one or several photos at once. Current sticker preset is ${_stickerCm.toStringAsFixed(1)} cm — and you can change sticker size on any photo later without re-uploading.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GestureDetector(
-              onTap: _pickMultiFiles,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Container(
-                  height: 268,
-                  decoration: BoxDecoration(
-                    color: c.surfaceWell,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: c.cardSolid,
-                              shape: BoxShape.circle,
-                              boxShadow: c.cardShadow,
-                            ),
-                            child: Icon(
-                              CupertinoIcons.photo_on_rectangle,
-                              size: 24,
-                              color: c.accent,
-                            ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BentoTile(
+            eyebrow: 'Add Photos',
+            title: 'Upload Cattle Side Photos',
+            subtitle:
+                'Choose one or several photos at once. Active session sticker size is ${state.sessionStickerCm.toStringAsFixed(1)} cm — change or save a custom size anytime without re-uploading.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GestureDetector(
+                  onTap: _pickMultiFiles,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: Container(
+                      height: 248,
+                      decoration: BoxDecoration(
+                        color: c.surfaceWell,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: c.cardSolid,
+                                  shape: BoxShape.circle,
+                                  boxShadow: c.cardShadow,
+                                ),
+                                child: Icon(
+                                  CupertinoIcons.photo_on_rectangle,
+                                  size: 24,
+                                  color: c.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                kIsWeb
+                                    ? 'Click to select one or multiple cattle photos'
+                                    : 'Choose photos from Gallery or snap with Camera',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: c.label,
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'KiloMoo automatically finds the animal and highlights the round sticker in ~0.4 seconds.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: c.secondaryLabel,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            kIsWeb
-                                ? 'Click to select one or multiple cattle photos'
-                                : 'Choose photos from Gallery or snap with Camera',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: c.label,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'KiloMoo automatically finds the animal and highlights the round sticker in ~0.4 seconds.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: c.secondaryLabel,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: HigButton(
-                    label: 'Choose Photos',
-                    icon: CupertinoIcons.folder,
-                    onPressed: _pickMultiFiles,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                HigButton(
-                  label: 'Camera',
-                  icon: CupertinoIcons.camera,
-                  secondary: true,
-                  expand: false,
-                  onPressed: _pickCamera,
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: HigButton(
+                        label: 'Choose Photos',
+                        icon: CupertinoIcons.folder,
+                        onPressed: _pickMultiFiles,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    HigButton(
+                      label: 'Camera',
+                      icon: CupertinoIcons.camera,
+                      secondary: true,
+                      expand: false,
+                      onPressed: _pickCamera,
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          BentoTile(
+            eyebrow: 'Before You Snap',
+            title: 'Photo & Sticker Guidelines for Clean Detection',
+            trailing: widget.onOpenStickerGuide != null
+                ? TextButton(
+                    onPressed: widget.onOpenStickerGuide,
+                    child: Text(
+                      'Full Sticker Guide →',
+                      style: TextStyle(
+                        color: c.accent,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : null,
+            child: LayoutBuilder(
+              builder: (ctx, cns) {
+                final twoCol = cns.maxWidth >= 560;
+                const tips = [
+                  _QuickGuideItem(
+                    icon: CupertinoIcons.cloud_sun_fill,
+                    title: 'Stand in Full Open Shade',
+                    detail:
+                        'Keep the animal in complete shade without direct sunlight, which washes out the yellow marker and disrupts sticker detection.',
+                  ),
+                  _QuickGuideItem(
+                    icon: CupertinoIcons.moon_stars_fill,
+                    title: 'Avoid Night Flash Shadows',
+                    detail:
+                        'Night photos with camera flash cast dark cattle shadows on walls or ground that bleed into the animal silhouette.',
+                  ),
+                  _QuickGuideItem(
+                    icon: CupertinoIcons.square_fill_on_circle_fill,
+                    title: 'Use Matte Sticker + Black Border',
+                    detail:
+                        'Use non-reflective matte yellow paper mounted on a larger rigid black circle or square so coat spots never bleed into the circle.',
+                  ),
+                  _QuickGuideItem(
+                    icon: CupertinoIcons.person_crop_rectangle,
+                    title: 'Clean Contrasting Wall & No Herd Behind',
+                    detail:
+                        'Ensure zero other cattle appear in the background and shoot against a plain, contrasting solid wall whenever possible.',
+                  ),
+                ];
+                if (!twoCol) {
+                  return Column(
+                    children: [
+                      for (var i = 0; i < tips.length; i++) ...[
+                        tips[i],
+                        if (i < tips.length - 1) const SizedBox(height: 10),
+                      ],
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: tips[0]),
+                          const SizedBox(width: 12),
+                          Expanded(child: tips[1]),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: tips[2]),
+                          const SizedBox(width: 12),
+                          Expanded(child: tips[3]),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       );
     }
 
@@ -711,10 +971,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
           children: [
             _InlineItemStickerCmBar(
               currentCm: item.stickerCm,
+              savedCustomSizes: state.savedCustomStickerSizes,
               onSelectPreset: (cm) {
-                setState(() => _stickerCm = cm);
+                state.setSessionStickerCm(cm);
                 state.updateQueueItemStickerCm(item.id, cm);
               },
+              onRemoveCustom: state.removeCustomStickerSize,
               onOpenCustom: () => _promptCustomStickerCmForItem(item),
             ),
             const SizedBox(height: 16),
@@ -891,11 +1153,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
           children: [
             _InlineItemStickerCmBar(
               currentCm: item.stickerCm,
+              savedCustomSizes: state.savedCustomStickerSizes,
               completedMode: true,
               onSelectPreset: (cm) {
-                setState(() => _stickerCm = cm);
+                state.setSessionStickerCm(cm);
                 state.updateQueueItemStickerCm(item.id, cm);
               },
+              onRemoveCustom: state.removeCustomStickerSize,
               onOpenCustom: () => _promptCustomStickerCmForItem(item),
             ),
             const SizedBox(height: 16),
@@ -948,10 +1212,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
         children: [
           _InlineItemStickerCmBar(
             currentCm: item.stickerCm,
+            savedCustomSizes: state.savedCustomStickerSizes,
             onSelectPreset: (cm) {
-              setState(() => _stickerCm = cm);
+              state.setSessionStickerCm(cm);
               state.updateQueueItemStickerCm(item.id, cm);
             },
+            onRemoveCustom: state.removeCustomStickerSize,
             onOpenCustom: () => _promptCustomStickerCmForItem(item),
           ),
           const SizedBox(height: 16),
@@ -1141,13 +1407,17 @@ class _FilterChipButton extends StatelessWidget {
 class _InlineItemStickerCmBar extends StatelessWidget {
   const _InlineItemStickerCmBar({
     required this.currentCm,
+    required this.savedCustomSizes,
     required this.onSelectPreset,
+    required this.onRemoveCustom,
     required this.onOpenCustom,
     this.completedMode = false,
   });
 
   final double currentCm;
+  final List<double> savedCustomSizes;
   final ValueChanged<double> onSelectPreset;
+  final ValueChanged<double> onRemoveCustom;
   final VoidCallback onOpenCustom;
   final bool completedMode;
 
@@ -1156,6 +1426,9 @@ class _InlineItemStickerCmBar extends StatelessWidget {
     final c = HigColors.of(context);
     final is44 = (currentCm - 4.4).abs() < 0.05;
     final is200 = (currentCm - 20.0).abs() < 0.05;
+    final matchesSaved = savedCustomSizes.any(
+      (s) => (s - currentCm).abs() < 0.05,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1204,11 +1477,18 @@ class _InlineItemStickerCmBar extends StatelessWidget {
                 active: is200,
                 onTap: () => onSelectPreset(20.0),
               ),
+              for (final customCm in savedCustomSizes)
+                _MiniCmChip(
+                  label: '${customCm.toStringAsFixed(1)} cm',
+                  active: (currentCm - customCm).abs() < 0.05,
+                  onTap: () => onSelectPreset(customCm),
+                  onRemove: () => onRemoveCustom(customCm),
+                ),
               _MiniCmChip(
-                label: (!is44 && !is200)
+                label: (!is44 && !is200 && !matchesSaved)
                     ? '${currentCm.toStringAsFixed(1)} cm ✎'
                     : 'Other size…',
-                active: !is44 && !is200,
+                active: !is44 && !is200 && !matchesSaved,
                 onTap: onOpenCustom,
               ),
             ],
@@ -1224,11 +1504,13 @@ class _MiniCmChip extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.onRemove,
   });
 
   final String label;
   final bool active;
   final VoidCallback onTap;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -1239,18 +1521,34 @@ class _MiniCmChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+          padding: EdgeInsets.fromLTRB(12, 6.5, onRemove != null ? 8 : 12, 6.5),
           decoration: BoxDecoration(
             color: active ? c.accent : c.cardSolid,
             borderRadius: BorderRadius.circular(99),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active ? Colors.white : c.label,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: active ? Colors.white : c.label,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (onRemove != null) ...[
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: onRemove,
+                  child: Icon(
+                    CupertinoIcons.xmark_circle_fill,
+                    size: 14,
+                    color: active ? Colors.white70 : c.tertiaryLabel,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -1481,16 +1779,81 @@ class _SampleCowCardState extends State<_SampleCowCard> {
   }
 }
 
+class _QuickGuideItem extends StatelessWidget {
+  const _QuickGuideItem({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.surfaceWell,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: c.cardSolid,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 15, color: c.accent),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 12.6,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PresetChip extends StatelessWidget {
   const _PresetChip({
     required this.label,
     required this.selected,
     required this.onTap,
+    this.onRemove,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -1501,18 +1864,34 @@ class _PresetChip extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          padding: EdgeInsets.fromLTRB(13, 8, onRemove != null ? 9 : 13, 8),
           decoration: BoxDecoration(
             color: selected ? c.accent : c.surfaceWell,
             borderRadius: BorderRadius.circular(99),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : c.label,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : c.label,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (onRemove != null) ...[
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: onRemove,
+                  child: Icon(
+                    CupertinoIcons.xmark_circle_fill,
+                    size: 14,
+                    color: selected ? Colors.white70 : c.tertiaryLabel,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

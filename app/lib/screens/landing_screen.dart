@@ -429,23 +429,23 @@ class LandingScreen extends StatelessWidget {
         children: const [
           _FriendlyStepRow(
             number: '1',
-            title: 'Place a 20 cm round yellow sticker',
+            title: 'Use a matte yellow sticker with a larger black border',
             detail:
-                'Hold or stick a stiff 20 cm yellow circle flat against the middle of the animal’s side.',
+                'Place a stiff, non-reflective 20 cm yellow circle mounted on a larger black square or circle flat on the animal’s middle side so fur never blends into the rim.',
           ),
           SizedBox(height: 14),
           _FriendlyStepRow(
             number: '2',
-            title: 'Snap a clear side-view photo',
+            title: 'Snap in open shade against a clean contrasting wall',
             detail:
-                'Stand 3 to 5 meters away so the full body from head to hooves is visible in the frame.',
+                'Keep the animal out of direct sunlight and away from night flash shadows, with zero other cattle in the background, 3–5 meters straight to the side.',
           ),
           SizedBox(height: 14),
           _FriendlyStepRow(
             number: '3',
             title: 'Confirm the sticker & see the weight',
             detail:
-                'KiloMoo highlights the sticker in under a second — tap Confirm and get your weight estimate.',
+                'KiloMoo highlights the sticker in under a second — save custom sticker sizes for your session, tap Confirm, and get your weight estimate.',
           ),
         ],
       ),

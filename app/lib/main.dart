@@ -121,6 +121,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
       CaptureScreen(
         key: const ValueKey('page-weigh'),
         preselectedAnimalId: _preselectedAnimalId,
+        onOpenStickerGuide: () => setState(() => _tabIndex = 2),
       ),
       const StickerGuideScreen(key: ValueKey('page-sticker')),
       const AboutScreen(key: ValueKey('page-about')),

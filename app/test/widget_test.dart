@@ -34,6 +34,19 @@ void main() {
 
       await state.setWeightUnit(WeightUnit.maund);
       expect(state.formatWeight(160.0), '4.00 Maund');
+
+      // Custom sticker size persists across session + can be saved & removed cleanly
+      expect(state.sessionStickerCm, 20.0);
+      await state.saveCustomStickerSize(14.5, applyToSession: true);
+      expect(state.sessionStickerCm, 14.5);
+      expect(state.savedCustomStickerSizes, contains(14.5));
+
+      final reloaded = AppState();
+      await reloaded.loadSettings(fetchRemote: false);
+      expect(reloaded.savedCustomStickerSizes, contains(14.5));
+
+      await reloaded.removeCustomStickerSize(14.5);
+      expect(reloaded.savedCustomStickerSizes, isNot(contains(14.5)));
     },
   );
 
@@ -102,11 +115,19 @@ void main() {
 
       expect(find.text('Sign Out'), findsOneWidget);
 
-      // Open Weigh Cattle and verify friendly Photo Queue + Filter Pills
+      // Open Weigh Cattle and verify friendly Photo Queue + Photo/Sticker Checklist
       await tester.tap(find.text('Weigh Cattle').first);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Photo Queue (0)'), findsOneWidget);
       expect(find.textContaining('Needs Check'), findsOneWidget);
+      expect(find.text('Stand in Full Open Shade'), findsOneWidget);
+
+      // Open Sticker Guide and verify matte + black backing + shade/wall guidelines
+      await tester.tap(find.text('Sticker Guide'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Reference Sticker & Photo Guide'), findsOneWidget);
+      expect(find.text('How to Make Your Sticker'), findsOneWidget);
+      expect(find.text('Lighting, Background & Camera Rules'), findsOneWidget);
 
       // Open Settings and verify Famous Weight Units selector
       await tester.tap(find.text('Settings'));

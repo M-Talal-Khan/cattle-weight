@@ -333,10 +333,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            onChanged: (_) => setState(() {}),
                             decoration: const InputDecoration(
                               labelText: 'Default Sticker Diameter (cm)',
                               prefixIcon: Icon(CupertinoIcons.circle, size: 18),
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final presetCm in [
+                                20.0,
+                                4.4,
+                                ...state.savedCustomStickerSizes,
+                              ])
+                                GestureDetector(
+                                  onTap: () => setState(
+                                    () => _stickerCtrl.text = presetCm
+                                        .toStringAsFixed(1),
+                                  ),
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            _stickerCtrl.text.trim() ==
+                                                presetCm.toStringAsFixed(1)
+                                            ? c.accent
+                                            : c.surfaceWell,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${presetCm.toStringAsFixed(1)} cm',
+                                            style: TextStyle(
+                                              color:
+                                                  _stickerCtrl.text.trim() ==
+                                                      presetCm.toStringAsFixed(
+                                                        1,
+                                                      )
+                                                  ? Colors.white
+                                                  : c.label,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          if ((presetCm - 20.0).abs() >= 0.05 &&
+                                              (presetCm - 4.4).abs() >=
+                                                  0.05) ...[
+                                            const SizedBox(width: 6),
+                                            GestureDetector(
+                                              onTap: () =>
+                                                  state.removeCustomStickerSize(
+                                                    presetCm,
+                                                  ),
+                                              child: Icon(
+                                                CupertinoIcons
+                                                    .xmark_circle_fill,
+                                                size: 14,
+                                                color:
+                                                    _stickerCtrl.text.trim() ==
+                                                        presetCm
+                                                            .toStringAsFixed(1)
+                                                    ? Colors.white70
+                                                    : c.tertiaryLabel,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 18),
                           HigButton(
