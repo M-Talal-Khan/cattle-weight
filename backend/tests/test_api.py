@@ -268,3 +268,33 @@ def test_system_memory_endpoints_toggle_and_offload(client: TestClient) -> None:
     assert offloaded.status_code == 200
     assert offloaded.json()["loaded_models"] == []
 
+
+def test_cancel_prediction_aborts_and_leaves_no_measurement(client: TestClient) -> None:
+    headers = _register_and_headers(client, email="cancel@example.com")
+
+    class _CancelCheckPipeline:
+        bundle = type("B", (), {"training_sticker_cm": 4.4})()
+
+        def predict_image(self, *, cancel_event=None, **kwargs: object) -> object:
+            from cattle_weight.pipeline.predict import PredictionCancelledError
+
+            if cancel_event is not None and cancel_event.is_set():
+                raise PredictionCancelledError()
+            raise AssertionError("Expected pre-cancelled event")
+
+    client.app.state.pipeline = _CancelCheckPipeline()
+    cancel_resp = client.post("/api/v1/predict/cancel/req_abort_1", headers=headers)
+    assert cancel_resp.status_code == 200
+
+    pred_resp = client.post(
+        "/api/v1/predict",
+        data={"sticker_diameter_cm": "20.0", "request_id": "req_abort_1"},
+        files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+        headers=headers,
+    )
+    assert pred_resp.status_code == 499
+    assert pred_resp.json()["detail"]["code"] == "CANCELLED"
+    # Cancelled requests must never write a measurement row
+    assert client.get("/api/v1/measurements", headers=headers).json() == []
+
+

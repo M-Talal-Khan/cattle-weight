@@ -218,3 +218,33 @@ def test_pipeline_memory_mode_on_demand_offloads_vs_keep_loaded() -> None:
     assert status["loaded_models"] == []
 
 
+def test_pipeline_cancel_event_aborts_before_remaining_stages() -> None:
+    import threading
+
+    from cattle_weight.pipeline.predict import PredictionCancelledError
+
+    img, mask, kpts = _synthetic_scene()
+    bundle = _fit_dummy_bundle(mask, kpts)
+    ev = threading.Event()
+    called_pose = False
+
+    def _seg_and_cancel(_img: np.ndarray):
+        ev.set()
+        return [(mask, (80.0, 90.0, 360.0, 230.0))]
+
+    def _pose(_img: np.ndarray, _bbox: tuple[float, float, float, float]):
+        nonlocal called_pose
+        called_pose = True
+        return kpts
+
+    pipeline = CattleWeightPipeline(
+        seg_predictor=_seg_and_cancel,
+        pose_predictor=_pose,
+        bundle=bundle,
+    )
+    with pytest.raises(PredictionCancelledError):
+        pipeline.predict_image(img, sticker_diameter_cm=4.4, cancel_event=ev)
+    assert called_pose is False
+
+
+

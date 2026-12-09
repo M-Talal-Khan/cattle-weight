@@ -872,10 +872,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         'Night photos with camera flash cast dark cattle shadows on walls or ground that bleed into the animal silhouette.',
                   ),
                   _QuickGuideItem(
-                    icon: CupertinoIcons.square_fill_on_circle_fill,
-                    title: 'Use Matte Sticker + Black Border',
+                    icon: CupertinoIcons.circle_fill,
+                    title: 'Use Matte Rigid Yellow Disc',
                     detail:
-                        'Use non-reflective matte yellow paper mounted on a larger rigid black circle or square so coat spots never bleed into the circle.',
+                        'Use non-reflective matte yellow cardstock cut cleanly on stiff board so flash or sunlight glare does not blur the circle edge.',
                   ),
                   _QuickGuideItem(
                     icon: CupertinoIcons.person_crop_rectangle,
@@ -945,11 +945,27 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            HigButton(
-              label: 'Add More Photos',
-              icon: CupertinoIcons.plus,
-              secondary: true,
-              onPressed: () => state.selectQueueItem(null),
+            Row(
+              children: [
+                Expanded(
+                  child: HigButton(
+                    label: 'Add More Photos',
+                    icon: CupertinoIcons.plus,
+                    secondary: true,
+                    onPressed: () => state.selectQueueItem(null),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: HigButton(
+                    label: 'Cancel',
+                    icon: CupertinoIcons.xmark,
+                    secondary: true,
+                    destructive: true,
+                    onPressed: () => state.cancelQueueItem(item.id),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1091,10 +1107,27 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            HigButton(
-              label: 'Upload or Check More Cattle',
-              icon: CupertinoIcons.plus,
-              onPressed: () => state.selectQueueItem(null),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: HigButton(
+                    label: 'Upload or Check More Cattle',
+                    icon: CupertinoIcons.plus,
+                    onPressed: () => state.selectQueueItem(null),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: HigButton(
+                    label: 'Cancel',
+                    icon: CupertinoIcons.xmark,
+                    secondary: true,
+                    destructive: true,
+                    onPressed: () => state.cancelQueueItem(item.id),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1121,10 +1154,27 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            HigButton(
-              label: 'Add or Check Another Photo',
-              icon: CupertinoIcons.plus,
-              onPressed: () => state.selectQueueItem(null),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: HigButton(
+                    label: 'Add or Check Another Photo',
+                    icon: CupertinoIcons.plus,
+                    onPressed: () => state.selectQueueItem(null),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: HigButton(
+                    label: 'Cancel Prediction',
+                    icon: CupertinoIcons.xmark_circle,
+                    secondary: true,
+                    destructive: true,
+                    onPressed: () => state.cancelQueueItem(item.id),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

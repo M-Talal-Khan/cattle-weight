@@ -194,12 +194,13 @@ def estimate_silhouette_keypoints(cow_mask: np.ndarray) -> dict[str, tuple[float
             return (y_min + 0.18 * span_y, y_min + 0.65 * span_y)
         return (float(np.percentile(col_y, 3)), float(np.percentile(col_y, 97)))
 
-    x_sh = _x_at(0.22)
-    x_wt = _x_at(0.30)
-    x_fg = _x_at(0.36)
-    x_rg = _x_at(0.66)
-    x_ht = _x_at(0.68)
-    x_pin = _x_at(0.86)
+    # Trunk torso starts aft of the head/ears (~34%-38% of full silhouette span).
+    x_sh = _x_at(0.28)
+    x_wt = _x_at(0.38)
+    x_fg = _x_at(0.42)
+    x_rg = _x_at(0.70)
+    x_ht = _x_at(0.72)
+    x_pin = _x_at(0.87)
 
     wt_top, _ = _col_span(x_wt)
     fg_top, fg_bot = _col_span(x_fg)

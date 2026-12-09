@@ -134,6 +134,8 @@ class WeighQueueItem {
     this.stickerPreview,
     this.result,
     this.errorMessage,
+    this.activeRequestId,
+    this.cancelled = false,
     required this.addedAt,
   });
 
@@ -147,6 +149,8 @@ class WeighQueueItem {
   StickerPreviewResult? stickerPreview;
   PredictionResult? result;
   String? errorMessage;
+  String? activeRequestId;
+  bool cancelled;
   final DateTime addedAt;
 }
 

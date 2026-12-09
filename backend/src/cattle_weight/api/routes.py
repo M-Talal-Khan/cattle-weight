@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import math
 import re
+import threading
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -60,6 +62,7 @@ from cattle_weight.api.schemas import (
 )
 from cattle_weight.pipeline.predict import (
     PipelineError,
+    PredictionCancelledError,
     get_process_ram_mb,
     predict_stub,
     release_torch_memory,
@@ -319,6 +322,81 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> UserRead
 # ---------------------------------------------------------------------------
 
 
+def _get_cancel_registry(request: Request) -> dict[str, threading.Event]:
+    registry = getattr(request.app.state, "cancel_registry", None)
+    if registry is None:
+        registry = {}
+        request.app.state.cancel_registry = registry
+    return registry
+
+
+def _get_cancelled_ids(request: Request) -> set[str]:
+    cancelled_ids = getattr(request.app.state, "cancelled_request_ids", None)
+    if cancelled_ids is None:
+        cancelled_ids = set()
+        request.app.state.cancelled_request_ids = cancelled_ids
+    return cancelled_ids
+
+
+async def _run_cancellable_inference(
+    request: Request,
+    request_id: str | None,
+    fn: object,
+    **kwargs: object,
+) -> object:
+    """Run synchronous pipeline work in a worker thread while watching for disconnect or cancel."""
+    cancel_event = threading.Event()
+    registry = _get_cancel_registry(request)
+    cancelled_ids = _get_cancelled_ids(request)
+    if request_id:
+        if request_id in cancelled_ids:
+            cancelled_ids.discard(request_id)
+            raise PredictionCancelledError()
+        registry[request_id] = cancel_event
+
+    async def _watch_disconnect() -> None:
+        while not cancel_event.is_set():
+            try:
+                if await request.is_disconnected():
+                    cancel_event.set()
+                    return
+            except Exception:
+                return
+            await asyncio.sleep(0.25)
+
+    watcher = asyncio.create_task(_watch_disconnect())
+    try:
+        return await asyncio.to_thread(fn, cancel_event=cancel_event, **kwargs)  # type: ignore[arg-type]
+    finally:
+        cancel_event.set()
+        watcher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
+        if request_id:
+            registry.pop(request_id, None)
+            cancelled_ids.discard(request_id)
+
+
+@router.post("/predict/cancel/{request_id}")
+def cancel_prediction(
+    request_id: str,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, object]:
+    """Cooperative abort signal for an active sticker-preview or prediction request."""
+    _ = current_user
+    registry = _get_cancel_registry(request)
+    ev = registry.get(request_id)
+    if ev is not None:
+        ev.set()
+    else:
+        cancelled_ids = _get_cancelled_ids(request)
+        if len(cancelled_ids) > 256:
+            cancelled_ids.clear()
+        cancelled_ids.add(request_id)
+    return {"cancelled": True, "request_id": request_id}
+
+
 @router.post("/predict/sticker-preview", response_model=StickerPreviewResponse)
 async def sticker_preview(
     request: Request,
@@ -326,6 +404,7 @@ async def sticker_preview(
     settings: Annotated[Settings, Depends(get_settings)],
     image: UploadFile = File(...),
     sticker_diameter_cm: float = Form(..., ge=2.0, le=30.0),
+    request_id: str | None = Form(default=None),
 ) -> StickerPreviewResponse:
     """Step 1 ('Calculating dimensions...'): detect yellow sticker and return approval preview."""
     _ = current_user
@@ -336,11 +415,18 @@ async def sticker_preview(
     pipeline = getattr(request.app.state, "pipeline", None)
     if pipeline is not None:
         try:
-            prev = await asyncio.to_thread(
+            prev = await _run_cancellable_inference(
+                request,
+                request_id,
                 pipeline.detect_sticker_preview,
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
             )
+        except PredictionCancelledError as exc:
+            raise HTTPException(
+                status_code=499,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
         except PipelineError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -409,6 +495,7 @@ async def predict(
     verified_center_x: float | None = Form(default=None),
     verified_center_y: float | None = Form(default=None),
     verified_radius_px: float | None = Form(default=None, gt=0.0),
+    request_id: str | None = Form(default=None),
 ) -> PredictResponse:
     """Estimate cattle weight from a side-view photo (reuses verified sticker if provided)."""
     if animal_id is not None:
@@ -446,12 +533,20 @@ async def predict(
 
     if pipeline is not None:
         try:
-            prediction = await asyncio.to_thread(
+            prediction = await _run_cancellable_inference(
+                request,
+                request_id,
                 pipeline.predict_image,
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
                 verified_sticker=verified_st,
             )
+        except PredictionCancelledError as exc:
+            (settings.upload_dir / stored_filename).unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=499,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
         except PipelineError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

@@ -46,6 +46,18 @@ class PipelineError(Exception):
         self.message = message
 
 
+class PredictionCancelledError(PipelineError):
+    """Raised when an in-flight inference request is cancelled by the user or client disconnect."""
+
+    def __init__(self, message: str = "Prediction cancelled by user.") -> None:
+        super().__init__("CANCELLED", message)
+
+
+def _check_cancel(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise PredictionCancelledError()
+
+
 @dataclass(frozen=True)
 class StickerPreviewOutput:
     """Fast Step-1 sticker verification payload ('Calculating dimensions...' before predicting)."""
@@ -566,14 +578,23 @@ class _ManagedDepthProPredictor:
             release_torch_memory()
         return had
 
-    def __call__(self, image_bgr: np.ndarray, cow_mask: np.ndarray) -> tuple[np.ndarray, float]:
+    def __call__(
+        self,
+        image_bgr: np.ndarray,
+        cow_mask: np.ndarray,
+        *,
+        cancel_event: threading.Event | None = None,
+    ) -> tuple[np.ndarray, float]:
         import torch
         from PIL import Image
 
+        _check_cancel(cancel_event)
         with self._lock:
             self._active_calls += 1
+        hooks: list[object] = []
         try:
             processor, model, device = self.ensure_loaded()
+            _check_cancel(cancel_event)
             masked_bgr = image_bgr.copy()
             masked_bgr[cow_mask == 0] = 0
             mask_work = cow_mask
@@ -586,7 +607,22 @@ class _ManagedDepthProPredictor:
             pil_rgb = Image.fromarray(cv2.cvtColor(masked_bgr, cv2.COLOR_BGR2RGB))
             inputs = processor(images=pil_rgb, return_tensors="pt").to(device)  # type: ignore[operator]
             with self._lock, torch.inference_mode():
-                outputs = model(**inputs)  # type: ignore[operator]
+                if cancel_event is not None:
+
+                    def _abort_if_cancelled(_mod: object, _inp: object) -> None:
+                        if cancel_event.is_set():
+                            raise PredictionCancelledError()
+
+                    for submod in model.modules():  # type: ignore[attr-defined]
+                        hooks.append(submod.register_forward_pre_hook(_abort_if_cancelled))
+                try:
+                    outputs = model(**inputs)  # type: ignore[operator]
+                finally:
+                    for h in hooks:
+                        with suppress(Exception):
+                            h.remove()  # type: ignore[attr-defined]
+                    hooks.clear()
+            _check_cancel(cancel_event)
             post = processor.post_process_depth_estimation(  # type: ignore[attr-defined]
                 outputs, target_sizes=[(pil_rgb.height, pil_rgb.width)]
             )[0]
@@ -733,13 +769,19 @@ class CattleWeightPipeline:
         return main_mask, main_bbox, t_seg
 
     def detect_sticker_preview(
-        self, image_bgr: np.ndarray, sticker_diameter_cm: float
+        self,
+        image_bgr: np.ndarray,
+        sticker_diameter_cm: float,
+        *,
+        cancel_event: threading.Event | None = None,
     ) -> StickerPreviewOutput:
         """Step 1 ('Calculating dimensions...'): segment cow & highlight sticker for approval."""
+        _check_cancel(cancel_event)
         try:
             main_mask, _bbox, t_seg = self._segment_single_cow(image_bgr)
         finally:
             self._maybe_unload("seg")
+        _check_cancel(cancel_event)
         t0 = time.perf_counter()
         sticker = detect_sticker(
             image_bgr,
@@ -748,6 +790,7 @@ class CattleWeightPipeline:
             training_sticker_cm=self.bundle.training_sticker_cm,
         )
         t_sticker = int(round((time.perf_counter() - t0) * 1000))
+        _check_cancel(cancel_event)
         if not sticker.found or sticker.center_xy is None:
             raise PipelineError(
                 "STICKER_NOT_FOUND",
@@ -780,12 +823,15 @@ class CattleWeightPipeline:
         sticker_diameter_cm: float,
         *,
         verified_sticker: StickerDetection | None = None,
+        cancel_event: threading.Event | None = None,
     ) -> PredictionOutput:
         """Run full single-image weight estimation and return API-ready PredictionOutput."""
+        _check_cancel(cancel_event)
         try:
             main_mask, main_bbox, t_seg = self._segment_single_cow(image_bgr)
         finally:
             self._maybe_unload("seg")
+        _check_cancel(cancel_event)
 
         # Reuse user-approved sticker if provided; otherwise run DIP sticker detector inside mask.
         t0 = time.perf_counter()
@@ -800,6 +846,7 @@ class CattleWeightPipeline:
             )
         )
         t_sticker = int(round((time.perf_counter() - t0) * 1000))
+        _check_cancel(cancel_event)
         if not sticker.found:
             raise PipelineError(
                 "STICKER_NOT_FOUND",
@@ -809,11 +856,14 @@ class CattleWeightPipeline:
         t2 = time.perf_counter()
         try:
             keypoints = self.pose_predictor(image_bgr, main_bbox)
+        except PredictionCancelledError:
+            raise
         except PipelineError:
             # Cow silhouette & sticker are already verified; fall back to geometric contour points.
             keypoints = estimate_silhouette_keypoints(main_mask)
         finally:
             self._maybe_unload("pose")
+        _check_cancel(cancel_event)
         t_pose = int(round((time.perf_counter() - t2) * 1000))
 
         t_depth = 0
@@ -821,9 +871,15 @@ class CattleWeightPipeline:
         if self.depth_predictor is not None and _bundle_needs_3d(self.bundle):
             td0 = time.perf_counter()
             try:
-                depth_map, focal = self.depth_predictor(image_bgr, main_mask)
+                if isinstance(self.depth_predictor, _ManagedDepthProPredictor):
+                    depth_map, focal = self.depth_predictor(
+                        image_bgr, main_mask, cancel_event=cancel_event
+                    )
+                else:
+                    depth_map, focal = self.depth_predictor(image_bgr, main_mask)
             finally:
                 self._maybe_unload("depth")
+            _check_cancel(cancel_event)
             cleaned_cloud = process_depth_to_cleaned_cloud(depth_map, main_mask, focal)
             if cleaned_cloud.shape[0] < 8:
                 ys, xs = np.where(main_mask > 0)

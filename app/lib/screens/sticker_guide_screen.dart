@@ -23,7 +23,7 @@ class StickerGuideScreen extends StatelessWidget {
                     eyebrow: 'Field & Sticker Handbook',
                     title: 'Reference Sticker & Photo Guide',
                     subtitle:
-                        'How to build a matte yellow reference sticker with a dark isolation border — and shoot clean shade photos against a contrasting wall.',
+                        'How to build a matte yellow reference sticker — and shoot clean shade photos against a contrasting wall.',
                   ),
                 ),
                 // Summary Cards Row
@@ -42,11 +42,11 @@ class StickerGuideScreen extends StatelessWidget {
                           caption: 'Or any saved custom size',
                         ),
                         HigStatCard(
-                          icon: CupertinoIcons.square_fill_on_circle_fill,
+                          icon: CupertinoIcons.layers_alt_fill,
                           tint: c.amber,
-                          label: 'Black Backing',
-                          value: 'Larger',
-                          caption: 'Black circle or square border',
+                          label: 'Rigid Backing',
+                          value: 'Stiff Card',
+                          caption: 'Stays flat on the side',
                         ),
                         HigStatCard(
                           icon: CupertinoIcons.sparkles,
@@ -106,70 +106,33 @@ class StickerGuideScreen extends StatelessWidget {
                       LayoutBuilder(
                         builder: (ctx, cns) {
                           final stacked = cns.maxWidth < 580;
-                          final blueprint = Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Larger black rigid square backing + 20 cm matte yellow disc
-                              Container(
-                                width: 138,
-                                height: 138,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF141518),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: c.separator,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Container(
-                                    width: 96,
-                                    height: 96,
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Color(0xFFEAB308),
-                                    ),
-                                    child: CustomPaint(
-                                      painter: _CrosshairDiscPainter(),
-                                    ),
-                                  ),
-                                ),
+                          final blueprint = Container(
+                            width: 118,
+                            height: 118,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFEAB308),
+                              border: Border.all(
+                                color: c.separator,
+                                width: 1.5,
                               ),
-                              const SizedBox(width: 14),
-                              // Larger black circle option
-                              Container(
-                                width: 130,
-                                height: 130,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: const Color(0xFF141518),
-                                  border: Border.all(
-                                    color: c.separator,
-                                    width: 1.5,
-                                  ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: c.amber.withValues(alpha: 0.35),
+                                  blurRadius: 20,
                                 ),
-                                child: Center(
-                                  child: Container(
-                                    width: 92,
-                                    height: 92,
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Color(0xFFEAB308),
-                                    ),
-                                    child: CustomPaint(
-                                      painter: _CrosshairDiscPainter(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: CustomPaint(
+                              painter: _CrosshairDiscPainter(),
+                            ),
                           );
 
                           final copy = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Matte 20.0 cm Yellow Circle + Larger Black Border',
+                                'Matte 20.0 cm Golden-Yellow Disc + Red Crosshair',
                                 style: TextStyle(
                                   color: c.label,
                                   fontSize: 20,
@@ -179,7 +142,7 @@ class StickerGuideScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Glue or mount a matte (non-reflective) 20.0 cm golden-yellow circle onto a larger matte black circle or black square (around 26–30 cm) on stiff card, PVC, or foam board. The dark border separates the yellow rim cleanly from white, cream, or spotted cattle hide so fur never blends into the detected sticker circle — and stiff backing stops the sticker from curving around the ribcage.',
+                                'Cut or print a matte (non-reflective) 20.0 cm golden-yellow circle mounted flat onto stiff cardboard, PVC, or foam board. Stiff backing keeps the disc from curving around the ribcage so the camera sees an exact 1:1 circular projection.',
                                 style: TextStyle(
                                   color: c.secondaryLabel,
                                   fontSize: 15,
@@ -188,7 +151,7 @@ class StickerGuideScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'Tip: Measure the inner yellow circle diameter (not the outer black border). If you build a custom diameter (e.g. 12 cm or 15 cm), tap "Other size…" in Weigh Cattle to save and reuse it all session.',
+                                'Tip: Measure the yellow circle diameter accurately. If you build a custom diameter (e.g. 12 cm or 18.5 cm), tap "Other size…" in Weigh Cattle to save and reuse it all session.',
                                 style: TextStyle(
                                   color: c.accent,
                                   fontSize: 13.8,
@@ -236,19 +199,18 @@ class StickerGuideScreen extends StatelessWidget {
                             'Use matte cardstock, chart paper, or matte paint — avoid glossy laminated stickers or shiny tape that reflect white light and break circle detection.',
                       ),
                       HigRow(
-                        icon: CupertinoIcons.square_fill_on_circle_fill,
-                        iconTint: c.accent,
-                        title:
-                            '2. Add a Larger Black Circle or Black Square Behind It',
-                        subtitle:
-                            'Place a matte black circle or square (3–5 cm wider all around) directly behind the yellow circle so patterned, light, or spotted fur is never merged into the yellow edge.',
-                      ),
-                      HigRow(
                         icon: CupertinoIcons.layers_alt_fill,
                         iconTint: c.indigo,
-                        title: '3. Keep the Backing Rigid & Flat',
+                        title: '2. Keep the Sticker Rigid & Flat (Same Edge Size)',
                         subtitle:
-                            'Mount both layers on stiff cardboard, PVC sheet, or foam board so the disc stays completely flat on the ribcage instead of bending into an oval.',
+                            'Trim the stiff cardboard, PVC, or foam backing cleanly flush with the yellow circle so it sits flat on the ribcage without bending into an oval.',
+                      ),
+                      HigRow(
+                        icon: CupertinoIcons.plus_circle_fill,
+                        iconTint: c.red,
+                        title: '3. Add a Crisp Thin Center Mark (+)',
+                        subtitle:
+                            'Optional thin crosshair lines help aim the sticker flat on the animal’s mid-ribcage facing the camera squarely.',
                       ),
                     ],
                   ),

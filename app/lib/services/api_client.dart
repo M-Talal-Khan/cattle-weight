@@ -138,15 +138,19 @@ class ApiClient {
     required Uint8List imageBytes,
     required String filename,
     required double stickerDiameterCm,
+    String? requestId,
+    CancelToken? cancelToken,
   }) async {
     try {
       final form = FormData.fromMap({
         'image': MultipartFile.fromBytes(imageBytes, filename: filename),
         'sticker_diameter_cm': stickerDiameterCm.toString(),
+        'request_id': ?requestId,
       });
       final resp = await _dio.post<Map<String, dynamic>>(
         '/api/v1/predict/sticker-preview',
         data: form,
+        cancelToken: cancelToken,
       );
       return StickerPreviewResult.fromJson(resp.data!);
     } on DioException catch (e) {
@@ -163,6 +167,8 @@ class ApiClient {
     double? verifiedCenterX,
     double? verifiedCenterY,
     double? verifiedRadiusPx,
+    String? requestId,
+    CancelToken? cancelToken,
   }) async {
     try {
       final form = FormData.fromMap({
@@ -176,14 +182,24 @@ class ApiClient {
           'verified_center_y': verifiedCenterY.toString(),
         if (verifiedRadiusPx != null)
           'verified_radius_px': verifiedRadiusPx.toString(),
+        'request_id': ?requestId,
       });
       final resp = await _dio.post<Map<String, dynamic>>(
         '/api/v1/predict',
         data: form,
+        cancelToken: cancelToken,
       );
       return PredictionResult.fromJson(resp.data!);
     } on DioException catch (e) {
       throw _mapError(e);
+    }
+  }
+
+  Future<void> cancelPrediction(String requestId) async {
+    try {
+      await _dio.post<void>('/api/v1/predict/cancel/$requestId');
+    } catch (_) {
+      // Best-effort abort alongside socket CancelToken cancellation.
     }
   }
 
@@ -280,6 +296,9 @@ class ApiClient {
   }
 
   ApiException _mapError(DioException e) {
+    if (CancelToken.isCancel(e)) {
+      return ApiException('CANCELLED', 'Cancelled by user.');
+    }
     final code = e.response?.statusCode;
     final data = e.response?.data;
     if (data is Map<String, dynamic>) {

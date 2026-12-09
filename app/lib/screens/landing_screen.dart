@@ -429,9 +429,9 @@ class LandingScreen extends StatelessWidget {
         children: const [
           _FriendlyStepRow(
             number: '1',
-            title: 'Use a matte yellow sticker with a larger black border',
+            title: 'Place a matte, rigid yellow round sticker',
             detail:
-                'Place a stiff, non-reflective 20 cm yellow circle mounted on a larger black square or circle flat on the animal’s middle side so fur never blends into the rim.',
+                'Hold or stick a stiff, non-reflective 20 cm golden-yellow circle flat against the middle of the animal’s side facing the camera.',
           ),
           SizedBox(height: 14),
           _FriendlyStepRow(

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,8 +44,10 @@ class AppState extends ChangeNotifier {
   List<SampleImageItem> _sampleImages = [];
 
   final List<WeighQueueItem> _weighQueue = [];
+  final Map<String, CancelToken> _activeCancelTokens = {};
   String? _activeQueueItemId;
   int _queueSeq = 0;
+  int _requestSeq = 0;
   bool _estimationWorkerActive = false;
 
   static String defaultServerUrl() {
@@ -353,6 +356,17 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    for (final token in _activeCancelTokens.values) {
+      token.cancel('Signed out');
+    }
+    _activeCancelTokens.clear();
+    for (final item in _weighQueue) {
+      item.cancelled = true;
+      final reqId = item.activeRequestId;
+      if (reqId != null) {
+        _client.cancelPrediction(reqId);
+      }
+    }
     _authToken = null;
     _currentUser = null;
     _publicRoute = PublicRoute.landing;
@@ -555,15 +569,24 @@ class AppState extends ChangeNotifier {
     WeighQueueItem item, {
     bool autoQueueEstimation = false,
   }) async {
+    if (item.cancelled) return;
     item.stage = QueueStage.detectingSticker;
     item.errorMessage = null;
+    _requestSeq += 1;
+    final reqId = '${item.id}_sp_$_requestSeq';
+    final token = CancelToken();
+    item.activeRequestId = reqId;
+    _activeCancelTokens[item.id] = token;
     notifyListeners();
     try {
       final preview = await _client.stickerPreview(
         imageBytes: item.imageBytes,
         filename: item.filename,
         stickerDiameterCm: item.stickerCm,
+        requestId: reqId,
+        cancelToken: token,
       );
+      if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
       item.stickerPreview = preview;
       if (autoQueueEstimation) {
         item.stage = QueueStage.queuedForEstimation;
@@ -577,8 +600,16 @@ class AppState extends ChangeNotifier {
         _activeQueueItemId = item.id;
       }
     } catch (e) {
+      if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
       item.stage = QueueStage.failed;
       item.errorMessage = e.toString();
+    } finally {
+      if (_activeCancelTokens[item.id] == token) {
+        _activeCancelTokens.remove(item.id);
+      }
+      if (item.activeRequestId == reqId) {
+        item.activeRequestId = null;
+      }
     }
     notifyListeners();
     refreshMemoryStatus();
@@ -689,9 +720,15 @@ class AppState extends ChangeNotifier {
 
   Future<void> _runWeightEstimationForItem(WeighQueueItem item) async {
     final approved = item.stickerPreview?.sticker;
-    if (approved == null) return;
+    if (approved == null || item.cancelled) return;
 
     for (var attempt = 0; attempt < 2; attempt++) {
+      if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
+      _requestSeq += 1;
+      final reqId = '${item.id}_pr_$_requestSeq';
+      final token = CancelToken();
+      item.activeRequestId = reqId;
+      _activeCancelTokens[item.id] = token;
       try {
         final result = await _client.predict(
           imageBytes: item.imageBytes,
@@ -702,7 +739,10 @@ class AppState extends ChangeNotifier {
           verifiedCenterX: approved.centerX,
           verifiedCenterY: approved.centerY,
           verifiedRadiusPx: approved.radiusPx,
+          requestId: reqId,
+          cancelToken: token,
         );
+        if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
         item.result = result;
         item.stage = QueueStage.completed;
         item.errorMessage = null;
@@ -714,21 +754,31 @@ class AppState extends ChangeNotifier {
         return;
       } catch (e) {
         final stillPresent = _weighQueue.any((q) => q.id == item.id);
-        if (!stillPresent) return;
+        if (item.cancelled || !stillPresent) return;
+        if (e is ApiException && e.code == 'CANCELLED') return;
         if (attempt == 0) {
           await Future<void>.delayed(const Duration(milliseconds: 600));
           continue;
         }
         item.stage = QueueStage.failed;
         item.errorMessage = e.toString();
+      } finally {
+        if (_activeCancelTokens[item.id] == token) {
+          _activeCancelTokens.remove(item.id);
+        }
+        if (item.activeRequestId == reqId) {
+          item.activeRequestId = null;
+        }
       }
     }
+    refreshMemoryStatus();
     notifyListeners();
   }
 
   void retryQueueItem(String itemId) {
     for (final it in _weighQueue) {
       if (it.id == itemId) {
+        it.cancelled = false;
         if (it.stickerPreview != null) {
           approveQueueItem(it.id);
         } else {
@@ -739,7 +789,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void cancelQueueItem(String itemId) {
+    for (final it in _weighQueue) {
+      if (it.id == itemId) {
+        it.cancelled = true;
+        final reqId = it.activeRequestId;
+        if (reqId != null) {
+          _client.cancelPrediction(reqId);
+          it.activeRequestId = null;
+        }
+        _activeCancelTokens.remove(itemId)?.cancel('Cancelled by user');
+        break;
+      }
+    }
+    removeQueueItem(itemId);
+  }
+
   void removeQueueItem(String itemId) {
+    for (final it in _weighQueue) {
+      if (it.id == itemId && !it.cancelled) {
+        it.cancelled = true;
+        final reqId = it.activeRequestId;
+        if (reqId != null) {
+          _client.cancelPrediction(reqId);
+          it.activeRequestId = null;
+        }
+        _activeCancelTokens.remove(itemId)?.cancel('Removed from queue');
+        break;
+      }
+    }
     _weighQueue.removeWhere((i) => i.id == itemId);
     if (_activeQueueItemId == itemId) {
       WeighQueueItem? next;
