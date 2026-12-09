@@ -241,3 +241,30 @@ def test_predict_maps_pipeline_error_to_422(client: TestClient) -> None:
     )
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "STICKER_NOT_FOUND"
+
+
+def test_system_memory_endpoints_toggle_and_offload(client: TestClient) -> None:
+    initial = client.get("/api/v1/system/memory")
+    assert initial.status_code == 200
+    assert initial.json()["memory_mode"] == "on_demand"
+
+    # Mutating endpoints require authentication
+    unauth = client.put(
+        "/api/v1/system/memory",
+        json={"memory_mode": "keep_loaded", "preload": False},
+    )
+    assert unauth.status_code == 401
+
+    headers = _register_and_headers(client, email="mem@example.com")
+    switched = client.put(
+        "/api/v1/system/memory",
+        json={"memory_mode": "keep_loaded", "preload": False},
+        headers=headers,
+    )
+    assert switched.status_code == 200
+    assert switched.json()["memory_mode"] == "keep_loaded"
+
+    offloaded = client.post("/api/v1/system/memory/offload", headers=headers)
+    assert offloaded.status_code == 200
+    assert offloaded.json()["loaded_models"] == []
+

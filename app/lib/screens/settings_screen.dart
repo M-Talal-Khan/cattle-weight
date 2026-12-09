@@ -308,7 +308,144 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 26),
 
-                // 3. Server & Default Sticker
+                // 3. AI Model Memory Management
+                FadeSlideIn(
+                  delayMs: 135,
+                  child: HigSection(
+                    header: 'AI Model Memory Management',
+                    footer:
+                        'On-Demand loads each model only when inspecting a photo and frees RAM right after finishing (~1.8 GB saved while idle). Keep All Loaded keeps weights pinned for faster back-to-back batches.',
+                    padding: const EdgeInsets.all(22),
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: ModelMemoryMode.values.map((m) {
+                              final selected = state.modelMemoryMode == m;
+                              final desc = m == ModelMemoryMode.onDemand
+                                  ? 'Auto-offload after each photo (Recommended)'
+                                  : 'Stay resident in RAM for rapid batches';
+                              return MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: state.memoryBusy
+                                      ? null
+                                      : () => state.setModelMemoryMode(m),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 13,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? c.accent
+                                          : c.surfaceWell,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          m.label,
+                                          style: TextStyle(
+                                            color: selected
+                                                ? Colors.white
+                                                : c.label,
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          desc,
+                                          style: TextStyle(
+                                            color: selected
+                                                ? Colors.white70
+                                                : c.secondaryLabel,
+                                            fontSize: 12.2,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.surfaceWell,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 10,
+                              children: [
+                                Text(
+                                  state.memoryStatus != null
+                                      ? 'Backend RAM: ${state.memoryStatus!.processRamMb.toStringAsFixed(1)} MB  •  Loaded: ${state.memoryStatus!.loadedModels.isEmpty ? 'None (Idle)' : state.memoryStatus!.loadedModels.join(', ')}'
+                                      : 'Backend RAM status updates once connected.',
+                                  style: TextStyle(
+                                    color: c.secondaryLabel,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: state.memoryBusy
+                                          ? null
+                                          : state.refreshMemoryStatus,
+                                      icon: const Icon(
+                                        CupertinoIcons.refresh,
+                                        size: 14,
+                                      ),
+                                      label: const Text('Refresh'),
+                                    ),
+                                    if (state.isAuthenticated)
+                                      TextButton.icon(
+                                        onPressed: state.memoryBusy
+                                            ? null
+                                            : state.offloadModelsNow,
+                                        icon: const Icon(
+                                          CupertinoIcons.trash,
+                                          size: 14,
+                                        ),
+                                        label: Text(
+                                          state.memoryBusy
+                                              ? 'Freeing...'
+                                              : 'Free Model RAM',
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 26),
+
+                // 4. Server & Default Sticker
                 FadeSlideIn(
                   delayMs: 150,
                   child: HigSection(

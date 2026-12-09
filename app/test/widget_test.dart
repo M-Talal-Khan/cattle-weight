@@ -129,11 +129,14 @@ void main() {
       expect(find.text('How to Make Your Sticker'), findsOneWidget);
       expect(find.text('Lighting, Background & Camera Rules'), findsOneWidget);
 
-      // Open Settings and verify Famous Weight Units selector
+      // Open Settings and verify Famous Weight Units + Model Memory Management
       await tester.tap(find.text('Settings'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Maunds / Mann (40 kg)'), findsOneWidget);
       expect(find.text('Pounds (lb)'), findsOneWidget);
+      expect(find.text('AI Model Memory Management'), findsOneWidget);
+      expect(find.text('On-Demand Load & Auto-Offload'), findsOneWidget);
+      expect(find.text('Keep All Models Loaded'), findsOneWidget);
 
       // Mobile viewport (< 860 px) reflows cleanly
       tester.view.physicalSize = const Size(390, 844);

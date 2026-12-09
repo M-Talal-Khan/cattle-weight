@@ -16,15 +16,26 @@ from cattle_weight.pipeline.predict import CattleWeightPipeline, has_trained_mod
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Initialize database tables, upload directory, and trained models if present."""
+    """Initialize database tables, upload directory, and trained models with clean teardown."""
     settings = get_settings()
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     init_db()
+    app.state.memory_mode = settings.model_memory_mode
     if has_trained_models(settings.models_dir):
-        app.state.pipeline = CattleWeightPipeline.from_model_dir(settings.models_dir)
+        app.state.pipeline = CattleWeightPipeline.from_model_dir(
+            settings.models_dir,
+            memory_mode=settings.model_memory_mode,
+        )
     else:
         app.state.pipeline = None
-    yield
+    try:
+        yield
+    finally:
+        pipeline = getattr(app.state, "pipeline", None)
+        unload_fn = getattr(pipeline, "unload_all", None)
+        if callable(unload_fn):
+            unload_fn(force=True)
+        app.state.pipeline = None
 
 
 def create_app() -> FastAPI:

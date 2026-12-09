@@ -11,6 +11,7 @@ class AppState extends ChangeNotifier {
   static const _keySavedCustomStickerSizes = 'saved_custom_sticker_sizes_v1';
   static const _keyThemeMode = 'theme_mode_v2';
   static const _keyWeightUnit = 'preferred_weight_unit';
+  static const _keyModelMemoryMode = 'model_memory_mode_v1';
   static const _keyAuthToken = 'auth_token';
 
   String _serverUrl = defaultServerUrl();
@@ -19,6 +20,9 @@ class AppState extends ChangeNotifier {
   List<double> _savedCustomStickerSizes = [];
   ThemeMode _themeMode = ThemeMode.light;
   WeightUnit _weightUnit = WeightUnit.kg;
+  ModelMemoryMode _modelMemoryMode = ModelMemoryMode.onDemand;
+  ModelMemoryStatus? _memoryStatus;
+  bool _memoryBusy = false;
   String? _authToken;
   UserProfile? _currentUser;
   bool _initialized = false;
@@ -63,6 +67,9 @@ class AppState extends ChangeNotifier {
       List.unmodifiable(_savedCustomStickerSizes);
   ThemeMode get themeMode => _themeMode;
   WeightUnit get weightUnit => _weightUnit;
+  ModelMemoryMode get modelMemoryMode => _modelMemoryMode;
+  ModelMemoryStatus? get memoryStatus => _memoryStatus;
+  bool get memoryBusy => _memoryBusy;
 
   String formatWeight(double kg) => _weightUnit.formatKg(kg);
 
@@ -168,6 +175,9 @@ class AppState extends ChangeNotifier {
         .toSet()
         .toList();
     _weightUnit = WeightUnit.fromKey(prefs.getString(_keyWeightUnit));
+    _modelMemoryMode = ModelMemoryMode.fromApi(
+      prefs.getString(_keyModelMemoryMode),
+    );
     _authToken = prefs.getString(_keyAuthToken);
     final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
     _themeMode = switch (savedTheme) {
@@ -181,6 +191,9 @@ class AppState extends ChangeNotifier {
       if (_authToken != null && _authToken!.isNotEmpty) {
         try {
           _currentUser = await _client.getMe();
+          if (_modelMemoryMode != ModelMemoryMode.onDemand) {
+            await _syncMemoryModeToBackend();
+          }
           await refreshHerd();
         } on ApiException catch (e) {
           if (e.isUnauthorized) {
@@ -373,6 +386,7 @@ class AppState extends ChangeNotifier {
           : 'Demo Stub';
       _healthSummary =
           'Connected (${data['database']}) • $modeLabel • v${data['version']}';
+      await refreshMemoryStatus();
       return true;
     } catch (e) {
       _healthSummary = null;
@@ -410,9 +424,66 @@ class AppState extends ChangeNotifier {
       final healthData = await _client.health();
       _inferenceMode = (healthData['mode'] as String?) ?? 'stub';
       _sampleImages = await _client.listSamples();
+      await refreshMemoryStatus();
       notifyListeners();
     } catch (_) {
       // Ignore if backend is offline before login.
+    }
+  }
+
+  Future<void> refreshMemoryStatus() async {
+    try {
+      final status = await _client.getMemoryStatus();
+      _memoryStatus = status;
+      _modelMemoryMode = status.memoryMode;
+      notifyListeners();
+    } catch (_) {
+      // Ignore if backend doesn't support telemetry yet or is offline.
+    }
+  }
+
+  Future<void> _syncMemoryModeToBackend() async {
+    try {
+      final status = await _client.setMemoryMode(_modelMemoryMode);
+      _memoryStatus = status;
+    } catch (_) {
+      // Non-fatal if offline.
+    }
+  }
+
+  Future<void> setModelMemoryMode(
+    ModelMemoryMode mode, {
+    bool preload = false,
+  }) async {
+    _modelMemoryMode = mode;
+    _memoryBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyModelMemoryMode, mode.apiKey);
+      if (_authToken != null) {
+        _memoryStatus = await _client.setMemoryMode(mode, preload: preload);
+      }
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _memoryBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> offloadModelsNow() async {
+    _memoryBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _memoryStatus = await _client.offloadModels();
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _memoryBusy = false;
+      notifyListeners();
     }
   }
 
@@ -510,6 +581,7 @@ class AppState extends ChangeNotifier {
       item.errorMessage = e.toString();
     }
     notifyListeners();
+    refreshMemoryStatus();
   }
 
   /// Updates the physical reference sticker diameter (`cm`) for an already-uploaded
@@ -637,6 +709,7 @@ class AppState extends ChangeNotifier {
         _lastResult = result;
         _lastOriginalBytes = item.imageBytes;
         await refreshHerd();
+        refreshMemoryStatus();
         notifyListeners();
         return;
       } catch (e) {

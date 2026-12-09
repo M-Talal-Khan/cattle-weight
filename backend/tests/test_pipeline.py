@@ -156,3 +156,65 @@ def test_mask_lcc_ratio_detects_fragmented_vs_solid_silhouette() -> None:
     cv2.rectangle(fragmented, (25, 65), (90, 125), 255, thickness=-1)
     assert _mask_lcc_ratio(fragmented) < 0.90
 
+
+def test_pipeline_memory_mode_on_demand_offloads_vs_keep_loaded() -> None:
+    img, mask, kpts = _synthetic_scene()
+    depth_map = np.full(mask.shape, 3.2, dtype=np.float32)
+
+    class _Stub3DBundle:
+        selected_features = ["sdcpc3d_mean", "bm_heart_girth"]
+        training_sticker_cm = 4.4
+        model_version = "stub_3d_v1"
+
+        def predict_row(self, feature_dict: dict[str, float]) -> float:
+            return 200.0 + float(feature_dict["sdcpc3d_mean"])
+
+    class _TrackedPredictor:
+        def __init__(self, name: str, fn):
+            self.name = name
+            self.fn = fn
+            self.loaded = False
+            self.unload_calls = 0
+
+        def ensure_loaded(self) -> None:
+            self.loaded = True
+
+        def loaded_names(self) -> list[str]:
+            return [self.name] if self.loaded else []
+
+        def unload(self, *, force: bool = False) -> bool:
+            _ = force
+            was = self.loaded
+            self.loaded = False
+            self.unload_calls += 1
+            return was
+
+        def __call__(self, *args, **kwargs):
+            self.ensure_loaded()
+            return self.fn(*args, **kwargs)
+
+    seg = _TrackedPredictor("seg", lambda _img: [(mask, (80.0, 90.0, 360.0, 230.0))])
+    pose = _TrackedPredictor("pose", lambda _img, _bbox: kpts)
+    depth = _TrackedPredictor("depth_pro", lambda _img, _mask: (depth_map, 500.0))
+
+    pipeline = CattleWeightPipeline(
+        seg_predictor=seg,
+        pose_predictor=pose,
+        depth_predictor=depth,
+        bundle=_Stub3DBundle(),  # type: ignore[arg-type]
+        memory_mode="on_demand",
+    )
+
+    pipeline.predict_image(img, sticker_diameter_cm=4.4)
+    assert pipeline.loaded_model_names() == []
+    assert seg.unload_calls >= 1 and pose.unload_calls >= 1 and depth.unload_calls >= 1
+
+    pipeline.set_memory_mode("keep_loaded")
+    pipeline.predict_image(img, sticker_diameter_cm=4.4)
+    assert set(pipeline.loaded_model_names()) == {"seg", "pose", "depth_pro"}
+
+    status = pipeline.set_memory_mode("on_demand")
+    assert status["memory_mode"] == "on_demand"
+    assert status["loaded_models"] == []
+
+

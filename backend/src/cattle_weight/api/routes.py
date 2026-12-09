@@ -47,6 +47,8 @@ from cattle_weight.api.schemas import (
     MeasurementRead,
     MeasurementsCm,
     MeasurementUpdate,
+    MemoryModeUpdate,
+    MemoryStatusResponse,
     PredictResponse,
     RegisterRequest,
     SampleImageRead,
@@ -56,7 +58,12 @@ from cattle_weight.api.schemas import (
     TimingMs,
     UserRead,
 )
-from cattle_weight.pipeline.predict import PipelineError, predict_stub
+from cattle_weight.pipeline.predict import (
+    PipelineError,
+    get_process_ram_mb,
+    predict_stub,
+    release_torch_memory,
+)
 from cattle_weight.pipeline.sticker import (
     StickerDetection,
     compute_target_radius_px,
@@ -188,6 +195,60 @@ def health(
         database="connected" if db_ok else "disconnected",
         mode="real_models" if pipeline is not None else "stub",
     )
+
+
+def _current_memory_status(request: Request, settings: Settings) -> MemoryStatusResponse:
+    pipeline = getattr(request.app.state, "pipeline", None)
+    if pipeline is not None:
+        return MemoryStatusResponse(**pipeline.memory_status())
+    mode_val = getattr(request.app.state, "memory_mode", settings.model_memory_mode)
+    return MemoryStatusResponse(
+        mode="stub",
+        memory_mode=mode_val,
+        loaded_models=[],
+        process_ram_mb=get_process_ram_mb(),
+    )
+
+
+@router.get("/system/memory", response_model=MemoryStatusResponse)
+def get_memory_status(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MemoryStatusResponse:
+    """Return active model RAM residency, loaded model names, and lifecycle mode."""
+    return _current_memory_status(request, settings)
+
+
+@router.put("/system/memory", response_model=MemoryStatusResponse)
+def update_memory_mode(
+    payload: MemoryModeUpdate,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MemoryStatusResponse:
+    """Switch between 'on_demand' (auto-offload after inference) and 'keep_loaded'."""
+    _ = current_user
+    request.app.state.memory_mode = payload.memory_mode
+    pipeline = getattr(request.app.state, "pipeline", None)
+    if pipeline is not None:
+        status_dict = pipeline.set_memory_mode(payload.memory_mode, preload=payload.preload)
+        return MemoryStatusResponse(**status_dict)
+    return _current_memory_status(request, settings)
+
+
+@router.post("/system/memory/offload", response_model=MemoryStatusResponse)
+def offload_models_now(
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MemoryStatusResponse:
+    """Immediately release all loaded AI models from memory and trigger garbage collection."""
+    _ = current_user
+    pipeline = getattr(request.app.state, "pipeline", None)
+    if pipeline is not None:
+        return MemoryStatusResponse(**pipeline.unload_all())
+    release_torch_memory()
+    return _current_memory_status(request, settings)
 
 
 # ---------------------------------------------------------------------------

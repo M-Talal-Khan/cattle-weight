@@ -4,6 +4,46 @@ enum PublicRoute { landing, about, auth }
 
 enum QueueFilter { all, needsCheck, inProgress, done }
 
+enum ModelMemoryMode {
+  onDemand('on_demand', 'On-Demand Load & Auto-Offload'),
+  keepLoaded('keep_loaded', 'Keep All Models Loaded');
+
+  const ModelMemoryMode(this.apiKey, this.label);
+
+  final String apiKey;
+  final String label;
+
+  static ModelMemoryMode fromApi(String? raw) {
+    return raw == 'keep_loaded'
+        ? ModelMemoryMode.keepLoaded
+        : ModelMemoryMode.onDemand;
+  }
+}
+
+class ModelMemoryStatus {
+  const ModelMemoryStatus({
+    required this.mode,
+    required this.memoryMode,
+    required this.loadedModels,
+    required this.processRamMb,
+  });
+
+  final String mode;
+  final ModelMemoryMode memoryMode;
+  final List<String> loadedModels;
+  final double processRamMb;
+
+  factory ModelMemoryStatus.fromJson(Map<String, dynamic> json) {
+    final rawLoaded = json['loaded_models'] as List<dynamic>? ?? const [];
+    return ModelMemoryStatus(
+      mode: json['mode'] as String? ?? 'stub',
+      memoryMode: ModelMemoryMode.fromApi(json['memory_mode'] as String?),
+      loadedModels: rawLoaded.map((e) => e.toString()).toList(),
+      processRamMb: (json['process_ram_mb'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
 /// Famous livestock weight units — dataset & backend stay in kg,
 /// while the UI converts and displays every weight in the user's preferred unit.
 enum WeightUnit {

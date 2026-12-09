@@ -50,6 +50,43 @@ class ApiClient {
     }
   }
 
+  Future<ModelMemoryStatus> getMemoryStatus() async {
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/system/memory',
+      );
+      return ModelMemoryStatus.fromJson(resp.data ?? const {});
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<ModelMemoryStatus> setMemoryMode(
+    ModelMemoryMode mode, {
+    bool preload = false,
+  }) async {
+    try {
+      final resp = await _dio.put<Map<String, dynamic>>(
+        '/api/v1/system/memory',
+        data: {'memory_mode': mode.apiKey, 'preload': preload},
+      );
+      return ModelMemoryStatus.fromJson(resp.data ?? const {});
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<ModelMemoryStatus> offloadModels() async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/system/memory/offload',
+      );
+      return ModelMemoryStatus.fromJson(resp.data ?? const {});
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<AuthSession> register({
     required String email,
     required String fullName,

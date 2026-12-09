@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +15,22 @@ class HealthResponse(BaseModel):
     version: str
     database: str
     mode: str = "stub"
+
+
+class MemoryModeUpdate(BaseModel):
+    """Payload for PUT /api/v1/system/memory."""
+
+    memory_mode: Literal["on_demand", "keep_loaded"]
+    preload: bool = False
+
+
+class MemoryStatusResponse(BaseModel):
+    """Current model RAM residency and lifecycle mode."""
+
+    mode: str
+    memory_mode: Literal["on_demand", "keep_loaded"]
+    loaded_models: list[str]
+    process_ram_mb: float
 
 
 class RegisterRequest(BaseModel):
