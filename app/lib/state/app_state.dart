@@ -565,6 +565,29 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  bool _hasPendingQueueWork({String? excludingId}) {
+    return _weighQueue.any(
+      (i) =>
+          !i.cancelled &&
+          i.id != excludingId &&
+          (i.stage == QueueStage.detectingSticker ||
+              i.stage == QueueStage.awaitingApproval ||
+              i.stage == QueueStage.queuedForEstimation ||
+              i.stage == QueueStage.estimatingWeight),
+    );
+  }
+
+  Future<void> _offloadIfQueueIdle() async {
+    if (_modelMemoryMode != ModelMemoryMode.onDemand) return;
+    if (_hasPendingQueueWork()) return;
+    try {
+      _memoryStatus = await _client.offloadModels();
+      notifyListeners();
+    } catch (_) {
+      // Backend idle timer handles fallback cleanup if unreachable.
+    }
+  }
+
   Future<void> _runStickerPreviewForItem(
     WeighQueueItem item, {
     bool autoQueueEstimation = false,
@@ -584,6 +607,7 @@ class AppState extends ChangeNotifier {
         filename: item.filename,
         stickerDiameterCm: item.stickerCm,
         requestId: reqId,
+        holdModels: _hasPendingQueueWork(excludingId: item.id),
         cancelToken: token,
       );
       if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
@@ -713,6 +737,7 @@ class AppState extends ChangeNotifier {
 
         await _runWeightEstimationForItem(nextItem);
       }
+      await _offloadIfQueueIdle();
     } finally {
       _estimationWorkerActive = false;
     }
@@ -740,6 +765,7 @@ class AppState extends ChangeNotifier {
           verifiedCenterY: approved.centerY,
           verifiedRadiusPx: approved.radiusPx,
           requestId: reqId,
+          holdModels: _hasPendingQueueWork(excludingId: item.id),
           cancelToken: token,
         );
         if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
@@ -830,6 +856,7 @@ class AppState extends ChangeNotifier {
       _activeQueueItemId = next?.id;
     }
     notifyListeners();
+    _offloadIfQueueIdle();
   }
 
   void clearCompletedQueue() {

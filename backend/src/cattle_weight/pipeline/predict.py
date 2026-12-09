@@ -659,13 +659,16 @@ class CattleWeightPipeline:
         bundle: RegressionBundle,
         depth_predictor: DepthPredictor | None = None,
         memory_mode: MemoryMode = "on_demand",
+        idle_offload_sec: float = 45.0,
     ) -> None:
         self.seg_predictor = seg_predictor
         self.pose_predictor = pose_predictor
         self.bundle = bundle
         self.depth_predictor = depth_predictor
         self.memory_mode: MemoryMode = memory_mode
+        self.idle_offload_sec = idle_offload_sec
         self._mode_lock = threading.Lock()
+        self._idle_timer: threading.Timer | None = None
 
     @classmethod
     def from_model_dir(
@@ -701,8 +704,32 @@ class CattleWeightPipeline:
             "depth": self.depth_predictor,
         }
 
-    def _maybe_unload(self, stage: str) -> None:
+    def _cancel_idle_timer(self) -> None:
+        with self._mode_lock:
+            if self._idle_timer is not None:
+                self._idle_timer.cancel()
+                self._idle_timer = None
+
+    def _schedule_idle_offload(self) -> None:
+        if self.memory_mode != "on_demand" or self.idle_offload_sec <= 0:
+            return
+        with self._mode_lock:
+            if self._idle_timer is not None:
+                self._idle_timer.cancel()
+            timer = threading.Timer(self.idle_offload_sec, self._on_idle_timeout)
+            timer.daemon = True
+            self._idle_timer = timer
+            timer.start()
+
+    def _on_idle_timeout(self) -> None:
+        if self.memory_mode == "on_demand":
+            self.unload_all(force=False)
+
+    def _maybe_unload(self, stage: str, *, hold_models: bool = False) -> None:
         if self.memory_mode != "on_demand":
+            return
+        if hold_models:
+            self._schedule_idle_offload()
             return
         pred = self._predictor_map().get(stage)
         unload_fn = getattr(pred, "unload", None)
@@ -718,6 +745,7 @@ class CattleWeightPipeline:
         return names
 
     def unload_all(self, *, force: bool = False) -> dict[str, Any]:
+        self._cancel_idle_timer()
         for pred in self._predictor_map().values():
             fn = getattr(pred, "unload", None)
             if callable(fn):
@@ -726,10 +754,15 @@ class CattleWeightPipeline:
         return self.memory_status()
 
     def set_memory_mode(self, mode: MemoryMode, *, preload: bool = False) -> dict[str, Any]:
+        self._cancel_idle_timer()
         with self._mode_lock:
             self.memory_mode = mode
             if mode == "on_demand":
-                self.unload_all()
+                for pred in self._predictor_map().values():
+                    fn = getattr(pred, "unload", None)
+                    if callable(fn):
+                        fn(force=False)
+                release_torch_memory()
             elif preload:
                 for pred in self._predictor_map().values():
                     ensure_fn = getattr(pred, "ensure_loaded", None)
@@ -774,13 +807,18 @@ class CattleWeightPipeline:
         sticker_diameter_cm: float,
         *,
         cancel_event: threading.Event | None = None,
+        hold_models: bool = False,
     ) -> StickerPreviewOutput:
         """Step 1 ('Calculating dimensions...'): segment cow & highlight sticker for approval."""
+        self._cancel_idle_timer()
         _check_cancel(cancel_event)
         try:
             main_mask, _bbox, t_seg = self._segment_single_cow(image_bgr)
         finally:
-            self._maybe_unload("seg")
+            self._maybe_unload(
+                "seg",
+                hold_models=hold_models and not (cancel_event and cancel_event.is_set()),
+            )
         _check_cancel(cancel_event)
         t0 = time.perf_counter()
         sticker = detect_sticker(
@@ -824,13 +862,18 @@ class CattleWeightPipeline:
         *,
         verified_sticker: StickerDetection | None = None,
         cancel_event: threading.Event | None = None,
+        hold_models: bool = False,
     ) -> PredictionOutput:
         """Run full single-image weight estimation and return API-ready PredictionOutput."""
+        self._cancel_idle_timer()
         _check_cancel(cancel_event)
         try:
             main_mask, main_bbox, t_seg = self._segment_single_cow(image_bgr)
         finally:
-            self._maybe_unload("seg")
+            self._maybe_unload(
+                "seg",
+                hold_models=hold_models and not (cancel_event and cancel_event.is_set()),
+            )
         _check_cancel(cancel_event)
 
         # Reuse user-approved sticker if provided; otherwise run DIP sticker detector inside mask.
@@ -862,7 +905,10 @@ class CattleWeightPipeline:
             # Cow silhouette & sticker are already verified; fall back to geometric contour points.
             keypoints = estimate_silhouette_keypoints(main_mask)
         finally:
-            self._maybe_unload("pose")
+            self._maybe_unload(
+                "pose",
+                hold_models=hold_models and not (cancel_event and cancel_event.is_set()),
+            )
         _check_cancel(cancel_event)
         t_pose = int(round((time.perf_counter() - t2) * 1000))
 
@@ -878,7 +924,10 @@ class CattleWeightPipeline:
                 else:
                     depth_map, focal = self.depth_predictor(image_bgr, main_mask)
             finally:
-                self._maybe_unload("depth")
+                self._maybe_unload(
+                    "depth",
+                    hold_models=hold_models and not (cancel_event and cancel_event.is_set()),
+                )
             _check_cancel(cancel_event)
             cleaned_cloud = process_depth_to_cleaned_cloud(depth_map, main_mask, focal)
             if cleaned_cloud.shape[0] < 8:

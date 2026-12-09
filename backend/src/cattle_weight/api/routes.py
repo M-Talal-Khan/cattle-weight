@@ -405,6 +405,7 @@ async def sticker_preview(
     image: UploadFile = File(...),
     sticker_diameter_cm: float = Form(..., ge=2.0, le=30.0),
     request_id: str | None = Form(default=None),
+    hold_models: bool = Form(default=False),
 ) -> StickerPreviewResponse:
     """Step 1 ('Calculating dimensions...'): detect yellow sticker and return approval preview."""
     _ = current_user
@@ -421,6 +422,7 @@ async def sticker_preview(
                 pipeline.detect_sticker_preview,
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
+                hold_models=hold_models,
             )
         except PredictionCancelledError as exc:
             raise HTTPException(
@@ -496,6 +498,7 @@ async def predict(
     verified_center_y: float | None = Form(default=None),
     verified_radius_px: float | None = Form(default=None, gt=0.0),
     request_id: str | None = Form(default=None),
+    hold_models: bool = Form(default=False),
 ) -> PredictResponse:
     """Estimate cattle weight from a side-view photo (reuses verified sticker if provided)."""
     if animal_id is not None:
@@ -540,6 +543,7 @@ async def predict(
                 image_bgr=image_bgr,
                 sticker_diameter_cm=sticker_diameter_cm,
                 verified_sticker=verified_st,
+                hold_models=hold_models,
             )
         except PredictionCancelledError as exc:
             (settings.upload_dir / stored_filename).unlink(missing_ok=True)

@@ -209,6 +209,12 @@ def test_pipeline_memory_mode_on_demand_offloads_vs_keep_loaded() -> None:
     assert pipeline.loaded_model_names() == []
     assert seg.unload_calls >= 1 and pose.unload_calls >= 1 and depth.unload_calls >= 1
 
+    # Batch queue hold: models stay loaded while hold_models=True, then offload on last item
+    pipeline.predict_image(img, sticker_diameter_cm=4.4, hold_models=True)
+    assert set(pipeline.loaded_model_names()) == {"seg", "pose", "depth_pro"}
+    pipeline.predict_image(img, sticker_diameter_cm=4.4, hold_models=False)
+    assert pipeline.loaded_model_names() == []
+
     pipeline.set_memory_mode("keep_loaded")
     pipeline.predict_image(img, sticker_diameter_cm=4.4)
     assert set(pipeline.loaded_model_names()) == {"seg", "pose", "depth_pro"}

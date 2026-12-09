@@ -139,12 +139,14 @@ class ApiClient {
     required String filename,
     required double stickerDiameterCm,
     String? requestId,
+    bool holdModels = false,
     CancelToken? cancelToken,
   }) async {
     try {
       final form = FormData.fromMap({
         'image': MultipartFile.fromBytes(imageBytes, filename: filename),
         'sticker_diameter_cm': stickerDiameterCm.toString(),
+        if (holdModels) 'hold_models': 'true',
         'request_id': ?requestId,
       });
       final resp = await _dio.post<Map<String, dynamic>>(
@@ -168,6 +170,7 @@ class ApiClient {
     double? verifiedCenterY,
     double? verifiedRadiusPx,
     String? requestId,
+    bool holdModels = false,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -182,6 +185,7 @@ class ApiClient {
           'verified_center_y': verifiedCenterY.toString(),
         if (verifiedRadiusPx != null)
           'verified_radius_px': verifiedRadiusPx.toString(),
+        if (holdModels) 'hold_models': 'true',
         'request_id': ?requestId,
       });
       final resp = await _dio.post<Map<String, dynamic>>(

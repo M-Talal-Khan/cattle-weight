@@ -314,7 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: HigSection(
                     header: 'AI Model Memory Management',
                     footer:
-                        'On-Demand loads each model only when inspecting a photo and frees RAM right after finishing (~1.8 GB saved while idle). Keep All Loaded keeps weights pinned for faster back-to-back batches.',
+                        'On-Demand keeps models loaded while your Photo Queue is active and frees RAM once the queue finishes (with a 45 s idle safety offload). Keep All Loaded keeps weights pinned permanently between sessions.',
                     padding: const EdgeInsets.all(22),
                     children: [
                       Column(
@@ -326,8 +326,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: ModelMemoryMode.values.map((m) {
                               final selected = state.modelMemoryMode == m;
                               final desc = m == ModelMemoryMode.onDemand
-                                  ? 'Auto-offload after each photo (Recommended)'
-                                  : 'Stay resident in RAM for rapid batches';
+                                  ? 'Active for queue, auto-offloads when idle (Recommended)'
+                                  : 'Stay resident in RAM even between empty queues';
                               return MouseRegion(
                                 cursor: SystemMouseCursors.click,
                                 child: GestureDetector(
