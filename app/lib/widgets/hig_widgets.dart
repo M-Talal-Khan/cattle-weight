@@ -1252,8 +1252,9 @@ class _BentoTileState extends State<BentoTile> {
               if (effectiveEyebrow != null ||
                   widget.title != null ||
                   widget.trailing != null) ...[
-                LayoutBuilder(
-                  builder: (context, cns) {
+                Builder(
+                  builder: (context) {
+                    final isNarrow = MediaQuery.sizeOf(context).width < 600;
                     final headerColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1298,7 +1299,7 @@ class _BentoTileState extends State<BentoTile> {
                       return headerColumn;
                     }
 
-                    if (cns.maxWidth < 520) {
+                    if (isNarrow) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
