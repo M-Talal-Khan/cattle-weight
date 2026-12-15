@@ -945,27 +945,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: HigButton(
-                    label: 'Add More Photos',
-                    icon: CupertinoIcons.plus,
-                    secondary: true,
-                    onPressed: () => state.selectQueueItem(null),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: HigButton(
-                    label: 'Cancel',
-                    icon: CupertinoIcons.xmark,
-                    secondary: true,
-                    destructive: true,
-                    onPressed: () => state.cancelQueueItem(item.id),
-                  ),
-                ),
-              ],
+            _ResponsiveActionButtons(
+              primary: HigButton(
+                label: 'Add More Photos',
+                icon: CupertinoIcons.plus,
+                secondary: true,
+                expand: true,
+                onPressed: () => state.selectQueueItem(null),
+              ),
+              secondary: HigButton(
+                label: 'Cancel',
+                icon: CupertinoIcons.xmark,
+                secondary: true,
+                destructive: true,
+                expand: true,
+                onPressed: () => state.cancelQueueItem(item.id),
+              ),
             ),
           ],
         ),
@@ -1054,29 +1049,24 @@ class _CaptureScreenState extends State<CaptureScreen> {
               },
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: HigButton(
-                    label: state.queueAwaitingApprovalCount > 1
-                        ? 'Confirm & Check Next (${state.queueAwaitingApprovalCount - 1} more)'
-                        : 'Confirm & Calculate Weight',
-                    icon: CupertinoIcons.checkmark_alt,
-                    onPressed: () => state.approveQueueItem(item.id),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: HigButton(
-                    label: 'Remove',
-                    icon: CupertinoIcons.trash,
-                    secondary: true,
-                    destructive: true,
-                    onPressed: () => state.removeQueueItem(item.id),
-                  ),
-                ),
-              ],
+            _ResponsiveActionButtons(
+              primaryFlex: 2,
+              primary: HigButton(
+                label: state.queueAwaitingApprovalCount > 1
+                    ? 'Confirm & Check Next (${state.queueAwaitingApprovalCount - 1} more)'
+                    : 'Confirm & Calculate Weight',
+                icon: CupertinoIcons.checkmark_alt,
+                expand: true,
+                onPressed: () => state.approveQueueItem(item.id),
+              ),
+              secondary: HigButton(
+                label: 'Remove',
+                icon: CupertinoIcons.trash,
+                secondary: true,
+                destructive: true,
+                expand: true,
+                onPressed: () => state.removeQueueItem(item.id),
+              ),
             ),
           ],
         ),
@@ -1107,27 +1097,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: HigButton(
-                    label: 'Upload or Check More Cattle',
-                    icon: CupertinoIcons.plus,
-                    onPressed: () => state.selectQueueItem(null),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: HigButton(
-                    label: 'Cancel',
-                    icon: CupertinoIcons.xmark,
-                    secondary: true,
-                    destructive: true,
-                    onPressed: () => state.cancelQueueItem(item.id),
-                  ),
-                ),
-              ],
+            _ResponsiveActionButtons(
+              primaryFlex: 2,
+              primary: HigButton(
+                label: 'Upload or Check More Cattle',
+                icon: CupertinoIcons.plus,
+                expand: true,
+                onPressed: () => state.selectQueueItem(null),
+              ),
+              secondary: HigButton(
+                label: 'Cancel',
+                icon: CupertinoIcons.xmark,
+                secondary: true,
+                destructive: true,
+                expand: true,
+                onPressed: () => state.cancelQueueItem(item.id),
+              ),
             ),
           ],
         ),
@@ -1154,27 +1139,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: HigButton(
-                    label: 'Add or Check Another Photo',
-                    icon: CupertinoIcons.plus,
-                    onPressed: () => state.selectQueueItem(null),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: HigButton(
-                    label: 'Cancel Prediction',
-                    icon: CupertinoIcons.xmark_circle,
-                    secondary: true,
-                    destructive: true,
-                    onPressed: () => state.cancelQueueItem(item.id),
-                  ),
-                ),
-              ],
+            _ResponsiveActionButtons(
+              primaryFlex: 2,
+              primary: HigButton(
+                label: 'Add or Check Another Photo',
+                icon: CupertinoIcons.plus,
+                expand: true,
+                onPressed: () => state.selectQueueItem(null),
+              ),
+              secondary: HigButton(
+                label: 'Cancel Prediction',
+                icon: CupertinoIcons.xmark_circle,
+                secondary: true,
+                destructive: true,
+                expand: true,
+                onPressed: () => state.cancelQueueItem(item.id),
+              ),
             ),
           ],
         ),
@@ -1945,6 +1925,43 @@ class _PresetChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ResponsiveActionButtons extends StatelessWidget {
+  const _ResponsiveActionButtons({
+    required this.primary,
+    required this.secondary,
+    this.primaryFlex = 1,
+  });
+
+  final Widget primary;
+  final Widget secondary;
+  final int primaryFlex;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 480) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              primary,
+              const SizedBox(height: 10),
+              secondary,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: primaryFlex, child: primary),
+            const SizedBox(width: 12),
+            Expanded(child: secondary),
+          ],
+        );
+      },
     );
   }
 }

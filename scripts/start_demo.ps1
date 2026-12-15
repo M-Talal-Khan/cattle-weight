@@ -1,4 +1,4 @@
-﻿# One-Click Hybrid Local Launcher for Laptop Demo & Viva (Windows)
+# One-Click Hybrid Local Launcher for Laptop Demo & Viva (Windows)
 # Starts PostgreSQL 16 in Docker + FastAPI (Real AI Models) natively in backend\.venv + Flutter Web in Chrome!
 #
 # Usage:

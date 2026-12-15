@@ -16,6 +16,10 @@ from cattle_weight.api.config import get_settings
 def get_engine(database_url: str | None = None) -> Engine:
     """Create and cache the SQLAlchemy engine."""
     url = database_url or get_settings().database_url
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     connect_args = {"check_same_thread": False, "timeout": 30} if url.startswith("sqlite") else {}
     return create_engine(url, echo=False, pool_pre_ping=True, connect_args=connect_args)
 

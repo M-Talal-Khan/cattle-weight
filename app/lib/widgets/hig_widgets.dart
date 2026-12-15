@@ -638,6 +638,7 @@ class _HigStatCardState extends State<HigStatCard> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Icon(widget.icon, size: 17, color: widget.tint),
                 ],
               ),
@@ -647,43 +648,45 @@ class _HigStatCardState extends State<HigStatCard> {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Flexible(
-                    child: widget.numericValue != null
-                        ? TweenAnimationBuilder<double>(
-                            tween: Tween(
-                              begin: 0,
-                              end: widget.numericValue!,
-                            ),
-                            duration: const Duration(milliseconds: 620),
-                            curve: Curves.easeOutCubic,
-                            builder: (_, val, _) => Text(
-                              val.toStringAsFixed(widget.decimals),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: widget.numericValue != null
+                          ? TweenAnimationBuilder<double>(
+                              tween: Tween(
+                                begin: 0,
+                                end: widget.numericValue!,
+                              ),
+                              duration: const Duration(milliseconds: 620),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, val, _) => Text(
+                                val.toStringAsFixed(widget.decimals),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: c.label,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1.0,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : Text(
+                              widget.value,
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: c.label,
-                                fontSize: 30,
+                                fontSize: 27,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -1.0,
+                                letterSpacing: -0.8,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
                               ),
                             ),
-                          )
-                        : Text(
-                            widget.value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: c.label,
-                              fontSize: 27,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.8,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
+                    ),
                   ),
                   if (widget.unit != null) ...[
                     const SizedBox(width: 6),
@@ -796,7 +799,7 @@ class _HigButtonState extends State<HigButton> {
             duration: const Duration(milliseconds: 150),
             height: widget.height,
             width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(horizontal: 22),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(13),
@@ -1249,52 +1252,72 @@ class _BentoTileState extends State<BentoTile> {
               if (effectiveEyebrow != null ||
                   widget.title != null ||
                   widget.trailing != null) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
+                LayoutBuilder(
+                  builder: (context, cns) {
+                    final headerColumn = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (effectiveEyebrow != null) ...[
+                          Text(
+                            effectiveEyebrow,
+                            style: TextStyle(
+                              color: c.accent,
+                              fontSize: 13.2,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (widget.title != null)
+                          Text(
+                            widget.title!,
+                            style: TextStyle(
+                              color: c.label,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                              height: 1.24,
+                            ),
+                          ),
+                        if (widget.subtitle != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            widget.subtitle!,
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 15.6,
+                              height: 1.58,
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+
+                    if (widget.trailing == null) {
+                      return headerColumn;
+                    }
+
+                    if (cns.maxWidth < 520) {
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (effectiveEyebrow != null) ...[
-                            Text(
-                              effectiveEyebrow,
-                              style: TextStyle(
-                                color: c.accent,
-                                fontSize: 13.2,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.1,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          if (widget.title != null)
-                            Text(
-                              widget.title!,
-                              style: TextStyle(
-                                color: c.label,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.5,
-                                height: 1.24,
-                              ),
-                            ),
-                          if (widget.subtitle != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              widget.subtitle!,
-                              style: TextStyle(
-                                color: c.secondaryLabel,
-                                fontSize: 15.6,
-                                height: 1.58,
-                              ),
-                            ),
-                          ],
+                          headerColumn,
+                          const SizedBox(height: 12),
+                          widget.trailing!,
                         ],
-                      ),
-                    ),
-                    ?widget.trailing,
-                  ],
+                      );
+                    }
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: headerColumn),
+                        const SizedBox(width: 12),
+                        widget.trailing!,
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 22),
               ],

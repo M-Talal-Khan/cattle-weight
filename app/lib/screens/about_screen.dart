@@ -149,6 +149,10 @@ class _AboutScreenState extends State<AboutScreen> {
     _kSections.length,
     (_) => GlobalKey(),
   );
+  late final List<GlobalKey> _pillKeys = List.generate(
+    _kSections.length,
+    (_) => GlobalKey(),
+  );
 
   int _activeSection = 0;
   double _pixelError = 1.5;
@@ -189,11 +193,25 @@ class _AboutScreenState extends State<AboutScreen> {
     }
     if (bestIdx != _activeSection) {
       setState(() => _activeSection = bestIdx);
+      _ensureActivePillVisible(bestIdx);
+    }
+  }
+
+  void _ensureActivePillVisible(int index) {
+    final pillCtx = _pillKeys[index].currentContext;
+    if (pillCtx != null) {
+      Scrollable.ensureVisible(
+        pillCtx,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        alignment: 0.5,
+      );
     }
   }
 
   void _jumpToSection(int index) {
     setState(() => _activeSection = index);
+    _ensureActivePillVisible(index);
     final ctx = _sectionKeys[index].currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
@@ -245,11 +263,14 @@ class _AboutScreenState extends State<AboutScreen> {
                       ),
                     ),
                     for (var i = 0; i < _kSections.length; i++) ...[
-                      _TopIndexPill(
-                        code: _kSections[i].code,
-                        title: _kSections[i].shortTitle,
-                        active: _activeSection == i,
-                        onTap: () => _jumpToSection(i),
+                      KeyedSubtree(
+                        key: _pillKeys[i],
+                        child: _TopIndexPill(
+                          code: _kSections[i].code,
+                          title: _kSections[i].shortTitle,
+                          active: _activeSection == i,
+                          onTap: () => _jumpToSection(i),
+                        ),
                       ),
                       if (i < _kSections.length - 1) const SizedBox(width: 8),
                     ],
@@ -803,6 +824,7 @@ class _AboutScreenState extends State<AboutScreen> {
               builder: (ctx, cns) {
                 final wide = cns.maxWidth >= 780;
                 final mathBox = Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,
@@ -843,6 +865,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 );
 
                 final guardrailBox = Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     color: c.surfaceWell,

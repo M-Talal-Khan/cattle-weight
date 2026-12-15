@@ -51,6 +51,10 @@ class AppState extends ChangeNotifier {
   bool _estimationWorkerActive = false;
 
   static String defaultServerUrl() {
+    const definedUrl = String.fromEnvironment('API_BASE_URL');
+    if (definedUrl.trim().isNotEmpty) {
+      return definedUrl.trim();
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
     }

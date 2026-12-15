@@ -39,6 +39,13 @@ class CattleWeightApp extends StatelessWidget {
       theme: AppleHigTheme.light(),
       darkTheme: AppleHigTheme.dark(),
       themeMode: state.themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 350),
+      themeAnimationCurve: Curves.easeInOutCubic,
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+      ),
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
@@ -108,7 +115,6 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
-    final isDesktop = MediaQuery.sizeOf(context).width >= 860;
 
     final activeQueueTotal =
         state.queueAwaitingApprovalCount + state.queueProcessingCount;
@@ -128,36 +134,50 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
       const SettingsScreen(key: ValueKey('page-settings')),
     ];
 
-    final pageSwitcher = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      child: pages[_tabIndex],
+    final pageSwitcher = SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: pages[_tabIndex],
+          ),
+        ),
+      ),
     );
 
-    if (isDesktop) {
-      final railWidth = _sidebarCollapsed ? 76.0 : 256.0;
-      return Scaffold(
-        body: AuroraBackground(
-          child: Row(
-            children: [
-              ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: railWidth,
-                    decoration: BoxDecoration(
-                      color: c.cardSolid,
-                      border: Border(
-                        right: BorderSide(color: c.separator, width: 1.0),
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          _sidebarCollapsed ? 12 : 16,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final isMobile = width < 600;
+        final isTablet = width >= 600 && width <= 1200;
+
+        if (!isMobile) {
+          final collapsed = isTablet ? true : _sidebarCollapsed;
+          final railWidth = collapsed ? 76.0 : 256.0;
+          return Scaffold(
+            body: AuroraBackground(
+              child: Row(
+                children: [
+                  ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        width: railWidth,
+                        decoration: BoxDecoration(
+                          color: c.cardSolid,
+                          border: Border(
+                            right: BorderSide(color: c.separator, width: 1.0),
+                          ),
+                        ),
+                        child: SafeArea(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              collapsed ? 12 : 16,
                           20,
                           _sidebarCollapsed ? 12 : 16,
                           16,
@@ -485,6 +505,8 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

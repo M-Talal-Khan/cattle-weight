@@ -65,8 +65,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ThemeMode.system => 'System Auto',
     };
 
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final horizontalPad = isMobile ? 16.0 : 30.0;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(30, 34, 30, 64),
+      padding: EdgeInsets.fromLTRB(horizontalPad, isMobile ? 20 : 34, horizontalPad, 64),
       children: [
         Center(
           child: ConstrainedBox(
@@ -260,41 +263,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         backgroundColor: c.surfaceWell,
                         children: {
                           ThemeMode.light: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Text(
-                              'Clean Light',
-                              style: TextStyle(
-                                color: state.themeMode == ThemeMode.light
-                                    ? Colors.white
-                                    : c.label,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 6,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Clean Light',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: state.themeMode == ThemeMode.light
+                                      ? Colors.white
+                                      : c.label,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
                           ThemeMode.dark: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Text(
-                              'Warm Charcoal Dark',
-                              style: TextStyle(
-                                color: state.themeMode == ThemeMode.dark
-                                    ? Colors.white
-                                    : c.label,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 6,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Warm Dark',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: state.themeMode == ThemeMode.dark
+                                      ? Colors.white
+                                      : c.label,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
                           ThemeMode.system: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Text(
-                              'System Auto',
-                              style: TextStyle(
-                                color: state.themeMode == ThemeMode.system
-                                    ? Colors.white
-                                    : c.label,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 6,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'System Auto',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: state.themeMode == ThemeMode.system
+                                      ? Colors.white
+                                      : c.label,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
