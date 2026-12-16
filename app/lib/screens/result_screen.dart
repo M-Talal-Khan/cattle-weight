@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/prediction.dart';
@@ -71,9 +72,12 @@ class _ResultScreenState extends State<ResultScreen> {
       actualKg: kgVal,
     );
     if (updated != null && mounted) {
+      if (!kIsWeb) HapticFeedback.mediumImpact();
       setState(() => _savedActualKg = updated.actualKg);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Actual scale weight saved.')),
+        const SnackBar(
+          content: Text('Actual scale weight saved — accuracy record updated.'),
+        ),
       );
     }
   }
@@ -98,13 +102,16 @@ class _ResultScreenState extends State<ResultScreen> {
         ? 1
         : math.max(1, r.timingMs.values.reduce(math.max));
 
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final horizontalPad = isMobile ? 16.0 : 26.0;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(title: const Text('Weight Result')),
       body: AuroraBackground(
         child: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(26, 16, 26, 56),
+            padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 56),
             children: [
               Center(
                 child: ConstrainedBox(
@@ -115,9 +122,9 @@ class _ResultScreenState extends State<ResultScreen> {
                       // Hero Weight Display in Preferred Unit!
                       FadeSlideIn(
                         child: HigSection(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 30,
-                            vertical: 34,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 20 : 30,
+                            vertical: isMobile ? 26 : 34,
                           ),
                           children: [
                             Column(
@@ -131,33 +138,36 @@ class _ResultScreenState extends State<ResultScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0, end: convertedWeight),
-                                  duration: const Duration(milliseconds: 850),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (_, val, _) => RichText(
-                                    text: TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: val.toStringAsFixed(
-                                            unit.decimals,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: TweenAnimationBuilder<double>(
+                                    tween: Tween(begin: 0, end: convertedWeight),
+                                    duration: const Duration(milliseconds: 850),
+                                    curve: Curves.easeOutCubic,
+                                    builder: (_, val, _) => RichText(
+                                      text: TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: val.toStringAsFixed(
+                                              unit.decimals,
+                                            ),
+                                            style: TextStyle(
+                                              color: c.label,
+                                              fontSize: isMobile ? 48 : 60,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -2.0,
+                                            ),
                                           ),
-                                          style: TextStyle(
-                                            color: c.label,
-                                            fontSize: 60,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -2.0,
+                                          TextSpan(
+                                            text: ' ${unit.symbol}',
+                                            style: TextStyle(
+                                              color: c.secondaryLabel,
+                                              fontSize: isMobile ? 20 : 24,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
-                                        ),
-                                        TextSpan(
-                                          text: ' ${unit.symbol}',
-                                          style: TextStyle(
-                                            color: c.secondaryLabel,
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -188,45 +198,61 @@ class _ResultScreenState extends State<ResultScreen> {
                       ),
                       const SizedBox(height: 22),
 
-                      // Summary Strip
+                      // Summary Strip (3-col on wide, 2+1 on mobile so card headers never clip!)
                       FadeSlideIn(
                         delayMs: 60,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: HigStatCard(
-                                icon: CupertinoIcons.scope,
-                                tint: c.amber,
-                                label: 'Sticker Detected',
-                                value:
-                                    (r.sticker.radiusPx * 2).toStringAsFixed(0),
-                                unit: 'px',
-                                caption: 'Locked on side',
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: HigStatCard(
-                                icon: CupertinoIcons.timer,
-                                tint: c.indigo,
-                                label: 'Processing Time',
-                                value: (r.totalLatencyMs / 1000.0)
-                                    .toStringAsFixed(1),
-                                unit: 's',
-                                caption: 'Total calculation',
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: HigStatCard(
-                                icon: CupertinoIcons.gauge,
-                                tint: c.accent,
-                                label: 'Display Unit',
-                                value: unit.symbol,
-                                caption: unit.fullName,
-                              ),
-                            ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (ctx, cns) {
+                            final wide = cns.maxWidth >= 560;
+                            final card1 = HigStatCard(
+                              icon: CupertinoIcons.scope,
+                              tint: c.amber,
+                              label: 'Sticker Diameter',
+                              value: (r.sticker.radiusPx * 2).toStringAsFixed(0),
+                              unit: 'px',
+                              caption: 'Locked on flank',
+                            );
+                            final card2 = HigStatCard(
+                              icon: CupertinoIcons.timer,
+                              tint: c.indigo,
+                              label: 'Processing Time',
+                              value: (r.totalLatencyMs / 1000.0)
+                                  .toStringAsFixed(1),
+                              unit: 's',
+                              caption: 'Total calculation',
+                            );
+                            final card3 = HigStatCard(
+                              icon: CupertinoIcons.gauge,
+                              tint: c.accent,
+                              label: 'Display Unit',
+                              value: unit.symbol,
+                              caption: unit.fullName,
+                            );
+                            if (wide) {
+                              return Row(
+                                children: [
+                                  Expanded(child: card1),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: card2),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: card3),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: card1),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: card2),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(width: double.infinity, child: card3),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -235,45 +261,61 @@ class _ResultScreenState extends State<ResultScreen> {
                       if (activeBytes != null) ...[
                         if (widget.originalBytes != null &&
                             overlayBytes != null) ...[
-                          CupertinoSlidingSegmentedControl<bool>(
-                            groupValue: _showOverlay,
-                            thumbColor: c.accent,
-                            backgroundColor: c.surfaceWell,
-                            children: {
-                              true: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Text(
-                                  'Detected Outline & Points',
-                                  style: TextStyle(
-                                    color: _showOverlay
-                                        ? Colors.white
-                                        : c.label,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                          SizedBox(
+                            width: double.infinity,
+                            child: CupertinoSlidingSegmentedControl<bool>(
+                              groupValue: _showOverlay,
+                              thumbColor: c.accent,
+                              backgroundColor: c.surfaceWell,
+                              children: {
+                                true: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 8,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'AI Overlay',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: _showOverlay
+                                            ? Colors.white
+                                            : c.label,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              false: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Text(
-                                  'Original Photo',
-                                  style: TextStyle(
-                                    color: !_showOverlay
-                                        ? Colors.white
-                                        : c.label,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                false: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 8,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Original Photo',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: !_showOverlay
+                                            ? Colors.white
+                                            : c.label,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            },
-                            onValueChanged: (v) {
-                              if (v != null) setState(() => _showOverlay = v);
-                            },
+                              },
+                              onValueChanged: (v) {
+                                if (v != null) {
+                                  if (!kIsWeb) HapticFeedback.selectionClick();
+                                  setState(() => _showOverlay = v);
+                                }
+                              },
+                            ),
                           ),
                           const SizedBox(height: 14),
                         ],

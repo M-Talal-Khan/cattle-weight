@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/prediction.dart';
@@ -121,6 +122,94 @@ class AppState extends ChangeNotifier {
 
   int get queueCompletedCount =>
       _weighQueue.where((i) => i.stage == QueueStage.completed).length;
+
+  int get queueFailedCount =>
+      _weighQueue.where((i) => i.stage == QueueStage.failed).length;
+
+  /// Returns 1-based FIFO position (`1` = next up) for items in `queuedForEstimation`.
+  int? estimationQueuePosition(String itemId) {
+    var pos = 0;
+    for (var i = _weighQueue.length - 1; i >= 0; i--) {
+      if (_weighQueue[i].stage == QueueStage.queuedForEstimation) {
+        pos += 1;
+        if (_weighQueue[i].id == itemId) return pos;
+      }
+    }
+    return null;
+  }
+
+  /// Returns the queue sorted in intuitive processing order so visual order
+  /// matches execution order (`Calculating` -> `#1 Next`, `#2`... -> `Needs Check` -> `Finding` -> `Failed` -> `Done`).
+  List<WeighQueueItem> get orderedWeighQueue {
+    final estimating = <WeighQueueItem>[];
+    final queued = <WeighQueueItem>[];
+    final awaiting = <WeighQueueItem>[];
+    final detecting = <WeighQueueItem>[];
+    final failed = <WeighQueueItem>[];
+    final completed = <WeighQueueItem>[];
+
+    for (final item in _weighQueue) {
+      switch (item.stage) {
+        case QueueStage.estimatingWeight:
+          estimating.add(item);
+        case QueueStage.queuedForEstimation:
+          break;
+        case QueueStage.awaitingApproval:
+          awaiting.add(item);
+        case QueueStage.detectingSticker:
+          detecting.add(item);
+        case QueueStage.failed:
+          failed.add(item);
+        case QueueStage.completed:
+          completed.add(item);
+      }
+    }
+    // FIFO order for queuedForEstimation: tail of _weighQueue is #1 Next
+    for (var i = _weighQueue.length - 1; i >= 0; i--) {
+      if (_weighQueue[i].stage == QueueStage.queuedForEstimation) {
+        queued.add(_weighQueue[i]);
+      }
+    }
+    return [
+      ...estimating,
+      ...queued,
+      ...awaiting,
+      ...detecting,
+      ...failed,
+      ...completed,
+    ];
+  }
+
+  static String friendlyErrorMessage(String? raw) {
+    if (raw == null || raw.trim().isEmpty) {
+      return 'Could not process this photo. Check the sticker size and try again.';
+    }
+    final cleaned = raw.replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+    final lower = cleaned.toLowerCase();
+    if (lower.contains('sticker') ||
+        lower.contains('marker') ||
+        lower.contains('circle') ||
+        lower.contains('yellow')) {
+      return 'Could not lock onto the yellow sticker. Make sure the sticker size below matches your photo (4.4 cm Sample vs 20.0 cm Field) and shoot in open shade.';
+    }
+    if (lower.contains('cow') ||
+        lower.contains('cattle') ||
+        lower.contains('segment') ||
+        lower.contains('silhouette')) {
+      return 'Could not isolate a single side-view cow. Keep the full side body in frame with no other cattle overlapping behind.';
+    }
+    if (lower.contains('socket') ||
+        lower.contains('connection') ||
+        lower.contains('abort') ||
+        lower.contains('xmlhttprequest') ||
+        lower.contains('timeout') ||
+        lower.contains('timed out') ||
+        lower.contains('network') ||
+        lower.contains('unreachable')) {
+      return 'Connection paused while calculating (closing or minimizing the app interrupts the upload). Keep KiloMoo open on screen and tap Try Again.';
+    }
+    return cleaned;
+  }
 
   int get totalWeighingsCount => _recentMeasurements.length;
 
@@ -691,6 +780,9 @@ class AppState extends ChangeNotifier {
 
     target.stage = QueueStage.queuedForEstimation;
     target.errorMessage = null;
+    if (!kIsWeb) {
+      HapticFeedback.lightImpact();
+    }
 
     // Auto-advance screen to next cow awaiting sticker approval (or null = Add More view!)
     WeighQueueItem? nextWaiting;
@@ -778,6 +870,9 @@ class AppState extends ChangeNotifier {
         item.errorMessage = null;
         _lastResult = result;
         _lastOriginalBytes = item.imageBytes;
+        if (!kIsWeb) {
+          HapticFeedback.mediumImpact();
+        }
         await refreshHerd();
         refreshMemoryStatus();
         notifyListeners();
@@ -809,11 +904,106 @@ class AppState extends ChangeNotifier {
     for (final it in _weighQueue) {
       if (it.id == itemId) {
         it.cancelled = false;
+        if (!kIsWeb) {
+          HapticFeedback.lightImpact();
+        }
         if (it.stickerPreview != null) {
           approveQueueItem(it.id);
         } else {
           _runStickerPreviewForItem(it);
         }
+        return;
+      }
+    }
+  }
+
+  /// Moves a queued or awaiting item one step higher in priority.
+  void moveQueueItemUp(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return;
+    final item = _weighQueue[idx];
+
+    if (item.stage == QueueStage.queuedForEstimation) {
+      // Higher index in _weighQueue = closer to tail = processed sooner by _drainEstimationQueue.
+      for (var nextIdx = idx + 1; nextIdx < _weighQueue.length; nextIdx++) {
+        if (_weighQueue[nextIdx].stage == QueueStage.queuedForEstimation) {
+          _weighQueue[idx] = _weighQueue[nextIdx];
+          _weighQueue[nextIdx] = item;
+          if (!kIsWeb) HapticFeedback.lightImpact();
+          notifyListeners();
+          return;
+        }
+      }
+    } else if (item.stage == QueueStage.awaitingApproval) {
+      // Lower index in _weighQueue = visually higher among awaitingApproval items.
+      for (var prevIdx = idx - 1; prevIdx >= 0; prevIdx--) {
+        if (_weighQueue[prevIdx].stage == QueueStage.awaitingApproval) {
+          _weighQueue[idx] = _weighQueue[prevIdx];
+          _weighQueue[prevIdx] = item;
+          if (!kIsWeb) HapticFeedback.lightImpact();
+          notifyListeners();
+          return;
+        }
+      }
+    }
+  }
+
+  /// Jumps a `queuedForEstimation` item straight to `#1 Next` in line.
+  void prioritizeQueueItemNext(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return;
+    final item = _weighQueue[idx];
+    if (item.stage != QueueStage.queuedForEstimation) return;
+    if (estimationQueuePosition(itemId) == 1) return;
+
+    _weighQueue.removeAt(idx);
+    _weighQueue.add(item); // Tail = #1 Next in FIFO scan!
+    if (!kIsWeb) {
+      HapticFeedback.mediumImpact();
+    }
+    notifyListeners();
+  }
+
+  /// Approves all items currently waiting for sticker confirmation in one tap.
+  void approveAllAwaitingQueueItems() {
+    var changed = false;
+    for (final it in _weighQueue) {
+      if (it.stage == QueueStage.awaitingApproval && it.stickerPreview != null) {
+        it.stage = QueueStage.queuedForEstimation;
+        it.errorMessage = null;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    if (!kIsWeb) {
+      HapticFeedback.mediumImpact();
+    }
+    final cur = activeQueueItem;
+    if (cur != null && cur.stage == QueueStage.queuedForEstimation) {
+      _activeQueueItemId = null;
+    }
+    notifyListeners();
+    _drainEstimationQueue();
+  }
+
+  /// Retries all failed items in the queue in one tap.
+  void retryAllFailedQueueItems() {
+    final failedIds = _weighQueue
+        .where((i) => i.stage == QueueStage.failed)
+        .map((i) => i.id)
+        .toList();
+    if (failedIds.isEmpty) return;
+    for (final id in failedIds) {
+      retryQueueItem(id);
+    }
+  }
+
+  /// Updates the linked animal ear-tag profile for a pending queue item.
+  void setQueueItemAnimal(String itemId, int? animalId) {
+    for (final it in _weighQueue) {
+      if (it.id == itemId) {
+        it.animalId = animalId;
+        notifyListeners();
         return;
       }
     }

@@ -102,12 +102,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
 
     final viewportW = MediaQuery.sizeOf(context).width;
-    final horizontalPad = (viewportW * 0.035).clamp(18.0, 42.0);
+    final isMobile = viewportW < 600;
+    final horizontalPad = isMobile
+        ? 16.0
+        : (viewportW * 0.035).clamp(18.0, 42.0);
+    final gridGap = isMobile ? 12.0 : 16.0;
+    final animalById = {for (final a in state.animals) a.id: a};
 
     return RefreshIndicator(
       onRefresh: state.refreshHerd,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(horizontalPad, 34, horizontalPad, 64),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPad,
+          isMobile ? 18 : 34,
+          horizontalPad,
+          64,
+        ),
         children: [
           Center(
             child: ConstrainedBox(
@@ -126,19 +136,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         spacing: 10,
                         runSpacing: 8,
                         children: [
-                          HigButton(
-                            label: 'Add Animal',
-                            icon: CupertinoIcons.plus,
-                            secondary: true,
-                            expand: false,
-                            onPressed: () => _showAddAnimalDialog(context),
-                          ),
-                          HigButton(
-                            label: 'Weigh Cattle',
-                            icon: CupertinoIcons.viewfinder,
-                            expand: false,
-                            onPressed: () => widget.onStartCapture(),
-                          ),
+                            HigButton(
+                              label: 'Add Animal',
+                              icon: CupertinoIcons.plus,
+                              secondary: true,
+                              expand: false,
+                              height: isMobile ? 42 : 48,
+                              onPressed: () => _showAddAnimalDialog(context),
+                            ),
+                            HigButton(
+                              label: 'Weigh Cattle',
+                              icon: CupertinoIcons.viewfinder,
+                              expand: false,
+                              height: isMobile ? 42 : 48,
+                              onPressed: () => widget.onStartCapture(),
+                            ),
                         ],
                       ),
                     ),
@@ -177,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     caption: 'Ear-tag profiles',
                                   ),
                                 ),
-                                const SizedBox(width: 16),
+                                SizedBox(width: gridGap),
                                 Expanded(
                                   child: HigStatCard(
                                     icon: CupertinoIcons.chart_bar,
@@ -191,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: gridGap),
                             Row(
                               children: [
                                 Expanded(
@@ -212,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     caption: 'Across your herd',
                                   ),
                                 ),
-                                const SizedBox(width: 16),
+                                SizedBox(width: gridGap),
                                 Expanded(
                                   child: HigStatCard(
                                     icon: CupertinoIcons.photo_on_rectangle,
@@ -317,6 +329,54 @@ class _HomeScreenState extends State<HomeScreen> {
                                       .toList(),
                                 )),
                   ),
+
+                  if (state.recentMeasurements.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    FadeSlideIn(
+                      delayMs: 160,
+                      child: HigSection(
+                        header:
+                            'Recent Weighings (${state.recentMeasurements.length})',
+                        children: state.recentMeasurements.take(6).map((m) {
+                          final linked = m.animalId != null
+                              ? animalById[m.animalId]
+                              : null;
+                          final dateLabel =
+                              '${m.createdAt.year}-${m.createdAt.month.toString().padLeft(2, '0')}-${m.createdAt.day.toString().padLeft(2, '0')}';
+                          return HigRow(
+                            icon: CupertinoIcons.gauge,
+                            iconTint: c.indigo,
+                            title: unit.formatKg(m.predictedKg),
+                            subtitle: [
+                              linked != null ? linked.tag : 'Quick Weigh',
+                              dateLabel,
+                              '${m.stickerCm.toStringAsFixed(1)} cm sticker',
+                              if (m.actualKg != null)
+                                'Scale ${unit.formatKg(m.actualKg!)}',
+                            ].join('  •  '),
+                            onTap: linked != null
+                                ? () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => AnimalDetailScreen(
+                                          animalId: linked.id,
+                                          initialTag: linked.tag,
+                                          onWeighAnimal: () {
+                                            Navigator.of(context).pop();
+                                            widget.onStartCapture(
+                                              preselectedAnimalId: linked.id,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

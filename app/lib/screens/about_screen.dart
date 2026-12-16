@@ -52,7 +52,7 @@ class _PipelineStageSpec {
 
 const _kPipelineStages = <_PipelineStageSpec>[
   _PipelineStageSpec(
-    code: '01',
+    code: 'Step 1',
     title: 'Instance Segmentation (YOLOv8s-seg)',
     modulePath: 'pipeline/predict.py :: _segment_single_cow',
     latencyLabel: '~24 ms GPU / ~190 ms CPU',
@@ -65,7 +65,7 @@ const _kPipelineStages = <_PipelineStageSpec>[
         'Morphological hole filling and largest-component retention prevent stray fence posts from corrupting perimeter chain codes.',
   ),
   _PipelineStageSpec(
-    code: '02',
+    code: 'Step 2',
     title: 'Classical DIP Sticker & Crosshair Normalization',
     modulePath: 'pipeline/sticker.py :: detect_sticker',
     latencyLabel: '~12 ms CPU',
@@ -79,7 +79,7 @@ const _kPipelineStages = <_PipelineStageSpec>[
         'Combines HSV yellow gating, per-pixel CIE LAB annulus coat-color subtraction, White Top-Hat filtering, and elliptical closing to bridge red "+" crosshairs and dark shadows.',
   ),
   _PipelineStageSpec(
-    code: '03',
+    code: 'Step 3',
     title: '9-Landmark Anatomical Pose (YOLOv8s-pose)',
     modulePath: 'pipeline/pose_utils.py :: extract_pose_features',
     latencyLabel: '~22 ms GPU / ~175 ms CPU',
@@ -92,7 +92,7 @@ const _kPipelineStages = <_PipelineStageSpec>[
         'Includes automatic geometric silhouette contour fallback when < 7 keypoints exceed confidence 0.20 on out-of-domain coat breeds.',
   ),
   _PipelineStageSpec(
-    code: '04',
+    code: 'Step 4',
     title: 'Masked Monocular Depth & 3D Point Cloud',
     modulePath: 'pipeline/pointcloud.py :: process_depth_to_cleaned_cloud',
     latencyLabel: '~0.9 s GPU / ~36 s CPU',
@@ -106,7 +106,7 @@ const _kPipelineStages = <_PipelineStageSpec>[
         'Histogram Otsu z-thresholding + Statistical Outlier Removal (SOR) eliminate background halo points along legs and topline.',
   ),
   _PipelineStageSpec(
-    code: '05',
+    code: 'Step 5',
     title: '2D & 3D Geometric Feature Extraction',
     modulePath: 'pipeline/features.py :: extract_2d_mask / 3d_pointcloud',
     latencyLabel: '~18 ms CPU',
@@ -119,7 +119,7 @@ const _kPipelineStages = <_PipelineStageSpec>[
         'Every classical DIP descriptor is unit-tested against analytical synthetic shapes (circles, rectangles, spheres) for scale invariance.',
   ),
   _PipelineStageSpec(
-    code: '06',
+    code: 'Step 6',
     title: 'NMI Filtering & L1 LASSO Weight Regression',
     modulePath: 'pipeline/regression.py :: RegressionBundle.predict_row',
     latencyLabel: '< 2 ms CPU',
@@ -228,7 +228,7 @@ class _AboutScreenState extends State<AboutScreen> {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
-    final horizontalPad = (viewportW * 0.045).clamp(22.0, 56.0);
+    final horizontalPad = (viewportW * 0.045).clamp(16.0, 56.0);
 
     // Clean, centered sticky top horizontal section ribbon (replaces the off-place left side box!)
     final stickySectionRibbon = ClipRect(
@@ -240,10 +240,7 @@ class _AboutScreenState extends State<AboutScreen> {
             color: c.canvas.withValues(alpha: 0.88),
             border: Border(bottom: BorderSide(color: c.separator)),
           ),
-          padding: EdgeInsets.symmetric(
-            horizontal: horizontalPad,
-            vertical: 12,
-          ),
+            padding: EdgeInsets.fromLTRB(horizontalPad, 8, horizontalPad, 0),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1240),
@@ -251,28 +248,16 @@ class _AboutScreenState extends State<AboutScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 14),
-                      child: Text(
-                        'Sections',
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
                     for (var i = 0; i < _kSections.length; i++) ...[
                       KeyedSubtree(
                         key: _pillKeys[i],
                         child: _TopIndexPill(
-                          code: _kSections[i].code,
                           title: _kSections[i].shortTitle,
                           active: _activeSection == i,
                           onTap: () => _jumpToSection(i),
                         ),
                       ),
-                      if (i < _kSections.length - 1) const SizedBox(width: 8),
+                      if (i < _kSections.length - 1) const SizedBox(width: 18),
                     ],
                   ],
                 ),
@@ -415,11 +400,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     expand: false,
                     onPressed: () => state.openAuth(register: false),
                   )
-                : MonoTag(
-                    text: '6-Stage Vision System',
-                    tint: c.accent,
-                    dotColor: c.accent,
-                  ),
+                : null,
           ),
           LayoutBuilder(
             builder: (ctx, cns) {
@@ -536,7 +517,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '02 // MOTIVATION & PROJECTIVE PHYSICS',
+          code: 'Motivation & Projective Physics',
           title: 'Why Walk-On Scales Fail — and Why Scale Error Cubes',
           subtitle:
               'Routine weight monitoring governs feed rationing, veterinary dosing, growth tracking, and fair market pricing, yet physical weighing remains costly and stressful.',
@@ -679,7 +660,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '03 // METHODOLOGY',
+          code: 'Methodology',
           title: 'Hybrid Classical DIP + Deep Structural Vision',
           subtitle:
               'Direct CNN regression from raw farm photos memorizes chute backgrounds and lighting. CattleWeight enforces geometric invariance across three complementary pillars.',
@@ -689,21 +670,21 @@ class _AboutScreenState extends State<AboutScreen> {
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 880;
             const p1 = BentoTile(
-              monoIndex: 'PILLAR I // CLASSICAL DIP',
+              monoIndex: 'Classical Image Processing',
               title: 'Deterministic Metric Calibration',
               subtitle:
                   'Color-space chrominance isolation (HSV + CIE LAB), morphological top-hat filtering, and contour circularity measure the physical sticker without neural hallucination.',
               child: MonoTag(text: 'EXACT PIXEL-TO-CM RATIO'),
             );
             const p2 = BentoTile(
-              monoIndex: 'PILLAR II // DEEP STRUCTURAL PRIORS',
+              monoIndex: 'Deep Structural Priors',
               title: 'Silhouette, 9-Pt Pose & ViT Depth',
               subtitle:
                   'Fine-tuned neural networks handle visual perception: YOLOv8s-seg masks the cow, YOLOv8s-pose locates skeletal joints, and Depth Pro recovers ribcage curvature.',
               child: MonoTag(text: '2D + 3D ANATOMICAL GEOMETRY'),
             );
             const p3 = BentoTile(
-              monoIndex: 'PILLAR III // STATISTICAL SPARSITY',
+              monoIndex: 'Statistical Sparsity',
               title: 'NMI Screening + L1 LASSO',
               subtitle:
                   'Normalized Mutual Information removes uninformative descriptors before L1-penalized regression learns a compact, cross-herd linear mapping to kilograms.',
@@ -750,7 +731,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '04 // TECHNICAL PIPELINE',
+          code: 'Technical Pipeline',
           title: 'Interactive 6-Stage Computer Vision & ML Architecture',
           subtitle:
               'Click any pipeline stage below to inspect its mathematical operator, tensor contract, latency profile, and production reliability guardrails.',
@@ -813,7 +794,7 @@ class _AboutScreenState extends State<AboutScreen> {
           child: BentoTile(
             key: ValueKey('stage-${stage.code}'),
             accentTopRule: true,
-            monoIndex: 'STAGE ${stage.code} // ${stage.modulePath}',
+            monoIndex: '${stage.code} · ${stage.modulePath}',
             title: stage.title,
             subtitle: stage.summary,
             trailing: MonoTag(
@@ -952,7 +933,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '05 // FEATURE ENGINEERING',
+          code: 'Feature Engineering',
           title: '102 Anatomical, Contour & Volumetric Descriptors',
           subtitle:
               'Every cattle frame is mapped into 102 physically grounded measurements across three geometric families before NMI screening retains 98 active predictors.',
@@ -963,7 +944,7 @@ class _AboutScreenState extends State<AboutScreen> {
             final wide = cns.maxWidth >= 840;
 
             const poseTile = BentoTile(
-              monoIndex: 'FAMILY A // 44 SKELETAL POSE FEATURES',
+              monoIndex: '44 Skeletal Pose Features',
               title: '8 Canonical Biometrics + 36 Pairwise KPDs',
               subtitle:
                   'Computed from the 9 anatomical landmarks after scaling pixel coordinates by the sticker normalization factor s.',
@@ -982,7 +963,7 @@ class _AboutScreenState extends State<AboutScreen> {
             );
 
             const cloudTile = BentoTile(
-              monoIndex: 'FAMILY B // 24 VOLUMETRIC 3D FEATURES',
+              monoIndex: '24 Volumetric 3D Features',
               title: 'Point-Cloud Hull, PCA Axes & SDCPC',
               subtitle:
                   'Captures barrel thickness and ribcage roundness invisible to 2D side silhouettes.',
@@ -1095,7 +1076,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '06 // MODEL & EVALUATION',
+          code: 'Model & Evaluation',
           title: 'Animal-Grouped Validation & Cross-Dataset Benchmarks',
           subtitle:
               'Evaluated on 4,548 side-view cattle photographs (2,603 B3 + 1,945 B4) using an animal-grouped 70 / 15 / 15 split by (batch, animal_id) so zero cattle span train and test.',
@@ -1173,7 +1154,7 @@ class _AboutScreenState extends State<AboutScreen> {
 
         BentoTile(
           accentTopRule: true,
-          monoIndex: 'EMPIRICAL BENCHMARK EXPLORER // LOWER MAE IS BETTER',
+          monoIndex: 'Benchmark Results (Lower MAE Is Better)',
           title: 'Comparative Performance Across Regimes & Ablations',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1325,7 +1306,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '07 // TECHNOLOGY STACK',
+          code: 'Technology Stack',
           title: 'End-to-End Engineering Architecture',
           subtitle:
               'Single-source-of-truth Python vision package shared identically between Kaggle GPU training notebooks and the FastAPI inference server, paired with a unified Flutter Web & Android client.',
@@ -1335,7 +1316,7 @@ class _AboutScreenState extends State<AboutScreen> {
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 840;
             const visionTile = BentoTile(
-              monoIndex: 'LAYER 01 // COMPUTER VISION & ML',
+              monoIndex: 'Computer Vision & ML',
               title: 'DIP, Neural Perception & Statistical Learning',
               child: Wrap(
                 spacing: 10,
@@ -1353,7 +1334,7 @@ class _AboutScreenState extends State<AboutScreen> {
             );
 
             const serviceTile = BentoTile(
-              monoIndex: 'LAYER 02 // API & PERSISTENCE',
+              monoIndex: 'API & Persistence',
               title: 'Asynchronous Backend & Herd Store',
               child: Wrap(
                 spacing: 10,
@@ -1369,7 +1350,7 @@ class _AboutScreenState extends State<AboutScreen> {
             );
 
             const clientTile = BentoTile(
-              monoIndex: 'LAYER 03 // CLIENT INTERFACE',
+              monoIndex: 'Client Interface',
               title: 'Unified Flutter Web & Mobile Studio',
               child: Wrap(
                 spacing: 10,
@@ -1430,7 +1411,7 @@ class _AboutScreenState extends State<AboutScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          code: '08 // DEVELOPER & ATTRIBUTION',
+          code: 'Developer & Attribution',
           title: 'Project Authorship & Data Attribution',
           subtitle:
               'Academic engineering authorship and open-access dataset / methodological acknowledgments.',
@@ -1675,13 +1656,11 @@ class _AboutScreenState extends State<AboutScreen> {
 
 class _TopIndexPill extends StatelessWidget {
   const _TopIndexPill({
-    required this.code,
     required this.title,
     required this.active,
     required this.onTap,
   });
 
-  final String code;
   final String title;
   final bool active;
   final VoidCallback onTap;
@@ -1692,32 +1671,32 @@ class _TopIndexPill extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? c.accent : c.surfaceWell,
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                code,
-                style: TextStyle(
-                  color: active ? Colors.white70 : c.tertiaryLabel,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: active ? c.label : c.secondaryLabel,
+                    fontSize: 13.8,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
-              const SizedBox(width: 7),
-              Text(
-                title,
-                style: TextStyle(
-                  color: active ? Colors.white : c.secondaryLabel,
-                  fontSize: 13.8,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 2.5,
+                width: active ? 28 : 0,
+                decoration: BoxDecoration(
+                  color: active ? c.accent : const Color(0x00000000),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ],
@@ -1742,33 +1721,29 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              code,
-              style: HigTypography.mono(
-                color: c.accent,
-                fontSize: 12,
-                letterSpacing: 0.85,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(child: Container(height: 1, color: c.separator)),
-          ],
+        Text(
+          code,
+          style: TextStyle(
+            color: c.accent,
+            fontSize: 13.2,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
           child: Text(
             title,
             style: TextStyle(
               color: c.label,
-              fontSize: 31,
+              fontSize: isMobile ? 24 : 31,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.9,
+              letterSpacing: -0.8,
               height: 1.2,
             ),
           ),
@@ -1930,32 +1905,18 @@ class _StageStepButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: active ? c.accent : c.cardSolid,
-            borderRadius: BorderRadius.circular(99),
+            borderRadius: BorderRadius.circular(11),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                code,
-                style: TextStyle(
-                  color: active ? Colors.white70 : c.tertiaryLabel,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: active ? Colors.white : c.secondaryLabel,
-                  fontSize: 14.2,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                ),
-              ),
-            ],
+          child: Text(
+            '$code · $label',
+            style: TextStyle(
+              color: active ? Colors.white : c.label,
+              fontSize: 13.6,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            ),
           ),
         ),
       ),

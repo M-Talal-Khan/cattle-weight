@@ -324,12 +324,16 @@ class LandingScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MonoTag(
-          text: 'Smart Photo Cattle Scale',
-          tint: c.accent,
-          dotColor: c.accent,
+        Text(
+          'Smart Photo Cattle Scale',
+          style: TextStyle(
+            color: c.accent,
+            fontSize: 13.8,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Text(

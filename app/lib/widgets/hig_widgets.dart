@@ -338,12 +338,13 @@ class HigPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(bottom: isMobile ? 22 : 32),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.end,
-        runSpacing: 16,
+        runSpacing: 14,
         spacing: 24,
         children: [
           ConstrainedBox(
@@ -358,31 +359,31 @@ class HigPageHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: c.accent,
-                      fontSize: 13.5,
+                      fontSize: 13.2,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.1,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                 ],
                 Text(
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 36,
+                    fontSize: isMobile ? 28 : 36,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -1.1,
-                    height: 1.14,
+                    letterSpacing: isMobile ? -0.8 : -1.1,
+                    height: 1.15,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
                     subtitle!,
                     style: TextStyle(
                       color: c.secondaryLabel,
-                      fontSize: 16.5,
-                      height: 1.56,
+                      fontSize: isMobile ? 14.8 : 16.5,
+                      height: 1.54,
                     ),
                   ),
                 ],
@@ -608,113 +609,132 @@ class _HigStatCardState extends State<HigStatCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          transform: Matrix4.translationValues(
-            0,
-            (_hovered && widget.onTap != null) ? -2 : 0,
-            0,
-          ),
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: _hovered && widget.onTap != null ? c.cardElevated : c.card,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: c.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: Builder(
+          builder: (context) {
+            final isMobile = MediaQuery.sizeOf(context).width < 600;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              transform: Matrix4.translationValues(
+                0,
+                (_hovered && widget.onTap != null) ? -2 : 0,
+                0,
+              ),
+              padding: isMobile
+                  ? const EdgeInsets.fromLTRB(15, 14, 15, 14)
+                  : const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: _hovered && widget.onTap != null
+                    ? c.cardElevated
+                    : c.card,
+                borderRadius: BorderRadius.circular(isMobile ? 17 : 20),
+                boxShadow: c.cardShadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: isMobile ? 12.8 : 13.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(
+                          widget.icon,
+                          size: isMobile ? 15.5 : 17,
+                          color: widget.tint,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: isMobile ? 9 : 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: widget.numericValue != null
+                              ? TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin: 0,
+                                    end: widget.numericValue!,
+                                  ),
+                                  duration: const Duration(milliseconds: 620),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, val, _) => Text(
+                                    val.toStringAsFixed(widget.decimals),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: c.label,
+                                      fontSize: isMobile ? 25 : 30,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -1.0,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  widget.value,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: c.label,
+                                    fontSize: isMobile ? 23 : 27,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.8,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                      if (widget.unit != null) ...[
+                        const SizedBox(width: 5),
+                        Text(
+                          widget.unit!,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: isMobile ? 13.5 : 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (widget.caption != null) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      widget.caption!,
+                      maxLines: isMobile ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: c.secondaryLabel,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(widget.icon, size: 17, color: widget.tint),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: widget.numericValue != null
-                          ? TweenAnimationBuilder<double>(
-                              tween: Tween(
-                                begin: 0,
-                                end: widget.numericValue!,
-                              ),
-                              duration: const Duration(milliseconds: 620),
-                              curve: Curves.easeOutCubic,
-                              builder: (_, val, _) => Text(
-                                val.toStringAsFixed(widget.decimals),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.0,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : Text(
-                              widget.value,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: c.label,
-                                fontSize: 27,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.8,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
-                  if (widget.unit != null) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      widget.unit!,
-                      style: TextStyle(
-                        color: c.secondaryLabel,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
+                        color: c.tertiaryLabel,
+                        fontSize: isMobile ? 12.2 : 13,
+                        height: 1.25,
                       ),
                     ),
                   ],
                 ],
               ),
-              if (widget.caption != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  widget.caption!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: c.tertiaryLabel,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -1220,6 +1240,11 @@ class _BentoTileState extends State<BentoTile> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final effectiveEyebrow = widget.eyebrow ?? widget.monoIndex;
+    final isNarrow = MediaQuery.sizeOf(context).width < 600;
+    final effectivePadding =
+        (isNarrow && widget.padding == const EdgeInsets.all(30))
+        ? const EdgeInsets.all(18)
+        : widget.padding;
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -1237,12 +1262,12 @@ class _BentoTileState extends State<BentoTile> {
             (_hovered && widget.onTap != null) ? -2 : 0,
             0,
           ),
-          padding: widget.padding,
+          padding: effectivePadding,
           decoration: BoxDecoration(
             color: widget.recessed
                 ? c.surfaceWell
                 : (_hovered && widget.onTap != null ? c.cardElevated : c.card),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(isNarrow ? 18 : 22),
             boxShadow: widget.recessed ? null : c.cardShadow,
           ),
           child: Column(
@@ -1254,7 +1279,6 @@ class _BentoTileState extends State<BentoTile> {
                   widget.trailing != null) ...[
                 Builder(
                   builder: (context) {
-                    final isNarrow = MediaQuery.sizeOf(context).width < 600;
                     final headerColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1263,32 +1287,32 @@ class _BentoTileState extends State<BentoTile> {
                             effectiveEyebrow,
                             style: TextStyle(
                               color: c.accent,
-                              fontSize: 13.2,
+                              fontSize: isNarrow ? 12.6 : 13.2,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.1,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                         ],
                         if (widget.title != null)
                           Text(
                             widget.title!,
                             style: TextStyle(
                               color: c.label,
-                              fontSize: 22,
+                              fontSize: isNarrow ? 19.5 : 22,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.5,
                               height: 1.24,
                             ),
                           ),
                         if (widget.subtitle != null) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 7),
                           Text(
                             widget.subtitle!,
                             style: TextStyle(
                               color: c.secondaryLabel,
-                              fontSize: 15.6,
-                              height: 1.58,
+                              fontSize: isNarrow ? 14.5 : 15.6,
+                              height: 1.54,
                             ),
                           ),
                         ],

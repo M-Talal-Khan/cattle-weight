@@ -9,8 +9,15 @@ class StickerGuideScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final horizontalPad = isMobile ? 16.0 : 32.0;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(32, 36, 32, 64),
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad,
+        isMobile ? 18 : 36,
+        horizontalPad,
+        64,
+      ),
       children: [
         Center(
           child: ConstrainedBox(

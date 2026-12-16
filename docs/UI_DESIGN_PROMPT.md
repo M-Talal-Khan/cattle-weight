@@ -23,7 +23,7 @@ Approach this interface as a senior product designer and design engineer. Build 
 #### 2. Borderless Tonal Surface System (Eliminate "AI-Generated" Card Outlines)
 - **Anti-Cliché Rules:**
   - **NO** boxy `1px` wireframe borders around every card and inner container.
-  - **NO** glowing neon top-border accent lines, rainbow purple-pink-cyan text gradients, or robotic `01 // ALL_CAPS_SLASH` card headers.
+  - **NO** glowing neon top-border accent lines, rainbow purple-pink-cyan text gradients, glowing-dot hero pill badges (`● Heading` inside a pill bubble), or robotic `01 // ALL_CAPS_SLASH` / `[ 01 Heading ]` pill-shaped button headers. Use clean plain-text eyebrows and editorial underline tabs instead.
   - **NO** decorative dead buttons — every interactive element must perform a real action.
 - **Define Hierarchy via Tonal Surface Elevation & Soft Natural Shadows:**
   - **Clean Light Mode (Default Theme):**
@@ -74,12 +74,13 @@ Approach this interface as a senior product designer and design engineer. Build 
    - **6:6 Split Hero:** Left side holds a soft pill tag, bold headline, plain-language value proposition, prominent primary CTA (`Get Started` / `Launch Studio`) + understated secondary button (`Learn More`), and a 3-stat strip. Right side features an interactive **Before / After Real Visual Comparison Slider** (or interactive product preview matching `<PROJECT_DOMAIN>`, `AspectRatio 4:3`, smooth intro sweep on first load, tactile `< >` circular handle, `Original` vs `Processed / AI Output` chips).
    - **Asymmetric Bento Section Below Hero:** Varied proportions (`7:5` tall 3-step guide + unequal vertical stack on row 1; inverted `5:7` split on row 2; `12-col` full-width CTA banner on row 3). Reflows cleanly to 2-column pairs on tablets and a single-column stack on mobile.
 2. **8-Section Interactive `About` Monograph:**
-   - **Navigation:** Use a **centered sticky top horizontal section-jump pill bar** (`01`–`08`) pinned cleanly above the scroll view — **never** place a floating secondary index box on the left side that clashes with page alignment or the app sidebar.
+   - **Navigation:** Use a **centered sticky top horizontal editorial underline tab bar** (auto-scrolling to keep the active tab centered as the user scrolls) — **never** use numbered `[ 01 Title ]` pill buttons or a floating secondary index box on the left side.
    - **Sections:** (01) Introduction, (02) Motivation + interactive slider simulator, (03) 3-Pillar Methodology, (04) Interactive 6-Stage Pipeline stepper, (05) Feature Engineering with expandable details, (06) Evaluation + interactive regime tabs, (07) 3-Layer Tech Stack, (08) Dedicated understated Developer section + expandable/modal external dataset & paper license attribution (`CC BY 4.0`, with 1-click clipboard copy).
 3. **Adaptive Authenticated Shell:**
    - **Desktop (`>= 860px`):** Collapsible left sidebar (`256px` expanded ↔ `76px` icon-only rail with tooltips), live badge count on the active queue route, current unit status pill, user profile card, and a **direct `Sign Out` button right at the bottom of the left sidebar** (in both expanded and collapsed modes).
-   - **Mobile (`< 860px`):** Clean bottom navigation bar.
-   - **Anti-Congestion Workspace Rule:** Top every workspace with 4 clickable summary KPI cards + an `Options` modal button rather than stacking tall parameter forms inline above the main stage.
+   - **Adaptive Shell Breakpoints (`LayoutBuilder`):** `< 600px` bottom navigation bar, `600px–1200px` collapsed icon rail, `> 1200px` collapsible full sidebar (`maxWidth: 1200px` centered content).
+   - **Above-the-Fold Mobile Workspace Rule:** Top desktop workspaces (`>= 760px`) with 4 clickable summary KPI cards + `Options`, **but on mobile (`< 760px`) collapse them into a single compact session control pill bar** + horizontal live queue switcher so the primary Camera/Upload/Active Stage sits immediately above the fold, with secondary checklists/samples collapsible below.
+   - **Mobile Stat Card & Segmented Control Rules:** Never cram 3 stat cards into one horizontal row on `< 560px` screens (use a `2 + 1` grid fallback and allow 2-line card headers so titles never truncate). Wrap `CupertinoSlidingSegmentedControl` labels in `FittedBox(fit: BoxFit.scaleDown)` with balanced concise copy (`AI Overlay` vs `Original Photo`).
 
 ---
 
@@ -89,8 +90,9 @@ Approach this interface as a senior product designer and design engineer. Build 
   - Wrap the queue list in a **bounded scrollable viewport (`maxHeight: 450px` + scrollbar)** so uploading 10–50 items stays compact and **never elongates the webpage**.
   - Include live **Queue Filter Pills** at the top of the queue: `All (N)`, `Needs Check (N)`, `Working (N)`, and `Done (N)`.
   - Run fast pre-checks (`< 0.5s`) immediately; dispatch heavy background jobs **strictly one-at-a-time sequentially** so queued items never sit on open HTTP receive timeouts.
-- **Live In-Memory Parameter Switching (Zero Re-Upload):**
-  - Provide inline quick-chips for key item settings directly on queued, awaiting-check, completed, and retry items so changing a parameter recalculates in memory without forcing the user to re-upload the file.
+  - **Visual Order Matches Execution Order + Priority Reordering:** Sort the queue list so active/next items appear top-to-bottom (`Calculating` → `#1 Next`, `#2`… → `Needs Check` → `Needs Retry` → `Done`), and include **`↑ Move Up` / `Process Next`** buttons plus **`Confirm All`** and **`Retry Failed`** batch controls.
+- **Self-Explanatory Live In-Memory Parameter Switching (Zero Re-Upload):**
+  - Label preset chips with their real-world meaning (e.g., `4.4 cm · Sample` vs `20.0 cm · Field`), render an active checkmark (`✓`) + border, and include a 1-line helper caption so users immediately understand what each option does and can recalculate in memory without re-uploading.
 - **Automatic Unit / Format Conversion (where applicable):**
   - Store canonical base values in the database/API, and let users select their preferred regional or international display units/formats in **Settings**, converting all outputs, charts, averages, and inputs automatically across the UI.
 

@@ -123,6 +123,9 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
         ? unit.fromKg(records.first.predictedKg)
         : null;
 
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final horizontalPad = isMobile ? 16.0 : 26.0;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(title: Text(animal?.tag ?? widget.initialTag)),
@@ -130,32 +133,40 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
         child: SafeArea(
           child: _loading
               ? const Center(child: CupertinoActivityIndicator(radius: 14))
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(26, 18, 26, 52),
-                  children: [
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            HigPageHeader(
-                              eyebrow: 'Animal Profile',
-                              title: animal?.tag ?? widget.initialTag,
-                              subtitle: animal?.breed?.isNotEmpty == true
-                                  ? 'Breed: ${animal!.breed}'
-                                  : 'Weight history in ${unit.fullName.toLowerCase()}',
-                              trailing: HigButton(
-                                label: 'Weigh This Animal',
-                                icon: CupertinoIcons.viewfinder_circle_fill,
-                                expand: false,
-                                onPressed: widget.onWeighAnimal,
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPad,
+                      18,
+                      horizontalPad,
+                      52,
+                    ),
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1120),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              HigPageHeader(
+                                eyebrow: 'Animal Profile',
+                                title: animal?.tag ?? widget.initialTag,
+                                subtitle: animal?.breed?.isNotEmpty == true
+                                    ? 'Breed: ${animal!.breed}'
+                                    : 'Weight history in ${unit.fullName.toLowerCase()}',
+                                trailing: HigButton(
+                                  label: 'Weigh This Animal',
+                                  icon: CupertinoIcons.viewfinder_circle_fill,
+                                  expand: false,
+                                  height: isMobile ? 42 : 48,
+                                  onPressed: widget.onWeighAnimal,
+                                ),
                               ),
-                            ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: HigStatCard(
+                              LayoutBuilder(
+                                builder: (ctx, cns) {
+                                  final wide = cns.maxWidth >= 560;
+                                  final c1 = HigStatCard(
                                     icon: CupertinoIcons.gauge,
                                     tint: c.accent,
                                     label: 'Latest Weight',
@@ -169,11 +180,8 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                     unit: latestConverted != null
                                         ? unit.symbol
                                         : null,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: HigStatCard(
+                                  );
+                                  final c2 = HigStatCard(
                                     icon: CupertinoIcons.graph_circle_fill,
                                     tint: c.indigo,
                                     label: 'Total Change',
@@ -183,71 +191,95 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                     unit: weightDeltaUnit != null
                                         ? unit.symbol
                                         : null,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: HigStatCard(
+                                  );
+                                  final c3 = HigStatCard(
                                     icon: CupertinoIcons.layers_alt_fill,
                                     tint: c.cyan,
                                     label: 'Saved Weighings',
                                     value: '${records.length}',
                                     numericValue: records.length.toDouble(),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            HigSection(
-                              header: 'Weight Growth (${unit.symbol})',
-                              padding: const EdgeInsets.all(22),
-                              children: [
-                                AnimatedWeightSplineChart(
-                                  values: chronological,
-                                  height: 185,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            if (records.isNotEmpty)
-                              HigSection(
-                                header: 'Weighing History (${records.length})',
-                                footer:
-                                    'Tap any record to log or update an actual scale checkup weight (${unit.symbol}).',
-                                children: records.map((r) {
-                                  final diffKg = r.actualKg != null
-                                      ? (r.predictedKg - r.actualKg!).abs()
-                                      : null;
-                                  return HigRow(
-                                    icon: CupertinoIcons.calendar,
-                                    iconTint: c.indigo,
-                                    title:
-                                        '${unit.formatKg(r.predictedKg)} estimated',
-                                    subtitle: [
-                                      _fmtDate(r.createdAt),
-                                      'Sticker ${r.stickerCm.toStringAsFixed(1)} cm',
-                                      if (r.actualKg != null)
-                                        'Scale ${unit.formatKg(r.actualKg!)} (±${unit.formatKg(diffKg!)})',
-                                    ].join('  •  '),
-                                    trailing: Text(
-                                      r.actualKg != null
-                                          ? 'Edit Scale'
-                                          : '+ Add Scale',
-                                      style: TextStyle(
-                                        color: c.accent,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    onTap: () => _promptActualWeight(r),
                                   );
-                                }).toList(),
+                                  if (wide) {
+                                    return Row(
+                                      children: [
+                                        Expanded(child: c1),
+                                        const SizedBox(width: 16),
+                                        Expanded(child: c2),
+                                        const SizedBox(width: 16),
+                                        Expanded(child: c3),
+                                      ],
+                                    );
+                                  }
+                                  return Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(child: c1),
+                                          const SizedBox(width: 12),
+                                          Expanded(child: c2),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: c3,
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
-                          ],
+                              const SizedBox(height: 24),
+                              HigSection(
+                                header: 'Weight Growth (${unit.symbol})',
+                                padding: EdgeInsets.all(isMobile ? 16 : 22),
+                                children: [
+                                  AnimatedWeightSplineChart(
+                                    values: chronological,
+                                    height: 185,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              if (records.isNotEmpty)
+                                HigSection(
+                                  header: 'Weighing History (${records.length})',
+                                  footer:
+                                      'Tap any record to log or update an actual scale checkup weight (${unit.symbol}).',
+                                  children: records.map((r) {
+                                    final diffKg = r.actualKg != null
+                                        ? (r.predictedKg - r.actualKg!).abs()
+                                        : null;
+                                    return HigRow(
+                                      icon: CupertinoIcons.calendar,
+                                      iconTint: c.indigo,
+                                      title:
+                                          '${unit.formatKg(r.predictedKg)} estimated',
+                                      subtitle: [
+                                        _fmtDate(r.createdAt),
+                                        'Sticker ${r.stickerCm.toStringAsFixed(1)} cm',
+                                        if (r.actualKg != null)
+                                          'Scale ${unit.formatKg(r.actualKg!)} (±${unit.formatKg(diffKg!)})',
+                                      ].join('  •  '),
+                                      trailing: Text(
+                                        r.actualKg != null
+                                            ? 'Edit Scale'
+                                            : '+ Add Scale',
+                                        style: TextStyle(
+                                          color: c.accent,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      onTap: () => _promptActualWeight(r),
+                                    );
+                                  }).toList(),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
         ),
       ),

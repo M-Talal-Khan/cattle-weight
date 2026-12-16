@@ -1,8 +1,12 @@
 # Progress
-Last updated: 2026-12-16 04:33 PKT
-Current phase / day: Cloud Live (Neon + Modal + Vercel + Standalone Android APK — Next: GitHub Portfolio Polish, Modal T4 GPU / Async Jobs, Play Store & Kaggle)
+Last updated: 2026-12-16 13:33 PKT
+Current phase / day: Cloud Live + Mobile/Web UX Redesign (Neon + Modal + Vercel + Standalone Android APK — Next: GitHub Portfolio Polish, Modal T4 GPU / Async Jobs, Play Store & Kaggle)
 
 ## Done
+- **Weigh Cattle Redesign, Queue Reordering & Anti-AI-Cliché UI Polish:**
+  - **Weigh Cattle (`CaptureScreen`):** Mobile above-the-fold `_MobileSessionControlBar` + horizontal `_CompactQueueSwitcherStrip` + 3-step `_StageStepTracker`; self-explanatory sticker chips (`4.4 cm · Sample` vs `20.0 cm · Field` with active checkmark & helper caption); inline animal ear-tag linking; `"Keep KiloMoo open (~20–30s)"` notice; collapsible `Sample Cattle` and `Photo & Sticker Checklist` on mobile; human-friendly error guidance.
+  - **Queue Priority Reordering (`AppState` + `CaptureScreen`):** `orderedWeighQueue` aligns visual order with FIFO execution order; added `↑ Move Up` (`moveQueueItemUp`), `Weigh This Cow Next (Move to #1)` (`prioritizeQueueItemNext`), `Confirm All`, `Retry Failed`, and mobile haptics.
+  - **Card Headers, Segmented Toggle & Editorial Tabs:** 2-line responsive `HigStatCard` headers + `2 + 1` mobile layout on 3-card strips (`ResultScreen`, `AnimalDetailScreen`); `AI Overlay` | `Original Photo` `FittedBox` toggle on `ResultScreen`; replaced `01` pill buttons, `02 //` headings, and glowing-dot hero pills (`LandingScreen`, `AboutScreen`) with editorial underline tabs and plain eyebrows; added `Recent Weighings` list on `HomeScreen` and `RefreshIndicator` on `AnimalDetailScreen`.
 - **Cloud Deployment & Standalone Release APK:**
   - **Database (Neon):** Linked Neon project `round-haze-08505793` (`production` branch); updated `backend/src/cattle_weight/api/db.py` to normalize `postgresql://` / `postgres://` → `postgresql+psycopg://` automatically.
   - **Backend API (Modal):** Deployed `deploy/modal_app.py` (`https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run`, 8 vCPU / 16 GB RAM CPU, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes) and verified `200 OK` + `real_models` + live mobile predictions.
