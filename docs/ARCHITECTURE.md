@@ -1,9 +1,13 @@
-# System & UI Architecture — `CattleWeight`
+# System & UI Architecture — `KiloMoo` (`CattleWeight`)
 
 ## 1. Unified Multi-Platform Overview
 - **Single Flutter Codebase (`app/`):** Compiles into **both**:
-  - **Laptop Web App (`flutter run -d chrome` / `flutter build web`):** Adaptive macOS/iPadOS left sidebar (`≥ 800 px`), drag/file-picker image upload, zero-dependency local demo against `http://localhost:8000`.
-  - **Android Mobile App (`flutter build apk`):** iOS-style translucent bottom tab bar (`< 800 px`), native phone camera capture + gallery upload, configurable server URL (`http://<LAN-IP>:8000` or tunnel/hosted URL).
+  - **Web App (`https://kilomoo.vercel.app` / `flutter run -d chrome`):** Adaptive shell (`LayoutBuilder`: `< 600 px` bottom tab bar, `600–1200 px` collapsed icon rail, `> 1200 px` collapsible sidebar; `maxWidth: 1200 px` centered content).
+  - **Android Mobile App (`com.talal.cattleweight` / `flutter build apk --release`):** Native phone camera capture + gallery upload, `--dart-define=API_BASE_URL=...` compile-time default plus live runtime override in **Settings → Server URL**.
+- **Weigh Cattle Workspace (`CaptureScreen`):**
+  - Compact top intake & defaults bar (`Choose Photos` · `Camera` · `Sample Cows` bottom sheet · `Photo Tips` bottom sheet + `4.4 cm · Sample` / `20.0 cm · Field` default sticker picker).
+  - **Mobile/Tablet (`< 920 px`):** Single unified inline-accordion queue where sticker confirmation, size switching, ear-tag linking, `↑` / `↓` reordering, `⚡ Now` preemption, and weight results expand directly inside each animal's row.
+  - **Desktop (`>= 920 px`):** `5:7` master-detail split with the reorderable queue on the left and the selected animal's inspector on the right.
 - **Cross-Platform Media Rule:** All image uploads and previews operate strictly on in-memory `Uint8List` bytes (`XFile.readAsBytes()`, `Image.memory`, `MultipartFile.fromBytes`) — never `dart:io File` — guaranteeing identical behavior on Web and Android.
 - **Design System (Apple Human Interface Guidelines — HIG):**
   - **Light Mode:** `#F2F2F7` grouped canvas, `#FFFFFF` inset cards, `1 px` `#E5E5EA` hairline separators, `#007AFF` Apple System Blue primary accent, `#FF9500` amber badge, `#FF3B30` destructive, `#1C1C1E` / `#6E6E73` typography.
@@ -65,11 +69,21 @@ sequenceDiagram
 | `GET /api/v1/animals` | Bearer JWT | List current user's animals (newest first, with latest weight summary) |
 | `POST /api/v1/animals` | Bearer JWT | Register a new animal under the current user |
 | `GET /api/v1/animals/{id}` | Bearer JWT | Fetch single animal + all its historical measurements (newest first) |
+| `GET /api/v1/measurements` | Bearer JWT | List current user's recent measurements (newest first) |
+| `GET /api/v1/samples` | Public | List 50 bundled sample test cattle images and ground-truth weights |
+| `POST /api/v1/predict/cancel/{request_id}` | Bearer JWT | Cooperatively cancel an in-flight sticker preview or weight prediction (used on queue cancel & `⚡ Now` preemption) |
+| `GET /api/v1/system/memory` | Bearer JWT | Inspect backend RAM usage and active model memory mode (`on_demand` vs `keep_loaded`) |
+| `PUT /api/v1/system/memory` | Bearer JWT | Switch model memory mode between `on_demand` and `keep_loaded` |
+| `POST /api/v1/system/memory/offload` | Bearer JWT | Manually unload ML models from RAM and trim OS heap |
 
 ---
 
-## 5. Future Cloud Scalability Path
-1. **Database:** Point `DATABASE_URL` to managed PostgreSQL (RDS / Neon / Supabase) + Alembic migrations.
-2. **Object Storage:** Swap `_save_upload()` from local Docker volume to S3 / Cloudflare R2 presigned URLs.
-3. **Inference Compute:** Split GPU inference behind a Redis/Celery worker queue with horizontal GPU container autoscaling.
-4. **Auth:** Stateless Bearer JWT contract allows seamless addition of OAuth2 / Google Sign-In without altering client routes.
+## 5. Live Cloud Deployment & Future Scaling
+- **Current Live Production Stack:**
+  1. **Frontend (Vercel):** Static `app/build/web` deployed to `https://kilomoo.vercel.app`.
+  2. **Backend & ML Compute (Modal):** `deploy/modal_app.py` serving FastAPI on `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (8 vCPU / 16 GB RAM, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes, secret `kilomoo-secrets`).
+  3. **Database (Neon PostgreSQL):** Serverless PostgreSQL project `round-haze-08505793` (`db.py` auto-normalizes `postgresql://` → `postgresql+psycopg://`).
+- **Next Cloud Upgrades:**
+  1. **GPU Acceleration:** Unlock `gpu="T4"` in `deploy/modal_app.py` (~2–4 s inference vs ~20–30 s on CPU).
+  2. **Async Background Jobs:** Return `job_id` immediately from `/predict` and poll/persist to Neon so mobile app backgrounding never interrupts long predictions.
+  3. **Object Storage:** Optional S3 / Cloudflare R2 / Neon Object Storage for permanent cloud image archival.

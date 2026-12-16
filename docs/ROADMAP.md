@@ -1,25 +1,28 @@
 # Product & Engineering Roadmap
 
-## Phase 0 — University MVP (Current, 7 Days)
-- FastAPI + PostgreSQL 16 (Docker Compose) with `/api/v1/health`, `/api/v1/predict` (stub → real), `/api/v1/animals`.
-- Shared DIP/ML package (`backend/src/cattle_weight/pipeline/`) tested on synthetic shapes and reused directly in Kaggle notebooks (`pip install -e backend/`).
-- Kaggle pipeline: animal-grouped B3/B4 split, sticker scaling, YOLOv8-seg, pose estimation, Depth Pro point clouds (cuttable if behind), DIP shape features, NMI filtering, LASSO/OLS/RF evaluation.
-- Flutter app (`CattleWeight`, `com.talal.cattleweight`) consuming `/api/v1`.
-- University DIP report, ablation results, and live demo.
-- **Local install script (finalization):** `scripts/setup_local.ps1` / `.sh` to set up env, place downloaded models in `models/`, start Docker backend + DB, and run the Flutter app — all local. Include in report appendix.
-- **Real-cow sticker calibration (later stage — agent MUST ask Talal before starting):** the dataset's training sticker size (4.4 cm) is an unverified estimate; displayed cm (e.g. heart girth ≈ 19 cm) suggest the true size is ~3–4× larger. Plan (sticker: dark yellow, ≥10 cm, red `+`): photograph a real cow with a known-diameter sticker + tape measurements (heart girth, height, body length) and/or scale weight → solve for the true `training_sticker_cm` → update the bundle/config → re-verify with `08_custom_image_test.ipynb`.
+## Phase 0 — University MVP (Completed & Submitted)
+- [x] FastAPI + PostgreSQL 16 / SQLite local fallback with `/api/v1/health`, `/api/v1/predict/sticker-preview`, `/api/v1/predict`, `/api/v1/animals`, `/api/v1/measurements`, `/api/v1/system/memory`.
+- [x] Shared DIP/ML package (`backend/src/cattle_weight/pipeline/`) unit-tested (`38/38 pytest`, `ruff` clean) and reused across all 7 Kaggle notebooks (`00` → `06`).
+- [x] Trained weights (`seg_best.pt`, `pose_best.pt`, `regression_bundle.joblib`) + Depth Pro 3D pipeline + multi-tier HSV sticker ladder + spotted-coat fallback.
+- [x] Unified Flutter Web & Android app (`KiloMoo`, `com.talal.cattleweight`) + local setup scripts (`scripts/setup_local.ps1` / `.sh`, `scripts/start_demo.ps1`).
+- [x] University project submission archive completed and submitted.
 
-## Phase 1 — Play Store Beta & Multi-User Foundation
-- Authentication via Firebase Auth or Supabase Auth.
-- Per-user `animals` and `measurements` ownership + Alembic database migrations.
-- HTTPS deployment (managed PostgreSQL + GPU/CPU cloud backend) with object storage (S3/R2) for uploaded images.
-- Privacy policy, terms, Play Store Data Safety form, and Play Store Internal Testing track.
+## Phase 1A — Cloud Deployment & Multi-User Foundation (Completed & Live)
+- [x] Custom `bcrypt` + JWT Bearer Authentication (`/api/v1/auth/register`, `/login`, `/me`) with per-user `animals` and `measurements` isolation.
+- [x] Managed Serverless PostgreSQL on **Neon** (`round-haze-08505793`).
+- [x] Serverless ML Backend on **Modal** (`deploy/modal_app.py`, 8 vCPU / 16 GB RAM, auto-sleep `scaledown_window=120`, persistent volumes).
+- [x] Hosted Flutter Web app on **Vercel** (`https://kilomoo.vercel.app`) + standalone Android Release APK (`app-release.apk`).
+- [x] Unified inline-accordion Weigh queue with `↑` / `↓` reordering and `⚡ Now` cooperative preemption.
 
-## Phase 2 — Production Hardening & Local Calibration
-- Structured logging, error tracking, metrics/monitoring, rate limiting, and automated DB backups.
-- CI/CD automated testing and deployment pipelines.
-- GPU inference cost optimization (quantization, batching, or 2D-only fast tier if ablation supports it).
-- Collect local cattle photographs paired with real weighing-scale weights and retrain/calibrate for local breeds and stickers.
+## Phase 1B — Public Portfolio, Kaggle & Play Store Release (Next)
+- [ ] **GitHub Portfolio Polish:** Rewrite root `README.md` to match the `About` section's depth in a natural human-authored tone (zero AI phrasing), add screenshots/diagrams, disable Vercel Deployment Protection if public access is desired, and publish a GitHub Release with `KiloMoo.apk`.
+- [ ] **Kaggle Publication:** Clean and publish notebooks `00`–`06` + model weights + inference showcase with `CC BY 4.0` dataset attribution (keep GitHub & Kaggle synced on future changes).
+- [ ] **Modal T4 GPU & Async Jobs:** Add a payment method on Modal to unlock `gpu="T4"` (~2–4 s inference) and add async job polling so closing/minimizing the Android app mid-prediction never drops a job.
+- [ ] **Play Store Build:** Remove the academic `About` monograph section for the Play Store build, add Privacy Policy & Data Safety metadata, and build signed `flutter build appbundle --release`.
+
+## Phase 2 — Real-Cow Field Calibration, Research Paper & Dataset
+- [ ] **Real-cow sticker calibration & field validation:** Collect 15–30+ local cattle photos using the rigid matte yellow field sticker (`20 cm` or custom diameter with red `+` crosshair) paired with tape measurements and physical scale weights to calibrate `training_sticker_cm` and report real-farm MAE / MAPE / $R^2$.
+- [ ] **Research Paper & Dataset:** Draft conference/journal manuscript in LaTeX (multi-tier HSV + crosshair bridging, spotted-coat fallback, human-in-the-loop cubic-scale verification, 2D+3D ablations) and evaluate publishing the local cattle dataset.
 
 ## Phase 3 — Commercialization
 - Subscriptions via Google Play Billing / RevenueCat.

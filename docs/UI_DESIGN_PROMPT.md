@@ -84,13 +84,14 @@ Approach this interface as a senior product designer and design engineer. Build 
 
 ---
 
-#### 6. Bounded Filterable Batch Queue, Live In-Memory Editing & Unit/Format Conversion
-- **Non-Blocking Sequential Batch Queue (for AI / Media / Processing Apps):**
-  - Pair an `8-col` **Active Stage** on the left with a `4-col` **Queue** card on the right.
-  - Wrap the queue list in a **bounded scrollable viewport (`maxHeight: 450px` + scrollbar)** so uploading 10–50 items stays compact and **never elongates the webpage**.
-  - Include live **Queue Filter Pills** at the top of the queue: `All (N)`, `Needs Check (N)`, `Working (N)`, and `Done (N)`.
+#### 6. Unified Inline-Accordion Batch Queue, Preemption, Live Parameter Switching & Unit Conversion
+- **Unified Non-Blocking Queue Workspace (Zero Split-Brain Between Top & Bottom):**
+  - Place a single compact intake & defaults bar at the top (`Choose Files` · `Camera` · `Sample Items` bottom sheet · `Tips` bottom sheet + default preset chips).
+  - **Mobile/Tablet (`< 920px`):** Render **one unified inline-accordion queue** immediately below—item confirmation, previews, parameter tweaks, and results expand **directly inside each item's queue row** rather than splitting an "Active Stage" up top from a buried "Queue" at the bottom.
+  - **Desktop (`>= 920px`):** Use a `5:7` master-detail split with the reorderable queue on the left and the selected item's inspector on the right.
+  - Include live **Queue Filter Tabs** (`All (N)`, `Confirm (N)`, `In Line (N)`, `Done (N)`) plus **`Confirm All`** and **`Retry Failed`** batch controls.
   - Run fast pre-checks (`< 0.5s`) immediately; dispatch heavy background jobs **strictly one-at-a-time sequentially** so queued items never sit on open HTTP receive timeouts.
-  - **Visual Order Matches Execution Order + Priority Reordering:** Sort the queue list so active/next items appear top-to-bottom (`Calculating` → `#1 Next`, `#2`… → `Needs Check` → `Needs Retry` → `Done`), and include **`↑ Move Up` / `Process Next`** buttons plus **`Confirm All`** and **`Retry Failed`** batch controls.
+  - **Visual Order Matches Execution Order + Full Preemption (`⚡ Now`):** Sort the queue list top-to-bottom in exact execution order (`Calculating` → `#1 Next`, `#2`… → `Confirm` → `Retry` → `Done`). Include **`↑` / `↓`** step reordering plus an instant **`⚡ Now` preemption button** on waiting items that cooperatively pauses an in-flight slow calculation back into `#1 Next` and runs the urgent item immediately.
 - **Self-Explanatory Live In-Memory Parameter Switching (Zero Re-Upload):**
   - Label preset chips with their real-world meaning (e.g., `4.4 cm · Sample` vs `20.0 cm · Field`), render an active checkmark (`✓`) + border, and include a 1-line helper caption so users immediately understand what each option does and can recalculate in memory without re-uploading.
 - **Automatic Unit / Format Conversion (where applicable):**
