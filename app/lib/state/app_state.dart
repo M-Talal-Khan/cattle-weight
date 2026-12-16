@@ -46,6 +46,7 @@ class AppState extends ChangeNotifier {
 
   final List<WeighQueueItem> _weighQueue = [];
   final Map<String, CancelToken> _activeCancelTokens = {};
+  final Set<String> _preemptedIds = {};
   String? _activeQueueItemId;
   int _queueSeq = 0;
   int _requestSeq = 0;
@@ -125,6 +126,9 @@ class AppState extends ChangeNotifier {
 
   int get queueFailedCount =>
       _weighQueue.where((i) => i.stage == QueueStage.failed).length;
+
+  bool get hasEstimatingQueueItem =>
+      _weighQueue.any((i) => i.stage == QueueStage.estimatingWeight);
 
   /// Returns 1-based FIFO position (`1` = next up) for items in `queuedForEstimation`.
   int? estimationQueuePosition(String itemId) {
@@ -802,8 +806,7 @@ class AppState extends ChangeNotifier {
           break;
         }
       }
-      // Return to clean Add-More workspace so user can queue more photos immediately!
-      _activeQueueItemId = nextDetecting?.id;
+      _activeQueueItemId = nextDetecting?.id ?? target.id;
     }
 
     notifyListeners();
@@ -866,6 +869,7 @@ class AppState extends ChangeNotifier {
         );
         if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
         item.result = result;
+        _preemptedIds.remove(item.id);
         item.stage = QueueStage.completed;
         item.errorMessage = null;
         _lastResult = result;
@@ -878,6 +882,12 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return;
       } catch (e) {
+        if (_preemptedIds.remove(item.id)) {
+          item.stage = QueueStage.queuedForEstimation;
+          item.errorMessage = null;
+          notifyListeners();
+          return;
+        }
         final stillPresent = _weighQueue.any((q) => q.id == item.id);
         if (item.cancelled || !stillPresent) return;
         if (e is ApiException && e.code == 'CANCELLED') return;
@@ -917,6 +927,47 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool canMoveQueueItemUp(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return false;
+    final item = _weighQueue[idx];
+    if (item.stage == QueueStage.queuedForEstimation) {
+      return _weighQueue
+          .skip(idx + 1)
+          .any((i) => i.stage == QueueStage.queuedForEstimation);
+    }
+    if (item.stage == QueueStage.awaitingApproval) {
+      return _weighQueue
+          .take(idx)
+          .any((i) => i.stage == QueueStage.awaitingApproval);
+    }
+    return false;
+  }
+
+  bool canMoveQueueItemDown(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return false;
+    final item = _weighQueue[idx];
+    if (item.stage == QueueStage.queuedForEstimation) {
+      return _weighQueue
+          .take(idx)
+          .any((i) => i.stage == QueueStage.queuedForEstimation);
+    }
+    if (item.stage == QueueStage.awaitingApproval) {
+      return _weighQueue
+          .skip(idx + 1)
+          .any((i) => i.stage == QueueStage.awaitingApproval);
+    }
+    return false;
+  }
+
+  bool canPreemptAndWeighNow(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return false;
+    return _weighQueue[idx].stage == QueueStage.queuedForEstimation &&
+        hasEstimatingQueueItem;
+  }
+
   /// Moves a queued or awaiting item one step higher in priority.
   void moveQueueItemUp(String itemId) {
     final idx = _weighQueue.indexWhere((i) => i.id == itemId);
@@ -924,7 +975,6 @@ class AppState extends ChangeNotifier {
     final item = _weighQueue[idx];
 
     if (item.stage == QueueStage.queuedForEstimation) {
-      // Higher index in _weighQueue = closer to tail = processed sooner by _drainEstimationQueue.
       for (var nextIdx = idx + 1; nextIdx < _weighQueue.length; nextIdx++) {
         if (_weighQueue[nextIdx].stage == QueueStage.queuedForEstimation) {
           _weighQueue[idx] = _weighQueue[nextIdx];
@@ -935,11 +985,39 @@ class AppState extends ChangeNotifier {
         }
       }
     } else if (item.stage == QueueStage.awaitingApproval) {
-      // Lower index in _weighQueue = visually higher among awaitingApproval items.
       for (var prevIdx = idx - 1; prevIdx >= 0; prevIdx--) {
         if (_weighQueue[prevIdx].stage == QueueStage.awaitingApproval) {
           _weighQueue[idx] = _weighQueue[prevIdx];
           _weighQueue[prevIdx] = item;
+          if (!kIsWeb) HapticFeedback.lightImpact();
+          notifyListeners();
+          return;
+        }
+      }
+    }
+  }
+
+  /// Moves a queued or awaiting item one step lower in priority.
+  void moveQueueItemDown(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return;
+    final item = _weighQueue[idx];
+
+    if (item.stage == QueueStage.queuedForEstimation) {
+      for (var prevIdx = idx - 1; prevIdx >= 0; prevIdx--) {
+        if (_weighQueue[prevIdx].stage == QueueStage.queuedForEstimation) {
+          _weighQueue[idx] = _weighQueue[prevIdx];
+          _weighQueue[prevIdx] = item;
+          if (!kIsWeb) HapticFeedback.lightImpact();
+          notifyListeners();
+          return;
+        }
+      }
+    } else if (item.stage == QueueStage.awaitingApproval) {
+      for (var nextIdx = idx + 1; nextIdx < _weighQueue.length; nextIdx++) {
+        if (_weighQueue[nextIdx].stage == QueueStage.awaitingApproval) {
+          _weighQueue[idx] = _weighQueue[nextIdx];
+          _weighQueue[nextIdx] = item;
           if (!kIsWeb) HapticFeedback.lightImpact();
           notifyListeners();
           return;
@@ -962,6 +1040,47 @@ class AppState extends ChangeNotifier {
       HapticFeedback.mediumImpact();
     }
     notifyListeners();
+  }
+
+  /// Pushes a waiting `queuedForEstimation` cow ahead of even the currently
+  /// calculating cow — pausing the in-flight cow back into `#1 Next` in line
+  /// and immediately starting weight estimation on [itemId]!
+  void preemptAndWeighNow(String itemId) {
+    final idx = _weighQueue.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return;
+    final target = _weighQueue[idx];
+    if (target.stage != QueueStage.queuedForEstimation) return;
+
+    // 1. Move target to the very tail (highest FIFO priority)
+    _weighQueue.removeAt(idx);
+    _weighQueue.add(target);
+
+    // 2. Pause any currently running item right behind target so it resumes next
+    for (var i = 0; i < _weighQueue.length; i++) {
+      final it = _weighQueue[i];
+      if (it.id != itemId && it.stage == QueueStage.estimatingWeight) {
+        _preemptedIds.add(it.id);
+        it.stage = QueueStage.queuedForEstimation;
+        it.errorMessage = null;
+        final reqId = it.activeRequestId;
+        if (reqId != null) {
+          _client.cancelPrediction(reqId);
+          it.activeRequestId = null;
+        }
+        // Place paused item right before target so it becomes #1 Next while target runs
+        _weighQueue.removeAt(i);
+        _weighQueue.insert(_weighQueue.length - 1, it);
+        _activeCancelTokens.remove(it.id)?.cancel('Preempted');
+        break;
+      }
+    }
+
+    _activeQueueItemId = target.id;
+    if (!kIsWeb) {
+      HapticFeedback.mediumImpact();
+    }
+    notifyListeners();
+    _drainEstimationQueue();
   }
 
   /// Approves all items currently waiting for sticker confirmation in one tap.
