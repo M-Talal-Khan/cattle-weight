@@ -17,6 +17,7 @@
 ## Phase 1B — Public Portfolio, Kaggle & Play Store Release (Next)
 - [ ] **GitHub Portfolio Polish:** Rewrite root `README.md` to match the `About` section's depth in a natural human-authored tone (zero AI phrasing), add screenshots/diagrams, disable Vercel Deployment Protection if public access is desired, and publish a GitHub Release with `KiloMoo.apk`.
 - [ ] **Kaggle Publication:** Clean and publish notebooks `00`–`06` + model weights + inference showcase with `CC BY 4.0` dataset attribution (keep GitHub & Kaggle synced on future changes).
+- [ ] **Manual Sticker Adjustment by Hand:** Allow dragging and resizing the green sticker circle directly on the Confirm Sticker preview (passing user-adjusted `verified_center_x`, `verified_center_y`, `verified_radius_px` to `/api/v1/predict`) so 100% of field photos can be calibrated even under harsh glare or partial occlusion.
 - [ ] **Async Background Jobs:** Add async job polling (`job_id`) so closing/minimizing the Android app mid-prediction never drops a job.
 - [ ] **Play Store Build:** Remove the academic `About` monograph section for the Play Store build, add Privacy Policy & Data Safety metadata, and build signed `flutter build appbundle --release`.
 

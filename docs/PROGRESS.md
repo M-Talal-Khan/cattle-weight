@@ -26,8 +26,9 @@ Current phase / day: University MVP Submitted + T4 GPU Cloud Stack Live (Vercel 
    - Disable Vercel Deployment Protection (`vercel_authentication`) in Vercel Project Settings if public unauthenticated access to `https://kilomoo.vercel.app` is desired, and optionally attach `app-release.apk` to a GitHub Release (`v0.2.0`).
 2. **Optimize & Publish Properly on Kaggle:**
    - Clean, document, and publish the Kaggle notebooks (`00`–`06`) + trained weights / inference showcase in a natural human-authored style with reproducible steps and `CC BY 4.0` dataset attribution (**keep GitHub & Kaggle synced whenever future changes are made**).
-3. **Async Mobile Backgrounding & Model Upgrades (Optional / Pre-Play-Store):**
-   - Retrain `06_regression` with volumetric interaction features, ensemble/log-space regression, combined `B3+B4` production split, and prediction confidence intervals (`± X kg`), plus interactive drag/resize sticker ring adjustment and coat-invariant `YOLOv8` retraining.
+3. **Async Mobile Backgrounding, Manual Sticker Adjustment & Model Upgrades (Pre-Play-Store):**
+   - **Interactive Manual Sticker Adjustment by Hand:** Let the user drag/resize the green circle by hand on the Confirm Sticker step whenever auto-detection is slightly off (sending adjusted `verified_center_x`, `verified_center_y`, `verified_radius_px`, which `/api/v1/predict` already accepts).
+   - Retrain `06_regression` with volumetric interaction features, ensemble/log-space regression, combined `B3+B4` production split, and prediction confidence intervals (`± X kg`), plus coat-invariant `YOLOv8` retraining.
    - Add async background prediction jobs (`POST /api/v1/predict/async` → `job_id` + status polling / DB auto-save) so minimizing or closing the mobile app mid-prediction never drops an in-flight job.
 4. **Play Store Release Prep:**
    - Remove (or replace) the academic **About** monograph section for the consumer Play Store build.
