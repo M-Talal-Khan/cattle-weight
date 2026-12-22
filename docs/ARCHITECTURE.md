@@ -81,9 +81,8 @@ sequenceDiagram
 ## 5. Live Cloud Deployment & Future Scaling
 - **Current Live Production Stack:**
   1. **Frontend (Vercel):** Static `app/build/web` deployed to `https://kilomoo.vercel.app`.
-  2. **Backend & ML Compute (Modal):** `deploy/modal_app.py` serving FastAPI on `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (8 vCPU / 16 GB RAM, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes, secret `kilomoo-secrets`).
+  2. **Backend & ML Compute (Modal T4 GPU):** `deploy/modal_app.py` serving FastAPI on `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (**NVIDIA T4 GPU**, 8 GB RAM, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes, secret `kilomoo-secrets`).
   3. **Database (Neon PostgreSQL):** Serverless PostgreSQL project `round-haze-08505793` (`db.py` auto-normalizes `postgresql://` → `postgresql+psycopg://`).
 - **Next Cloud Upgrades:**
-  1. **GPU Acceleration:** Unlock `gpu="T4"` in `deploy/modal_app.py` (~2–4 s inference vs ~20–30 s on CPU).
-  2. **Async Background Jobs:** Return `job_id` immediately from `/predict` and poll/persist to Neon so mobile app backgrounding never interrupts long predictions.
-  3. **Object Storage:** Optional S3 / Cloudflare R2 / Neon Object Storage for permanent cloud image archival.
+  1. **Async Background Jobs:** Return `job_id` immediately from `/predict` and poll/persist to Neon so mobile app backgrounding never interrupts predictions.
+  2. **Object Storage:** Optional S3 / Cloudflare R2 / Neon Object Storage for permanent cloud image archival.

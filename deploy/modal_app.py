@@ -56,8 +56,8 @@ image = (
 
 @app.function(
     image=image,
-    cpu=8.0,
-    memory=16384,
+    gpu="T4",
+    memory=8192,
     scaledown_window=120,
     timeout=300,
     volumes={

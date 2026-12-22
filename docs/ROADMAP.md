@@ -10,14 +10,14 @@
 ## Phase 1A — Cloud Deployment & Multi-User Foundation (Completed & Live)
 - [x] Custom `bcrypt` + JWT Bearer Authentication (`/api/v1/auth/register`, `/login`, `/me`) with per-user `animals` and `measurements` isolation.
 - [x] Managed Serverless PostgreSQL on **Neon** (`round-haze-08505793`).
-- [x] Serverless ML Backend on **Modal** (`deploy/modal_app.py`, 8 vCPU / 16 GB RAM, auto-sleep `scaledown_window=120`, persistent volumes).
+- [x] Serverless ML Backend on **Modal** (`deploy/modal_app.py`, **NVIDIA T4 GPU**, 8 GB RAM, auto-sleep `scaledown_window=120`, persistent volumes).
 - [x] Hosted Flutter Web app on **Vercel** (`https://kilomoo.vercel.app`) + standalone Android Release APK (`app-release.apk`).
 - [x] Unified inline-accordion Weigh queue with `↑` / `↓` reordering and `⚡ Now` cooperative preemption.
 
 ## Phase 1B — Public Portfolio, Kaggle & Play Store Release (Next)
 - [ ] **GitHub Portfolio Polish:** Rewrite root `README.md` to match the `About` section's depth in a natural human-authored tone (zero AI phrasing), add screenshots/diagrams, disable Vercel Deployment Protection if public access is desired, and publish a GitHub Release with `KiloMoo.apk`.
 - [ ] **Kaggle Publication:** Clean and publish notebooks `00`–`06` + model weights + inference showcase with `CC BY 4.0` dataset attribution (keep GitHub & Kaggle synced on future changes).
-- [ ] **Modal T4 GPU & Async Jobs:** Add a payment method on Modal to unlock `gpu="T4"` (~2–4 s inference) and add async job polling so closing/minimizing the Android app mid-prediction never drops a job.
+- [ ] **Async Background Jobs:** Add async job polling (`job_id`) so closing/minimizing the Android app mid-prediction never drops a job.
 - [ ] **Play Store Build:** Remove the academic `About` monograph section for the Play Store build, add Privacy Policy & Data Safety metadata, and build signed `flutter build appbundle --release`.
 
 ## Phase 2 — Real-Cow Field Calibration, Research Paper & Dataset

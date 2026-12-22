@@ -1,6 +1,6 @@
 # Progress
-Last updated: 2026-12-16 19:42 PKT
-Current phase / day: University MVP Submitted + Cloud Stack Live (Vercel + Modal + Neon + Standalone Android APK — Next: GitHub Portfolio Polish, Kaggle Publication, Modal T4 GPU / Async Jobs, Play Store & Research Paper)
+Last updated: 2026-12-22 13:45 PKT
+Current phase / day: University MVP Submitted + T4 GPU Cloud Stack Live (Vercel + Modal T4 GPU + Neon + Standalone Android APK — Next: Model Retraining / Calibration, GitHub Portfolio Polish, Kaggle Publication & Play Store)
 
 ## Done
 - **Unified Weigh Cattle Queue Workspace, Full Priority Preemption & Anti-AI-Cliché UI Polish:**
@@ -9,7 +9,7 @@ Current phase / day: University MVP Submitted + Cloud Stack Live (Vercel + Modal
   - **Card Headers, Segmented Toggle & Editorial Tabs:** 2-line responsive `HigStatCard` headers + `2 + 1` mobile layout on 3-card strips (`ResultScreen`, `AnimalDetailScreen`); `AI Overlay` | `Original Photo` `FittedBox` toggle on `ResultScreen`; replaced `01` pill buttons, `02 //` headings, and glowing-dot hero pills (`LandingScreen`, `AboutScreen`) with editorial underline tabs and plain eyebrows; added `Recent Weighings` list on `HomeScreen` and `RefreshIndicator` on `AnimalDetailScreen`.
 - **Cloud Deployment & Standalone Release APK (All Live):**
   - **Database (Neon):** Linked Neon project `round-haze-08505793` (`production` branch); updated `backend/src/cattle_weight/api/db.py` to normalize `postgresql://` / `postgres://` → `postgresql+psycopg://` automatically.
-  - **Backend API (Modal):** Deployed `deploy/modal_app.py` (`https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run`, 8 vCPU / 16 GB RAM CPU, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes) and verified `200 OK` + `real_models` + live mobile/web predictions.
+  - **Backend API (Modal T4 GPU):** Deployed `deploy/modal_app.py` (`https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run`, **NVIDIA T4 GPU (`float16` Depth Pro + CUDA YOLOv8)**, 8 GB RAM, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes, \$0 spend cap over free \$30/mo credits) and verified `200 OK` (~2 s cold start) + `real_models`.
   - **Web App (Vercel):** Built `flutter build web --release` with live Modal URL and deployed to `https://kilomoo.vercel.app`.
   - **Android Release APK:** Built standalone `app/build/app/outputs/flutter-apk/app-release.apk` (`53.9 MB`) pointed at the live Modal backend.
 - **Mobile Live Run & Responsive Shell:**
@@ -26,8 +26,8 @@ Current phase / day: University MVP Submitted + Cloud Stack Live (Vercel + Modal
    - Disable Vercel Deployment Protection (`vercel_authentication`) in Vercel Project Settings if public unauthenticated access to `https://kilomoo.vercel.app` is desired, and optionally attach `app-release.apk` to a GitHub Release (`v0.2.0`).
 2. **Optimize & Publish Properly on Kaggle:**
    - Clean, document, and publish the Kaggle notebooks (`00`–`06`) + trained weights / inference showcase in a natural human-authored style with reproducible steps and `CC BY 4.0` dataset attribution (**keep GitHub & Kaggle synced whenever future changes are made**).
-3. **Speed & Mobile Backgrounding Upgrades (Optional / Pre-Play-Store):**
-   - Add a payment method on Modal (with spend cap) to switch `deploy/modal_app.py` from CPU (`cpu=8.0, memory=16384`) to **`gpu="T4"`** (~2–4s inference instead of ~20–30s, covered by Modal's \$30/mo free credits).
+3. **Async Mobile Backgrounding & Model Upgrades (Optional / Pre-Play-Store):**
+   - Retrain `06_regression` with volumetric interaction features, ensemble/log-space regression, combined `B3+B4` production split, and prediction confidence intervals (`± X kg`), plus interactive drag/resize sticker ring adjustment and coat-invariant `YOLOv8` retraining.
    - Add async background prediction jobs (`POST /api/v1/predict/async` → `job_id` + status polling / DB auto-save) so minimizing or closing the mobile app mid-prediction never drops an in-flight job.
 4. **Play Store Release Prep:**
    - Remove (or replace) the academic **About** monograph section for the consumer Play Store build.
