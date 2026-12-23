@@ -1,6 +1,6 @@
 # Progress
-Last updated: 2026-12-22 13:45 PKT
-Current phase / day: University MVP Submitted + T4 GPU Cloud Stack Live (Vercel + Modal T4 GPU + Neon + Standalone Android APK — Next: Model Retraining / Calibration, GitHub Portfolio Polish, Kaggle Publication & Play Store)
+Last updated: 2026-12-23 06:26 PKT
+Current phase / day: University MVP Submitted + T4 GPU Cloud Stack Live — Next: Herd Management & App Evolution → Dataset Fine-Tuning & Results → Kaggle & GitHub Push → Publication
 
 ## Done
 - **Unified Weigh Cattle Queue Workspace, Full Priority Preemption & Anti-AI-Cliché UI Polish:**
@@ -20,34 +20,35 @@ Current phase / day: University MVP Submitted + T4 GPU Cloud Stack Live (Vercel 
   - University project ZIP submitted.
 - **Backend & DIP/ML Pipeline:** 38/38 `pytest` tests + `ruff` clean; Smart Model Memory Management (`on_demand` vs `keep_loaded`), cooperative prediction cancellation (`POST /api/v1/predict/cancel/{request_id}`), multi-tier HSV saturation ladder (`S >= 80 / 52 / 28`), lazy COCO `yolov8s-seg` (`cow` class 19) spotted-coat fallback, `users` table + bcrypt/JWT auth, per-user isolation, 2-step sticker preview + verified prediction, actual-weight `PATCH`, and local setup scripts (`scripts/setup_local.ps1` / `.sh`, `scripts/start_demo.ps1`).
 
-## Next Steps / Queued Roadmap (Do in This Order When Requested)
-1. **Polish GitHub Repository for Public / Portfolio Viewing:**
-   - Rewrite root `README.md` with KiloMoo branding, matching the `About` section's technical clarity and depth, **written in a natural human-authored engineering tone (zero AI phrasing/clichés)**, with architecture diagram, screenshots, live links, and local/cloud quickstart.
-   - Disable Vercel Deployment Protection (`vercel_authentication`) in Vercel Project Settings if public unauthenticated access to `https://kilomoo.vercel.app` is desired, and optionally attach `app-release.apk` to a GitHub Release (`v0.2.0`).
-2. **Optimize & Publish Properly on Kaggle:**
-   - Clean, document, and publish the Kaggle notebooks (`00`–`06`) + trained weights / inference showcase in a natural human-authored style with reproducible steps and `CC BY 4.0` dataset attribution (**keep GitHub & Kaggle synced whenever future changes are made**).
-3. **Async Mobile Backgrounding, Manual Sticker Adjustment & Model Upgrades (Pre-Play-Store):**
-   - **Interactive Manual Sticker Adjustment by Hand:** Let the user drag/resize the green circle by hand on the Confirm Sticker step whenever auto-detection is slightly off (sending adjusted `verified_center_x`, `verified_center_y`, `verified_radius_px`, which `/api/v1/predict` already accepts).
-   - Retrain `06_regression` with volumetric interaction features, ensemble/log-space regression, combined `B3+B4` production split, and prediction confidence intervals (`± X kg`), plus coat-invariant `YOLOv8` retraining.
-   - Add async background prediction jobs (`POST /api/v1/predict/async` → `job_id` + status polling / DB auto-save) so minimizing or closing the mobile app mid-prediction never drops an in-flight job.
-4. **Play Store Release Prep:**
-   - Remove (or replace) the academic **About** monograph section for the consumer Play Store build.
-   - Finalize sticker-making user guide (`docs/STICKER_GUIDE.md`) if needed, configure release signing key + Privacy Policy / Data Safety, and build `flutter build appbundle --release`.
-5. **Real-Cow Field Validation, Research Paper & Dataset Publication (Later):**
-   - Collect 15–30+ real local farm cattle photos using the rigid matte yellow field sticker paired with tape measurements and physical scale weights (also solves exact `training_sticker_cm` calibration).
-   - Draft research paper in LaTeX (highlighting multi-tier flash/shade HSV + crosshair bridging, spotted-coat fallback, human-in-the-loop cubic-error mitigation, and 2D+3D ablations) and consider publishing the curated local dataset.
+## Next Steps / Master Roadmap (Execute in This Exact Order When Requested)
+1. **Herd Management & Animal Weight Tracking ("My Herd" Optimization):**
+   - Evolve **My Herd** into a practical livestock weight-tracking & herd-management hub: track weight gain over time (net gain, average daily gain / ADG, growth trends), optional target/sale weights & animal notes/metadata, search/sort/filter across animals, edit/manage animal & measurement records, and clear herd summary cards.
+2. **Simplified Layman In-App "About" + Hosted Technical Monograph:**
+   - Replace the in-app **About** section with a **clean, layman-friendly About** focused on what KiloMoo does, *why* contactless photo weighing is needed on farms/markets, and practical everyday benefits for farmers and traders.
+   - **Preserve the full detailed technical About monograph:** keep it in the GitHub repo and **deployed online** (e.g., dedicated route/hosted page on Vercel or GitHub Pages), accessible via links on **GitHub** and **Kaggle**, plus a **small subtle button inside the simplified in-app About** (*"Technical & Research Details"*) leading to the deployed monograph.
+3. **Optional Manual Sticker Correction by Hand + Bent-Sticker Directions & App Polish:**
+   - Keep automatic sticker detection as the default, and add an **optional manual circle adjustment** tool on the Confirm Sticker step (drag center + resize radius, passing `verified_center_x`, `verified_center_y`, `verified_radius_px` to `/api/v1/predict`).
+   - Add clear user guidance for **bent or angled stickers**: instruct the user that **if the sticker is curved/bent on the cow's body, adjust the circle so the sticker's edge touches the circle at a minimum of two opposite points** (preserving the true un-foreshortened physical diameter).
+   - Polish remaining app details (including async background job polling so minimizing the mobile app never drops an active weighing, and redeploying Web + APK).
+4. **Dataset Preparation, Model Fine-Tuning & Recording Results:**
+   - Once the prepared/expanded dataset is ready, fine-tune the pipeline models (`YOLOv8-seg`, `YOLOv8-pose`, real-cow sticker calibration, and upgraded `06_regression` features/ensembles) and systematically record all validation/test metrics and ablation results.
+5. **Sync & Push to Kaggle and GitHub:**
+   - Update and publish the polished **GitHub** repository (`README.md`, architecture, results, link to deployed technical About, Release APK) and **Kaggle** notebooks/weights (`00`–`06`, `CC BY 4.0` attribution, link to deployed technical About) — written in a **100% natural human-authored tone (zero AI clichés)** and kept strictly in sync whenever future changes happen.
+6. **Research Paper, Dataset Publication & Play Store Release:**
+   - Prepare and submit the research paper (and evaluate publishing the curated dataset), plus finalize Play Store release packaging (`flutter build appbundle --release`).
 
 ## Blockers / open questions
 - None — all local tests (`38/38 pytest`, `ruff`, `flutter analyze`) and cloud deployments (Neon + Modal + Vercel + Release APK) are live and passing.
 
 ## Standing Rules & Notes for Future Sessions
 - **Human-Authored Tone Rule:** All public-facing docs, GitHub `README.md`, Kaggle notebooks, and UI copy must read naturally as human-written engineering work — zero robotic numbering (`01 //`), glowing-dot hero pills, or AI buzzwords.
+- **Two-Tier About Rule:** In-app `About` becomes simple & layman-focused (why we need it + practical benefits) with a small button linking to the **hosted full technical About**, which also stays deployed and linked from GitHub and Kaggle.
+- **Manual Sticker Bent-Surface Rule:** Manual sticker ring correction is **optional**; directions must explicitly guide the user that if a sticker is bent/curved, they should size/align the circle so the sticker touches the circle at **minimum two opposite points**.
 - **Keep GitHub & Kaggle Synced:** Whenever pipeline, model, or benchmark changes are made in the future, update both GitHub and Kaggle together.
-- **Play Store Checkpoint:** Remove/redesign the academic `About` section before Play Store submission.
 - **UI Design Prompt Reference (`docs/UI_DESIGN_PROMPT.md`):** Keep `docs/UI_DESIGN_PROMPT.md` updated in sync whenever UI/UX patterns evolve.
 - **Live Cloud Stack Reference:**
   - **Web App (Vercel):** `https://kilomoo.vercel.app` (deploy via `npx --yes vercel deploy app/build/web --prod --yes`)
   - **Backend API (Modal):** `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (deploy via `backend\.venv\Scripts\modal.exe deploy deploy/modal_app.py`; secret `kilomoo-secrets`; volumes `kilomoo-uploads`, `kilomoo-hf-cache`)
   - **Database (Neon):** Project `round-haze-08505793` (`org-late-snow-74663537`, branch `production`)
   - **Standalone Android APK:** `app/build/app/outputs/flutter-apk/app-release.apk` (build via `flutter build apk --release --dart-define=API_BASE_URL=https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run`)
-- **Mandatory App UX Requirement:** Step 1 shows `"Calculating dimensions..."`, displays the sticker-detected preview image + zoomed lock, and asks the user to confirm the yellow sticker before running 3D weight estimation.
+- **Mandatory App UX Requirement:** Step 1 shows `"Calculating dimensions..."`, displays the sticker-detected preview image + zoomed lock (with optional hand adjustment), and asks the user to confirm the yellow sticker before running 3D weight estimation.

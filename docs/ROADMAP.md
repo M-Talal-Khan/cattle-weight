@@ -14,16 +14,18 @@
 - [x] Hosted Flutter Web app on **Vercel** (`https://kilomoo.vercel.app`) + standalone Android Release APK (`app-release.apk`).
 - [x] Unified inline-accordion Weigh queue with `↑` / `↓` reordering and `⚡ Now` cooperative preemption.
 
-## Phase 1B — Public Portfolio, Kaggle & Play Store Release (Next)
-- [ ] **GitHub Portfolio Polish:** Rewrite root `README.md` to match the `About` section's depth in a natural human-authored tone (zero AI phrasing), add screenshots/diagrams, disable Vercel Deployment Protection if public access is desired, and publish a GitHub Release with `KiloMoo.apk`.
-- [ ] **Kaggle Publication:** Clean and publish notebooks `00`–`06` + model weights + inference showcase with `CC BY 4.0` dataset attribution (keep GitHub & Kaggle synced on future changes).
-- [ ] **Manual Sticker Adjustment by Hand:** Allow dragging and resizing the green sticker circle directly on the Confirm Sticker preview (passing user-adjusted `verified_center_x`, `verified_center_y`, `verified_radius_px` to `/api/v1/predict`) so 100% of field photos can be calibrated even under harsh glare or partial occlusion.
-- [ ] **Async Background Jobs:** Add async job polling (`job_id`) so closing/minimizing the Android app mid-prediction never drops a job.
-- [ ] **Play Store Build:** Remove the academic `About` monograph section for the Play Store build, add Privacy Policy & Data Safety metadata, and build signed `flutter build appbundle --release`.
+## Phase 1B — Herd Management, Layman UX & Manual Sticker Calibration (Next)
+- [ ] **Herd Management & Animal Weight Tracking ("My Herd" Optimization):** Add practical livestock tracking features — weight gain & Average Daily Gain (ADG) trends, optional target weights & animal notes/status, search/sort/filter across the herd, editing/managing animal & measurement records, and herd-level summary analytics.
+- [ ] **Two-Tier "About" Architecture (Layman In-App + Deployed Technical Monograph):**
+  - Replace the in-app `About` tab with a simple, layman-friendly explanation of what KiloMoo is, why contactless cattle weighing is needed, and its practical benefits for farmers and livestock traders.
+  - Keep the current detailed technical `About` monograph deployed online (e.g., dedicated hosted route/page) and accessible via a small button inside the simplified in-app `About`, as well as direct links on GitHub and Kaggle.
+- [ ] **Optional Manual Sticker Correction + Bent-Sticker Directions:** Add an optional drag-and-resize sticker circle tool on the Confirm Sticker preview (`verified_center_x`, `verified_center_y`, `verified_radius_px`) with clear visual/text instructions: *if the sticker is bent/curved, adjust the circle so the sticker touches it at a minimum of two opposite points* (capturing the true un-foreshortened diameter).
+- [ ] **App Polish & Async Background Jobs:** Add async job polling (`job_id`) so closing/minimizing the Android app mid-prediction never drops an active weighing, plus final UI/UX polish across Web & Android.
 
-## Phase 2 — Real-Cow Field Calibration, Research Paper & Dataset
-- [ ] **Real-cow sticker calibration & field validation:** Collect 15–30+ local cattle photos using the rigid matte yellow field sticker (`20 cm` or custom diameter with red `+` crosshair) paired with tape measurements and physical scale weights to calibrate `training_sticker_cm` and report real-farm MAE / MAPE / $R^2$.
-- [ ] **Research Paper & Dataset:** Draft conference/journal manuscript in LaTeX (multi-tier HSV + crosshair bridging, spotted-coat fallback, human-in-the-loop cubic-scale verification, 2D+3D ablations) and evaluate publishing the local cattle dataset.
+## Phase 2 — Dataset Fine-Tuning, Kaggle & GitHub Release, and Publication
+- [ ] **Dataset Preparation, Fine-Tuning & Benchmark Recording:** Fine-tune segmentation, pose, real-cow sticker calibration, and regression models on the prepared dataset and record all quantitative evaluation metrics & ablations.
+- [ ] **GitHub & Kaggle Release (Human-Authored, Synced):** Rewrite root `README.md` and publish cleaned Kaggle notebooks (`00`–`06`) + updated weights (`CC BY 4.0` attribution) in a natural human-authored tone (zero AI phrasing), linking to the deployed technical `About` page and keeping GitHub & Kaggle synced on all future updates.
+- [ ] **Research Paper, Dataset Publication & Play Store Build:** Draft and submit the research manuscript, evaluate publishing the curated cattle dataset, and package the signed consumer Play Store build (`flutter build appbundle --release`).
 
 ## Phase 3 — Commercialization
 - Subscriptions via Google Play Billing / RevenueCat.
