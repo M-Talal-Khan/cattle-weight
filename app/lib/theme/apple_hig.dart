@@ -97,8 +97,8 @@ class HigColors {
     amber: Color(0xFFF59E0B),
     red: Color(0xFFEF4444),
     label: Color(0xFFF3F4F6),
-    secondaryLabel: Color(0xFFA6ADBA),
-    tertiaryLabel: Color(0xFF737B8B),
+    secondaryLabel: Color(0xFFB3B9C5),
+    tertiaryLabel: Color(0xFF949CAD),
   );
 
   /// Crisp Alabaster & Pure White Light Mode (Default).
@@ -120,7 +120,7 @@ class HigColors {
     red: Color(0xFFDC2626),
     label: Color(0xFF0F172A),
     secondaryLabel: Color(0xFF475569),
-    tertiaryLabel: Color(0xFF64748B),
+    tertiaryLabel: Color(0xFF526074),
   );
 
   static HigColors of(BuildContext context) {

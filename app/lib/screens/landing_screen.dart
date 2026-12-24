@@ -35,9 +35,9 @@ class LandingScreen extends StatelessWidget {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   horizontalPad,
-                  viewportW >= 960 ? 64 : 36,
+                  viewportW >= 960 ? 50 : 24,
                   horizontalPad,
-                  88,
+                  80,
                 ),
                 children: [
                   Center(
@@ -67,7 +67,7 @@ class LandingScreen extends StatelessWidget {
                                         CrossAxisAlignment.stretch,
                                     children: [
                                       heroCopy,
-                                      const SizedBox(height: 40),
+                                      const SizedBox(height: 26),
                                       heroSlider,
                                     ],
                                   );
@@ -85,42 +85,28 @@ class LandingScreen extends StatelessWidget {
                             ),
                           ),
 
-                          SizedBox(height: viewportW >= 960 ? 92 : 60),
+                          SizedBox(height: viewportW >= 960 ? 78 : 48),
 
-                          // Simple, Everyday Section Title (Zero Technical Jargon!)
+                          // Calm Section Heading (no redundant kicker above heading)
                           FadeSlideIn(
                             delayMs: 60,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Simple on the farm',
-                                  style: TextStyle(
-                                    color: c.accent,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: 680,
+                              ),
+                              child: Text(
+                                'Everything you need to weigh and track your cattle — without heavy equipment.',
+                                style: TextStyle(
+                                  color: c.label,
+                                  fontSize: viewportW >= 600 ? 31 : 25,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.8,
+                                  height: 1.2,
                                 ),
-                                const SizedBox(height: 8),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 720,
-                                  ),
-                                  child: Text(
-                                    'Everything you need to weigh and track your cattle — without heavy equipment.',
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.9,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 36),
+                          SizedBox(height: viewportW >= 600 ? 32 : 22),
 
                           // =================================================
                           // 2. FRIENDLY ASYMMETRIC BENTO HIGHLIGHTS
@@ -320,74 +306,82 @@ class LandingScreen extends StatelessWidget {
     AppState state, {
     required bool isDesktop,
   }) {
-    final headlineSize = isDesktop ? 56.0 : 40.0;
+    final headlineSize = isDesktop ? 54.0 : 35.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Smart Photo Cattle Scale',
-          style: TextStyle(
-            color: c.accent,
-            fontSize: 13.8,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
-          ),
-        ),
-        const SizedBox(height: 16),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: 620),
           child: Text(
             'Weigh Your Cattle From a Single Photo.',
             style: HigTypography.display(
               color: c.label,
               fontSize: headlineSize,
-              letterSpacing: isDesktop ? -1.9 : -1.3,
-              height: 1.08,
+              letterSpacing: isDesktop ? -1.8 : -1.1,
+              height: 1.07,
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: isDesktop ? 20 : 14),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 570),
+          constraints: const BoxConstraints(maxWidth: 540),
           child: Text(
-            'Skip expensive walk-on scales and stressful chutes. Place a simple 20 cm round sticker on the animal, snap a side photo, and get a reliable weight estimate in kilograms, pounds, or maunds.',
+            'Place a flat 20 cm yellow sticker on the cow’s side, snap a photo in shade, and get a weight estimate in kg, lb, or Maunds.',
             style: TextStyle(
               color: c.secondaryLabel,
-              fontSize: isDesktop ? 18.0 : 16.5,
-              height: 1.6,
+              fontSize: isDesktop ? 17.5 : 15.6,
+              height: 1.56,
             ),
           ),
         ),
-        const SizedBox(height: 34),
+        SizedBox(height: isDesktop ? 28 : 20),
         Wrap(
-          spacing: 14,
-          runSpacing: 12,
+          spacing: 12,
+          runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             HigButton(
               label: 'Start Weighing Now',
               trailingIcon: CupertinoIcons.arrow_right,
               expand: false,
-              height: 52,
+              height: isDesktop ? 50 : 46,
               onPressed: () => state.openAuth(register: false),
             ),
             HigButton(
               label: 'Learn More',
               secondary: true,
               expand: false,
-              height: 52,
+              height: isDesktop ? 50 : 46,
               onPressed: state.openPublicAbout,
             ),
           ],
         ),
-        const SizedBox(height: 40),
-        Wrap(
-          spacing: 34,
-          runSpacing: 16,
+        SizedBox(height: isDesktop ? 32 : 22),
+        Divider(height: 1, thickness: 0.8, color: c.separator),
+        SizedBox(height: isDesktop ? 20 : 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
-            _SimpleHeroStat(value: '1 Photo', caption: 'No walk-on scale'),
-            _SimpleHeroStat(value: '20 cm', caption: 'Simple round sticker'),
-            _SimpleHeroStat(value: '5 Units', caption: 'kg, lb, Maund & more'),
+            Expanded(
+              child: _SimpleHeroStat(
+                value: '1 Photo',
+                caption: 'No scale needed',
+              ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: _SimpleHeroStat(
+                value: '20 cm',
+                caption: 'Yellow sticker',
+              ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: _SimpleHeroStat(
+                value: '5 Units',
+                caption: 'kg, lb, Maund',
+              ),
+            ),
           ],
         ),
       ],
@@ -425,10 +419,9 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildThreeStepsCard(HigColors c) {
     return BentoTile(
-      eyebrow: 'How It Works',
-      title: 'Three Easy Steps — Right From Your Phone or Laptop',
+      title: 'Three Easy Steps',
       subtitle:
-          'Why use a sticker? In a photo, an animal standing farther away looks smaller. A simple 20 cm round sticker on its side tells KiloMoo the exact real-world size.',
+          'A round 20 cm sticker on the animal’s flank sets real-world scale so distance from the camera never distorts the reading.',
       child: Column(
         children: const [
           _FriendlyStepRow(
@@ -458,10 +451,9 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildBatchPhotoCard(HigColors c) {
     return const BentoTile(
-      eyebrow: 'Fast Batch Weighing',
-      title: 'Upload 10+ Cattle Photos at Once',
+      title: 'Upload 10+ Photos at Once',
       subtitle:
-          'Select a whole batch of photos together. Check each sticker in one tap while weights finish quietly in the background — no waiting on loading screens.',
+          'Confirm each sticker in one tap while weight estimates finish in the background — even if you lock your phone.',
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -476,10 +468,9 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildUnitsCard(HigColors c) {
     return BentoTile(
-      eyebrow: 'Local & International Units',
-      title: 'See Weight in Your Preferred Unit',
+      title: 'Switch Weight Units Instantly',
       subtitle:
-          'Switch between famous livestock units anytime in Settings — every prediction updates automatically.',
+          'Choose your market unit in Settings — every estimate, chart, and CSV export updates automatically.',
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -496,10 +487,9 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildHerdGrowthCard(HigColors c) {
     return const BentoTile(
-      eyebrow: 'Herd Records',
       title: 'Track Weight Gain by Ear Tag',
       subtitle:
-          'Create profiles for your cattle by ear tag and breed. Every photo weighing is saved to a clean timeline chart so you can monitor growth, feed response, and sale readiness.',
+          'Log photo estimates, chest-tape readings, and scale checkups together to follow daily gain and target weights.',
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -514,10 +504,9 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildAccuracyCard(HigColors c, AppState state) {
     return BentoTile(
-      eyebrow: 'Tested & Reliable',
-      title: 'Trained on Over 4,500 Real Cattle Photographs',
+      title: 'Trained on 4,548 Real Cattle Photos',
       subtitle:
-          'KiloMoo measures body outline, key body points, and 3D chest roundness from a single side photo — locking onto the reference sticker 98% of the time on unseen cattle.',
+          'Combines body outline, 9 anatomical landmarks, and 3D chest roundness — locking onto the reference sticker 98% of the time on unseen cattle.',
       trailing: TextButton(
         onPressed: state.openPublicAbout,
         child: Text(
@@ -620,23 +609,34 @@ class _SimpleHeroStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: c.label,
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.7,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: TextStyle(
+              color: c.label,
+              fontSize: isMobile ? 20 : 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 2),
         Text(
           caption,
-          style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: c.secondaryLabel,
+            fontSize: isMobile ? 12.2 : 13.4,
+          ),
         ),
       ],
     );
@@ -754,8 +754,8 @@ class PublicTopBar extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 1360),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: horizontalPad,
-                    vertical: 14,
+                    horizontal: compact ? 14 : horizontalPad,
+                    vertical: compact ? 10 : 14,
                   ),
                   child: Row(
                     children: [
@@ -764,8 +764,8 @@ class PublicTopBar extends StatelessWidget {
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
                           child: AppLogo(
-                            size: 38,
-                            showWordmark: !compact || viewportW >= 400,
+                            size: compact ? 32 : 38,
+                            showWordmark: !compact || viewportW >= 355,
                           ),
                         ),
                       ),
@@ -775,7 +775,7 @@ class PublicTopBar extends StatelessWidget {
                         active: activeTab == 'overview',
                         onTap: onOverview,
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: compact ? 2 : 6),
                       _NavTabLink(
                         label: 'About',
                         active: activeTab == 'about',
@@ -803,11 +803,11 @@ class PublicTopBar extends StatelessWidget {
                           ),
                         ),
                       ],
-                      const SizedBox(width: 10),
+                      SizedBox(width: compact ? 6 : 10),
                       HigButton(
                         label: compact ? 'Sign In' : 'Get Started',
                         expand: false,
-                        height: 40,
+                        height: compact ? 36 : 40,
                         onPressed: compact ? onSignIn : onGetStarted,
                       ),
                     ],

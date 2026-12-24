@@ -22,6 +22,8 @@ class _CowScanSliderState extends State<CowScanSlider>
   double _split = 0.48;
   bool _touched = false;
   bool _introStarted = false;
+  bool _hovered = false;
+  bool _dragging = false;
 
   @override
   void initState() {
@@ -77,11 +79,20 @@ class _CowScanSliderState extends State<CowScanSlider>
             onDecrease: () => _setSplit(_split - 0.1),
             child: MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() {
+                _hovered = false;
+                _dragging = false;
+              }),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapDown: (d) => _setSplit(d.localPosition.dx / w),
+                onHorizontalDragStart: (_) => setState(() => _dragging = true),
                 onHorizontalDragUpdate: (d) =>
                     _setSplit(d.localPosition.dx / w),
+                onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+                onHorizontalDragCancel: () =>
+                    setState(() => _dragging = false),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Stack(
@@ -113,28 +124,37 @@ class _CowScanSliderState extends State<CowScanSlider>
                         child: const ColoredBox(color: Colors.white),
                       ),
 
-                      // Tactile Drag Handle
+                      // Tactile Drag Handle (scales smoothly on hover / drag)
                       Positioned(
-                        left: w * _split - 21,
+                        left: w * _split - 22,
                         top: 0,
                         bottom: 0,
-                        width: 42,
-                        child: const Center(
-                          child: ExcludeSemantics(child: _Handle()),
+                        width: 44,
+                        child: Center(
+                          child: ExcludeSemantics(
+                            child: AnimatedScale(
+                              scale: _dragging
+                                  ? 1.12
+                                  : (_hovered ? 1.06 : 1.0),
+                              duration: const Duration(milliseconds: 140),
+                              curve: Curves.easeOutCubic,
+                              child: const _Handle(),
+                            ),
+                          ),
                         ),
                       ),
 
-                      if (_split > 0.22)
+                      if (_split > 0.24)
                         const Positioned(
-                          top: 14,
-                          left: 14,
-                          child: _OverlayChip('Original Photo'),
+                          top: 12,
+                          left: 12,
+                          child: _OverlayChip('Original'),
                         ),
-                      if (_split < 0.78)
+                      if (_split < 0.76)
                         const Positioned(
-                          top: 14,
-                          right: 14,
-                          child: _OverlayChip('AI Silhouette & Sticker'),
+                          top: 12,
+                          right: 12,
+                          child: _OverlayChip('Detected'),
                         ),
                     ],
                   ),

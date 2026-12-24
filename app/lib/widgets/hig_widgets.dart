@@ -29,7 +29,13 @@ class _Particle {
   bool initialized = false;
 }
 
-/// Subtle Interconnected Spiderweb / Particle Network Backdrop.
+class _RepaintSignal extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+/// Subtle, GPU-friendly Particle Network Backdrop.
+/// Repaints ONLY the CustomPaint layer via ChangeNotifier (zero widget-tree setState rebuilds)
+/// and scales node density down on phones so body text stays effortlessly readable.
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
@@ -42,25 +48,53 @@ class AuroraBackground extends StatefulWidget {
 class _AuroraBackgroundState extends State<AuroraBackground>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
+  late final _RepaintSignal _repaint;
   late final List<_Particle> _particles;
   Offset? _pointer;
   double _time = 0.0;
   Size _lastSize = Size.zero;
+  bool _reducedMotion = false;
 
   @override
   void initState() {
     super.initState();
+    _repaint = _RepaintSignal();
     final rng = math.Random(42);
-    _particles = List.generate(88, (_) {
+    _particles = List.generate(72, (_) {
       return _Particle(
         anchorRx: rng.nextDouble(),
         anchorRy: rng.nextDouble(),
-        radius: 1.3 + rng.nextDouble() * 1.4,
+        radius: 1.2 + rng.nextDouble() * 1.2,
         phase: rng.nextDouble() * math.pi * 2,
-        speed: 0.36 + rng.nextDouble() * 0.52,
+        speed: 0.30 + rng.nextDouble() * 0.42,
       );
     });
-    _ticker = createTicker(_onTick)..start();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disable = MediaQuery.of(context).disableAnimations;
+    if (disable != _reducedMotion) {
+      _reducedMotion = disable;
+    }
+    if (_reducedMotion) {
+      if (_ticker.isActive) _ticker.stop();
+      _positionStatic();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  void _positionStatic() {
+    if (_lastSize == Size.zero) return;
+    for (final p in _particles) {
+      p.x = p.anchorRx * _lastSize.width;
+      p.y = p.anchorRy * _lastSize.height;
+      p.initialized = true;
+    }
+    _repaint.ping();
   }
 
   void _onTick(Duration elapsed) {
@@ -69,18 +103,20 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _time = nextTime;
     if (_lastSize == Size.zero) return;
 
-    const repelRadius = 165.0;
-    const repelForce = 2350.0;
+    final activeCount = _lastSize.width < 600 ? 28 : _particles.length;
+    const repelRadius = 155.0;
+    const repelForce = 2100.0;
     const springK = 5.0;
     const damping = 0.86;
 
-    for (final p in _particles) {
+    for (var i = 0; i < activeCount; i++) {
+      final p = _particles[i];
       final homeX =
           p.anchorRx * _lastSize.width +
-          math.sin(_time * p.speed + p.phase) * 12.0;
+          math.sin(_time * p.speed + p.phase) * 10.0;
       final homeY =
           p.anchorRy * _lastSize.height +
-          math.cos(_time * p.speed * 0.85 + p.phase) * 12.0;
+          math.cos(_time * p.speed * 0.85 + p.phase) * 10.0;
 
       if (!p.initialized) {
         p.x = homeX;
@@ -110,12 +146,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
-    setState(() {});
+    _repaint.ping();
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -130,7 +167,11 @@ class _AuroraBackgroundState extends State<AuroraBackground>
         onExit: (_) => _pointer = null,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            _lastSize = Size(constraints.maxWidth, constraints.maxHeight);
+            final nextSize = Size(constraints.maxWidth, constraints.maxHeight);
+            if (_lastSize != nextSize) {
+              _lastSize = nextSize;
+              if (_reducedMotion) _positionStatic();
+            }
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -139,8 +180,9 @@ class _AuroraBackgroundState extends State<AuroraBackground>
                   child: CustomPaint(
                     painter: _ParticleFieldPainter(
                       particles: _particles,
-                      pointer: _pointer,
+                      pointerProvider: () => _pointer,
                       colors: c,
+                      repaint: _repaint,
                     ),
                   ),
                 ),
@@ -157,45 +199,50 @@ class _AuroraBackgroundState extends State<AuroraBackground>
 class _ParticleFieldPainter extends CustomPainter {
   _ParticleFieldPainter({
     required this.particles,
-    required this.pointer,
+    required this.pointerProvider,
     required this.colors,
-  });
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final List<_Particle> particles;
-  final Offset? pointer;
+  final Offset? Function() pointerProvider;
   final HigColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ptr = pointer;
+    final isMobile = size.width < 600;
+    final activeCount = isMobile ? 28 : particles.length;
+    final ptr = isMobile ? null : pointerProvider();
     final baseDotColor = colors.isDark
         ? const Color(0xFF9CA3AF)
         : const Color(0xFF64748B);
     final webBaseColor = colors.isDark
         ? const Color(0xFF6B7280)
         : const Color(0xFF94A3B8);
-    final linePaint = Paint()..strokeWidth = 0.85;
-    const maxLinkDist = 148.0;
+    final linePaint = Paint()..strokeWidth = 0.75;
+    final maxLinkDist = isMobile ? 112.0 : 142.0;
+    final restingLineAlpha = isMobile ? 0.08 : 0.115;
+    final restingDotAlpha = isMobile ? 0.16 : 0.21;
 
-    for (var i = 0; i < particles.length; i++) {
+    for (var i = 0; i < activeCount; i++) {
       final p = particles[i];
       if (!p.initialized) continue;
 
       var pBoost = 0.0;
       if (ptr != null) {
         final dPtr = (Offset(p.x, p.y) - ptr).distance;
-        if (dPtr < 210) {
-          pBoost = 1.0 - dPtr / 210.0;
+        if (dPtr < 200) {
+          pBoost = 1.0 - dPtr / 200.0;
         }
-        if (dPtr < 140) {
+        if (dPtr < 135) {
           final ptrAlpha =
-              (1.0 - dPtr / 140.0) * (colors.isDark ? 0.24 : 0.20);
+              (1.0 - dPtr / 135.0) * (colors.isDark ? 0.22 : 0.18);
           linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
           canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
         }
       }
 
-      for (var j = i + 1; j < particles.length; j++) {
+      for (var j = i + 1; j < activeCount; j++) {
         final q = particles[j];
         if (!q.initialized) continue;
         final dx = p.x - q.x;
@@ -204,40 +251,41 @@ class _ParticleFieldPainter extends CustomPainter {
         if (distSq < maxLinkDist * maxLinkDist) {
           final dist = math.sqrt(distSq);
           final proximity = 1.0 - (dist / maxLinkDist);
-          final baseAlpha = proximity * (colors.isDark ? 0.14 : 0.14);
-          final energizedAlpha = proximity * pBoost * 0.26;
+          final baseAlpha = proximity * restingLineAlpha;
+          final energizedAlpha = proximity * pBoost * 0.22;
           final lineColor =
-              Color.lerp(webBaseColor, colors.accent, pBoost * 0.6)!
+              Color.lerp(webBaseColor, colors.accent, pBoost * 0.55)!
                   .withValues(
-                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.45),
+                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.38),
                   );
           linePaint.color = lineColor;
           canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
         }
       }
 
-      final dotAlpha = (colors.isDark ? 0.26 : 0.24) + pBoost * 0.36;
-      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.55)!
-          .withValues(alpha: dotAlpha.clamp(0.0, 0.80));
+      final dotAlpha = restingDotAlpha + pBoost * 0.32;
+      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.5)!
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.72));
       canvas.drawCircle(
         Offset(p.x, p.y),
-        p.radius + pBoost * 0.8,
+        p.radius + pBoost * 0.7,
         Paint()..color = dotColor,
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ParticleFieldPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _ParticleFieldPainter oldDelegate) =>
+      oldDelegate.colors.isDark != colors.isDark;
 }
 
-/// Smooth staggered entrance animation wrapper.
+/// Crisp entrance animation respecting reduced-motion preferences.
 class FadeSlideIn extends StatelessWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
     this.delayMs = 0,
-    this.offsetY = 10,
+    this.offsetY = 8,
   });
 
   final Widget child;
@@ -246,9 +294,12 @@ class FadeSlideIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) {
+      return child;
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: 340 + delayMs),
+      duration: Duration(milliseconds: (280 + (delayMs ~/ 2)).clamp(240, 420)),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
         return Opacity(
@@ -773,15 +824,17 @@ class HigButton extends StatefulWidget {
 class _HigButtonState extends State<HigButton> {
   bool _hovered = false;
   bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final disabled = widget.onPressed == null;
-    final scale = disabled ? 1.0 : (_pressed ? 0.985 : 1.0);
+    final scale = disabled ? 1.0 : (_pressed ? 0.97 : 1.0);
 
     final Color bg;
     final Color fg;
+    Border? border;
 
     if (disabled) {
       bg = c.tertiaryFill;
@@ -790,8 +843,12 @@ class _HigButtonState extends State<HigButton> {
       bg = widget.secondary ? c.red.withValues(alpha: 0.12) : c.red;
       fg = widget.secondary ? c.red : Colors.white;
     } else if (widget.secondary) {
-      bg = _hovered ? c.cardElevated : c.tertiaryFill;
+      bg = _hovered ? c.cardElevated : c.cardSolid;
       fg = c.label;
+      border = Border.all(
+        color: _hovered ? c.borderHover : c.separator,
+        width: 1.0,
+      );
     } else if (widget.accentFill) {
       bg = _hovered ? c.accent.withValues(alpha: 0.90) : c.accent;
       fg = Colors.white;
@@ -800,56 +857,91 @@ class _HigButtonState extends State<HigButton> {
       fg = Colors.white;
     }
 
-    return MouseRegion(
-      cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
-      }),
-      child: GestureDetector(
-        onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
-        onTapUp: disabled ? null : (_) => setState(() => _pressed = false),
-        onTapCancel: disabled ? null : () => setState(() => _pressed = false),
-        onTap: widget.onPressed,
-        child: AnimatedScale(
-          scale: scale,
-          duration: const Duration(milliseconds: 110),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: widget.height,
-            width: widget.expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 17, color: fg),
-                  const SizedBox(width: 9),
-                ],
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.15,
+    if (_focused && !disabled) {
+      border = Border.all(color: c.accent, width: 2.0);
+    }
+
+    return FocusableActionDetector(
+      enabled: !disabled,
+      onShowFocusHighlight: (f) => setState(() => _focused = f),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed?.call();
+            return null;
+          },
+        ),
+      },
+      child: MouseRegion(
+        cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() {
+          _hovered = false;
+          _pressed = false;
+        }),
+        child: GestureDetector(
+          onTapDown: disabled
+              ? null
+              : (_) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _pressed = true);
+                },
+          onTapUp: disabled ? null : (_) => setState(() => _pressed = false),
+          onTapCancel: disabled
+              ? null
+              : () => setState(() => _pressed = false),
+          onTap: widget.onPressed,
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 100),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              height: widget.height,
+              width: widget.expand ? double.infinity : null,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(13),
+                border: border,
+                boxShadow: (widget.secondary && !c.isDark && !disabled)
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x0A0F172A),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (widget.icon != null) ...[
+                    Icon(widget.icon, size: 17, color: fg),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 14.8,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.15,
+                      ),
                     ),
                   ),
-                ),
-                if (widget.trailingIcon != null) ...[
-                  const SizedBox(width: 9),
-                  Icon(widget.trailingIcon, size: 16, color: fg),
+                  if (widget.trailingIcon != null) ...[
+                    const SizedBox(width: 8),
+                    Icon(widget.trailingIcon, size: 16, color: fg),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

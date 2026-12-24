@@ -33,7 +33,8 @@ Approach this interface as a senior product designer and design engineer. Build 
     - Primary Cards: `#FFFFFF` with `20px–22px` radius and dual soft ambient shadow (`0 8px 28px rgba(15, 23, 42, 0.045)`, `0 2px 6px rgba(15, 23, 42, 0.02)`)
     - Hover / Elevated Surface: `#F8FAFC`
     - Subtle List Divider (inside grouped lists only): `#E5E9F2`
-    - Typography Ink: Primary `#0F172A`, Secondary `#475569`, Muted `#64748B`
+    - Typography Ink: Primary `#0F172A`, Secondary `#475569`, Muted `#526074` (WCAG AA+)
+    - Secondary Button (Light): `#FFFFFF` fill + `1px` `#E5E9F2` hairline border + subtle shadow (never blends into `#F4F6FA` canvas)
     - Primary Action Accent: `#2563EB` (Royal Blue) · Marker/Attention: `#D97706` (Warm Amber) · Destructive: `#DC2626`
   - **Warm Charcoal Dark Mode (Refined Studio Dark — Never Cold Pitch-Navy):**
     - Base Canvas: `#141518` (warm matte carbon-charcoal)
@@ -41,7 +42,7 @@ Approach this interface as a senior product designer and design engineer. Build 
     - Primary Cards: `#1F2228` (solid velvety surface with `0 8px 24px rgba(0, 0, 0, 0.22)` depth shadow — never washed-out translucent wireframe glass)
     - Hover / Active Surface: `#282C34`
     - Subtle List Divider: `#2C3039`
-    - Typography Ink: Primary `#F3F4F6`, Secondary `#A6ADBA`, Muted `#737B8B`
+    - Typography Ink: Primary `#F3F4F6`, Secondary `#B3B9C5`, Muted `#949CAD` (WCAG AA+)
     - Primary Action Accent: `#4F8EF7` (Calm Studio Blue — never harsh neon cyan) · Attention: `#F59E0B` · Destructive: `#EF4444`
 
 ---
@@ -62,9 +63,9 @@ Approach this interface as a senior product designer and design engineer. Build 
 ---
 
 #### 4. Subtle Interactive Spiderweb / Particle Network Background
-- Render ~88 micro-particles drifting gently around normalized home anchors across the canvas.
-- Draw subtle geometric triangulation/spiderweb links between nearby nodes (`distance < 148px`, resting opacity `~0.14`, gently energizing near pointer motion).
-- Apply smooth spring-damper cursor repulsion (`radius ≈ 165px`) so particles push away and rebound naturally.
+- Render subtle micro-particles (`72` desktop / `28` mobile `< 600px`) drifting gently around normalized home anchors via a `ChangeNotifier` repaint signal on `CustomPaint(repaint:)` — **zero** 60fps `setState()` full-tree rebuilds.
+- Draw subtle geometric triangulation/spiderweb links between nearby nodes (`distance < 142px` desktop / `112px` mobile, resting opacity `0.115` desktop / `0.08` mobile, gently energizing near desktop pointer motion only).
+- Apply smooth spring-damper cursor repulsion (`radius ≈ 155px`) on desktop and respect `MediaQuery.disableAnimations` (static calm positions when reduced motion is enabled).
 - **Crucial:** Never draw an opaque or glowing blob circle stuck to the mouse cursor itself.
 
 ---

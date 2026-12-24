@@ -76,10 +76,9 @@ class AboutScreen extends StatelessWidget {
                 // 1. Plain-Language Hero Overview
                 FadeSlideIn(
                   child: HigPageHeader(
-                    eyebrow: 'Smart Livestock Weighing',
                     title: 'About KiloMoo',
                     subtitle:
-                        'KiloMoo turns an everyday phone camera into a gentle cattle scale and herd weight tracker — using a simple round yellow sticker placed on the animal\'s side.',
+                        'KiloMoo turns a phone camera into a gentle cattle scale and herd weight tracker using a round yellow reference sticker.',
                     trailing: Wrap(
                       spacing: 10,
                       runSpacing: 8,
@@ -120,7 +119,6 @@ class AboutScreen extends StatelessWidget {
                 FadeSlideIn(
                   delayMs: 50,
                   child: BentoTile(
-                    eyebrow: 'Why KiloMoo Exists',
                     title: 'Why Weighing Cattle Is Hard on Most Farms',
                     subtitle:
                         'Knowing an animal\'s weight is essential for feeding, health, and fair trade — yet most farms and livestock markets still have to guess by eye.',
@@ -185,28 +183,14 @@ class AboutScreen extends StatelessWidget {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Practical Benefits',
-                              style: TextStyle(
-                                color: c.accent,
-                                fontSize: 13.2,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'How KiloMoo Helps Farmers & Traders',
-                              style: TextStyle(
-                                color: c.label,
-                                fontSize: isMobile ? 22 : 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.6,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          'How KiloMoo Helps Farmers & Traders',
+                          style: TextStyle(
+                            color: c.label,
+                            fontSize: isMobile ? 22 : 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                          ),
                         ),
                       ),
                       LayoutBuilder(
@@ -285,8 +269,7 @@ class AboutScreen extends StatelessWidget {
                 FadeSlideIn(
                   delayMs: 115,
                   child: BentoTile(
-                    eyebrow: 'Three Ways to Weigh',
-                    title: 'Photo Sticker, Chest Tape & Physical Scale — Together',
+                    title: 'Three Ways to Weigh in One Tracker',
                     subtitle:
                         'KiloMoo never locks you into just one method. Use contactless photos for fast routine weighing, and log tape-formula or scale checkups anytime.',
                     child: LayoutBuilder(
@@ -346,7 +329,6 @@ class AboutScreen extends StatelessWidget {
                 FadeSlideIn(
                   delayMs: 130,
                   child: BentoTile(
-                    eyebrow: 'Photo Scale Guide',
                     title: 'Three Simple Steps on the Farm',
                     subtitle:
                         'The yellow sticker tells KiloMoo how far away the camera is, so it can measure the cow\'s real body size and roundness from one side photo.',

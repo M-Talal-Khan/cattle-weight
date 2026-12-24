@@ -628,7 +628,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 BentoTile(
-                  monoIndex: 'FIELD BOTTLENECK A',
                   title: 'Capital & Logistics of Walk-On Weighbridges',
                   subtitle:
                       'Calibrated electronic livestock load-cell platforms cost \$1,500–\$4,000+, require level concrete chutes, and induce handling stress and weight shrinkage.',
@@ -636,7 +635,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                 ),
                 SizedBox(height: 22),
                 BentoTile(
-                  monoIndex: 'FIELD BOTTLENECK B',
                   title: 'Inaccuracy & Risk of Heart-Girth Tapes',
                   subtitle:
                       'Wrapping a tape around the thorax requires close restraint of heavy animals and routinely suffers 5–12% operator tension and posture bias.',
@@ -646,8 +644,7 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
             );
 
             final simulatorTile = BentoTile(
-              accentTopRule: true,
-              monoIndex: 'INTERACTIVE PHYSICS SIMULATOR',
+              accentTopRule: false,
               title: 'Projective Scale Ambiguity & Cubic Mass Sensitivity',
               subtitle:
                   'Under pinhole projection, pixel length u = f · L / Z. Because bovine mass scales with 3D volume (W ∝ s³), any pixel error Δr in detected sticker radius compounds cubically.',
@@ -656,7 +653,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                 decoration: BoxDecoration(
                   color: c.surfaceWell,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.separator),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -666,10 +662,11 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'DRAG SIMULATED EDGE ERROR (Δr)',
-                            style: HigTypography.mono(
+                            'Simulated edge error (Δr)',
+                            style: TextStyle(
                               color: c.secondaryLabel,
-                              fontSize: 12,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
