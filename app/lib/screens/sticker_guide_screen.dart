@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -647,17 +645,29 @@ class _StickerGuideScreenState extends State<StickerGuideScreen> {
           child: LayoutBuilder(
             builder: (ctx, cns) {
               final wide = cns.maxWidth >= 760;
-              final diagramBox = Container(
-                height: 215,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.surfaceWell,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: CustomPaint(
-                  painter: _CowTapeDiagramPainter(colors: c),
-                  child: const SizedBox.expand(),
-                ),
+              final diagramBox = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: Image.asset(
+                        'assets/guide/tape_measure_real.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Real dataset cow (226 kg) annotated directly by KiloMoo’s YOLOv8-seg outline, DIP sticker lock (0.992 circularity), and YOLOv8-pose shoulder, pin-bone, and girth landmarks.',
+                    style: TextStyle(
+                      color: c.tertiaryLabel,
+                      fontSize: 12.2,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               );
 
               final formulaBox = Container(
@@ -877,140 +887,4 @@ class _BentStickerOppositePointsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _BentStickerOppositePointsPainter oldDelegate) =>
       false;
-}
-
-/// Clean anatomical diagram illustrating Heart Girth (A) and Body Length (B) on a cow.
-class _CowTapeDiagramPainter extends CustomPainter {
-  _CowTapeDiagramPainter({required this.colors});
-
-  final HigColors colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Simplified side-view cattle torso + head + legs silhouette
-    final bodyPaint = Paint()
-      ..color = colors.indigo.withValues(alpha: 0.16)
-      ..style = PaintingStyle.fill;
-    final outlinePaint = Paint()
-      ..color = colors.indigo.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-
-    final cow = Path()
-      // Nose & head
-      ..moveTo(w * 0.10, h * 0.36)
-      ..quadraticBezierTo(w * 0.14, h * 0.22, w * 0.22, h * 0.24)
-      // Neck & withers
-      ..quadraticBezierTo(w * 0.29, h * 0.28, w * 0.35, h * 0.23)
-      // Backline to pin bone
-      ..lineTo(w * 0.80, h * 0.25)
-      ..quadraticBezierTo(w * 0.85, h * 0.27, w * 0.85, h * 0.42)
-      // Rear leg
-      ..lineTo(w * 0.83, h * 0.86)
-      ..lineTo(w * 0.77, h * 0.86)
-      ..lineTo(w * 0.75, h * 0.58)
-      // Belly to chest
-      ..quadraticBezierTo(w * 0.56, h * 0.62, w * 0.39, h * 0.59)
-      // Front leg
-      ..lineTo(w * 0.37, h * 0.86)
-      ..lineTo(w * 0.31, h * 0.86)
-      ..lineTo(w * 0.30, h * 0.56)
-      // Brisket & jaw
-      ..quadraticBezierTo(w * 0.23, h * 0.52, w * 0.19, h * 0.42)
-      ..lineTo(w * 0.11, h * 0.42)
-      ..close();
-
-    canvas.drawPath(cow, bodyPaint);
-    canvas.drawPath(cow, outlinePaint);
-
-    // Line A: Heart Girth vertical loop behind front leg
-    final girthX = w * 0.41;
-    final girthTop = h * 0.235;
-    final girthBot = h * 0.595;
-    final girthRect = Rect.fromCenter(
-      center: Offset(girthX, (girthTop + girthBot) / 2),
-      width: 22,
-      height: girthBot - girthTop,
-    );
-    canvas.drawArc(
-      girthRect,
-      -math.pi / 2,
-      math.pi,
-      false,
-      Paint()
-        ..color = colors.amber.withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2,
-    );
-    canvas.drawArc(
-      girthRect,
-      math.pi / 2,
-      math.pi,
-      false,
-      Paint()
-        ..color = colors.amber
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0,
-    );
-
-    // Line B: Body Length (Point of Shoulder -> Pin Bone)
-    final shoulderPt = Offset(w * 0.31, h * 0.46);
-    final pinPt = Offset(w * 0.83, h * 0.31);
-    canvas.drawLine(
-      shoulderPt,
-      pinPt,
-      Paint()
-        ..color = colors.accent
-        ..strokeWidth = 2.8,
-    );
-    for (final pt in [shoulderPt, pinPt]) {
-      canvas.drawCircle(pt, 4.8, Paint()..color = colors.accent);
-      canvas.drawCircle(
-        pt,
-        4.8,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6,
-      );
-    }
-
-    // Labels
-    void drawTag(String text, Offset pos, Color bg) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11.2,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final r = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: pos,
-          width: tp.width + 14,
-          height: tp.height + 7,
-        ),
-        const Radius.circular(99),
-      );
-      canvas.drawRRect(r, Paint()..color = bg);
-      tp.paint(canvas, Offset(pos.dx - tp.width / 2, pos.dy - tp.height / 2));
-    }
-
-    drawTag('A · Heart Girth', Offset(girthX, h * 0.12), colors.amber);
-    drawTag(
-      'B · Shoulder → Pin Length',
-      Offset(w * 0.62, h * 0.47),
-      colors.accent,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CowTapeDiagramPainter oldDelegate) => false;
 }

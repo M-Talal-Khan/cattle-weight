@@ -1,8 +1,11 @@
 # Progress
-Last updated: 2026-12-25 03:41 PKT
-Current phase / day: Restored Loved Visual System + Fresh Centered-Showcase Landing Layout Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
+Last updated: 2026-12-25 04:21 PKT
+Current phase / day: Real Heavy-Cow Annotated Tape Photo & Enriched Homepage Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
 
 ## Done
+- **Real Heavy-Cow Model-Annotated Tape Diagram & Enriched Homepage (Live):**
+  - **Real Model Annotations (`app/assets/guide/tape_measure_real.jpg`, `sticker_guide_screen.dart`):** Replaced the hand-drawn `_CowTapeDiagramPainter` silhouette with a real heavy dataset cow (`sample_images/149_s_226_F.jpg`, `226 kg`, deep-brown right-facing cow distinct from the homepage bull) annotated directly by `models/seg_best.pt` (silhouette contour), `sticker.py` (`0.992` circularity lock), and `models/pose_best.pt` (`0.982–1.000` confidence landmarks) showing **A · Heart Girth**, **B · Body Length (`Shoulder → Pin`)**, and **Sticker Lock** with zero overlapping labels.
+  - **Enriched Homepage (`landing_screen.dart`):** Expanded the loved centered-showcase landing page with the real heavy-cow geometry showcase card (`Explore How the AI Works →`), 4-card yard photo tips strip, 3-method weighing comparison table (Photo Scale vs Schaeffer Chest Tape vs Steel Weighbridge), and an interactive FAQ accordion.
 - **Restored Previous Visual Aesthetic + Fresh Centered-Showcase Layout (Live):**
   - Restored the preferred `#F4F6FA` / `#141518` / `Inter` / soft-shadow / particle-field visual system and desktop/mobile app shell from `cc2e163` (keeping the translucent hairline sticker adjustment crosshair intact).
   - Replaced the old `6:6` left-text / right-slider landing layout with a completely new **centered showcase architecture**: floating glass pill navbar, centered headline hero, full-width centerpiece interactive `CowScanSlider` (`maxWidth: 960`), **interactive 3-step tab switcher** (`1. Place Sticker` · `2. Snap in Shade` · `3. Confirm & Weigh`), **interactive live `412 kg` farm-unit converter** beside a balanced `2×2` feature spotlight grid, and compact centered CTA + footer.

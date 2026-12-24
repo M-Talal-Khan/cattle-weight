@@ -66,6 +66,7 @@ flutter:
     - assets/brand/kilomoo_logo.png
     - assets/hero/hero_bull_original.jpg
     - assets/hero/hero_bull_detected.jpg
+    - assets/guide/tape_measure_real.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

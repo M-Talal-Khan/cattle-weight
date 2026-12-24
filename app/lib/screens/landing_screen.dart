@@ -23,8 +23,28 @@ class LandingScreen extends StatefulWidget {
 
 class _LandingScreenState extends State<LandingScreen> {
   int _activeStep = 0;
+  int? _openFaqIndex = 0;
   WeightUnit _previewUnit = WeightUnit.kg;
   static const double _sampleBullKg = 412.0;
+
+  static const _faqs = [
+    (
+      q: 'Does camera distance affect the weight estimate?',
+      a: 'No. Because the flat 20 cm yellow sticker has a known physical size, KiloMoo calculates exact pixels-per-centimeter for each photo before measuring body length, girth, and 3D shape.',
+    ),
+    (
+      q: 'What if the sticker sits on a curved side or gets missed?',
+      a: 'KiloMoo shows a live zoomed preview before estimating weight. You can optionally place or nudge a translucent 1:1 circle yourself so it touches the sticker at minimum two opposite points.',
+    ),
+    (
+      q: 'Can I keep using my phone while photos are processed?',
+      a: 'Yes. Upload multiple photos, confirm each yellow sticker, and lock your phone or switch apps — background jobs finish on the server and sync back automatically.',
+    ),
+    (
+      q: 'Does it work without a steel cattle scale?',
+      a: 'Yes. Besides photo estimates, KiloMoo includes a built-in Schaeffer tape-measure calculator inside the Field Guide and lets you log real scale weights anytime to track true daily gain.',
+    ),
+  ];
 
   static const _steps = [
     (
@@ -344,10 +364,57 @@ class _LandingScreenState extends State<LandingScreen> {
                           ),
                         ),
 
-                        SizedBox(height: isDesktop ? 58 : 38),
+                        SizedBox(height: isDesktop ? 76 : 48),
 
                         // =================================================
-                        // 5. COMPACT CENTERED CALL-TO-ACTION
+                        // 5. REAL ANNOTATED HEAVY COW SHOWCASE (TAPE + AI)
+                        // =================================================
+                        FadeSlideIn(
+                          delayMs: 110,
+                          child: _buildAnatomicalShowcase(
+                            c,
+                            state,
+                            isDesktop: isDesktop,
+                          ),
+                        ),
+
+                        SizedBox(height: isDesktop ? 76 : 48),
+
+                        // =================================================
+                        // 6. QUICK PHOTO CHECKLIST
+                        // =================================================
+                        FadeSlideIn(
+                          delayMs: 120,
+                          child: _buildPhotoTipsStrip(c, isDesktop: isDesktop),
+                        ),
+
+                        SizedBox(height: isDesktop ? 76 : 48),
+
+                        // =================================================
+                        // 7. THREE WAYS TO WEIGH COMPARISON
+                        // =================================================
+                        FadeSlideIn(
+                          delayMs: 130,
+                          child: _buildWeighingComparison(
+                            c,
+                            isDesktop: isDesktop,
+                          ),
+                        ),
+
+                        SizedBox(height: isDesktop ? 76 : 48),
+
+                        // =================================================
+                        // 8. PRACTICAL FAQ ACCORDION
+                        // =================================================
+                        FadeSlideIn(
+                          delayMs: 140,
+                          child: _buildFaqSection(c, isDesktop: isDesktop),
+                        ),
+
+                        SizedBox(height: isDesktop ? 64 : 42),
+
+                        // =================================================
+                        // 9. COMPACT CENTERED CALL-TO-ACTION
                         // =================================================
                         Center(
                           child: ConstrainedBox(
@@ -736,6 +803,465 @@ class _LandingScreenState extends State<LandingScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAnatomicalShowcase(
+    HigColors c,
+    AppState state, {
+    required bool isDesktop,
+  }) {
+    final photo = ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: Image.asset(
+          'assets/guide/tape_measure_real.jpg',
+          fit: BoxFit.cover,
+        ),
+      ),
+    );
+
+    final copy = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Built on real body geometry — not guesswork',
+          style: TextStyle(
+            color: c.label,
+            fontSize: isDesktop ? 29 : 23,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.65,
+            height: 1.18,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Every photo goes through body outline detection, reference-sticker scaling, and anatomical landmark tracking (withers, shoulder, pin bone, and girth planes). The same points power our built-in Schaeffer tape-measure guide.',
+          style: TextStyle(
+            color: c.secondaryLabel,
+            fontSize: 15.2,
+            height: 1.58,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: const [
+            MonoTag(text: 'A · Heart Girth'),
+            MonoTag(text: 'B · Shoulder → Pin'),
+            MonoTag(text: '0.992 Sticker Lock'),
+          ],
+        ),
+        const SizedBox(height: 20),
+        HigButton(
+          label: 'Explore How the AI Works',
+          secondary: true,
+          trailingIcon: CupertinoIcons.arrow_right,
+          expand: false,
+          height: 44,
+          onPressed: state.openResearchMonograph,
+        ),
+      ],
+    );
+
+    return Container(
+      padding: EdgeInsets.all(isDesktop ? 28 : 18),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: c.cardShadow,
+      ),
+      child: isDesktop
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(flex: 6, child: photo),
+                const SizedBox(width: 34),
+                Expanded(flex: 5, child: copy),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                photo,
+                const SizedBox(height: 18),
+                copy,
+              ],
+            ),
+    );
+  }
+
+  Widget _buildPhotoTipsStrip(HigColors c, {required bool isDesktop}) {
+    const tips = [
+      (
+        icon: CupertinoIcons.sun_min,
+        title: 'Shoot in open shade',
+        body: 'Avoid harsh direct sun and strong night flash shadows.',
+      ),
+      (
+        icon: CupertinoIcons.circle_grid_3x3,
+        title: 'Keep the sticker flat',
+        body: 'Use a stiff, matte 20 cm yellow disc facing the camera.',
+      ),
+      (
+        icon: CupertinoIcons.person_crop_rectangle,
+        title: 'One animal in frame',
+        body: 'Stand 3–5 m straight to the side against a clean wall.',
+      ),
+      (
+        icon: CupertinoIcons.crop,
+        title: 'Show hooves to back',
+        body: 'Keep the full silhouette visible with no cut-off legs.',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Tips for the most accurate photo',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: c.label,
+            fontSize: isDesktop ? 28 : 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Four simple yard habits cut measurement error dramatically.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: c.secondaryLabel, fontSize: 15),
+        ),
+        const SizedBox(height: 24),
+        LayoutBuilder(
+          builder: (ctx, cns) {
+            final cols = cns.maxWidth >= 860 ? 4 : (cns.maxWidth >= 520 ? 2 : 1);
+            Widget card(({IconData icon, String title, String body}) t) =>
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: c.cardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: c.accentSubtle,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(t.icon, size: 19, color: c.accent),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        t.title,
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        t.body,
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 13.8,
+                          height: 1.48,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+            if (cols == 4) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < tips.length; i++) ...[
+                      Expanded(child: card(tips[i])),
+                      if (i < tips.length - 1) const SizedBox(width: 14),
+                    ],
+                  ],
+                ),
+              );
+            }
+            if (cols == 2) {
+              return Column(
+                children: [
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: card(tips[0])),
+                        const SizedBox(width: 14),
+                        Expanded(child: card(tips[1])),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: card(tips[2])),
+                        const SizedBox(width: 14),
+                        Expanded(child: card(tips[3])),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                for (var i = 0; i < tips.length; i++) ...[
+                  card(tips[i]),
+                  if (i < tips.length - 1) const SizedBox(height: 12),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWeighingComparison(HigColors c, {required bool isDesktop}) {
+    const rows = [
+      (
+        method: 'KiloMoo Photo Scale',
+        gear: 'Phone + 20 cm yellow sticker',
+        stress: 'Zero stress (3–5 m away)',
+        speed: '~10 sec / head',
+        highlight: true,
+      ),
+      (
+        method: 'Schaeffer Chest Tape (built in)',
+        gear: 'Flexible measuring tape',
+        stress: 'Moderate (restraint needed)',
+        speed: '1–2 min / head',
+        highlight: false,
+      ),
+      (
+        method: 'Steel Walk-On Weighbridge',
+        gear: 'Heavy concrete + steel chute',
+        stress: 'High (slip & injury risk)',
+        speed: '3–5 min / head',
+        highlight: false,
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: c.cardShadow,
+      ),
+      padding: EdgeInsets.all(isDesktop ? 26 : 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Three ways to weigh your cattle',
+            style: TextStyle(
+              color: c.label,
+              fontSize: isDesktop ? 24 : 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Log photo estimates, tape measurements, and real scale weights side-by-side inside every ear-tag profile.',
+            style: TextStyle(color: c.secondaryLabel, fontSize: 14.5),
+          ),
+          const SizedBox(height: 18),
+          for (var i = 0; i < rows.length; i++) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: rows[i].highlight ? c.accentSubtle : c.surfaceWell,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: isDesktop
+                  ? Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            rows[i].method,
+                            style: TextStyle(
+                              color: rows[i].highlight ? c.accent : c.label,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            rows[i].gear,
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            rows[i].stress,
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            rows[i].speed,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: rows[i].highlight ? c.accent : c.label,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rows[i].method,
+                          style: TextStyle(
+                            color: rows[i].highlight ? c.accent : c.label,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${rows[i].gear}  ·  ${rows[i].speed}',
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            if (i < rows.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFaqSection(HigColors c, {required bool isDesktop}) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Common questions',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.label,
+                fontSize: isDesktop ? 28 : 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: c.cardShadow,
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < _faqs.length; i++) ...[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(
+                        () => _openFaqIndex = _openFaqIndex == i ? null : i,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 18,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _faqs[i].q,
+                                    style: TextStyle(
+                                      color: c.label,
+                                      fontSize: 15.8,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Icon(
+                                  _openFaqIndex == i
+                                      ? CupertinoIcons.chevron_up
+                                      : CupertinoIcons.chevron_down,
+                                  size: 16,
+                                  color: c.secondaryLabel,
+                                ),
+                              ],
+                            ),
+                            if (_openFaqIndex == i) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _faqs[i].a,
+                                style: TextStyle(
+                                  color: c.secondaryLabel,
+                                  fontSize: 14.5,
+                                  height: 1.55,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (i < _faqs.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 22,
+                        endIndent: 22,
+                        color: c.separator,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
