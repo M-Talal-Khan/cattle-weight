@@ -9,6 +9,8 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
+import '../widgets/weight_dialogs.dart';
+import 'animal_detail_screen.dart';
 import 'result_screen.dart';
 
 class CaptureScreen extends StatefulWidget {
@@ -1385,7 +1387,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    'Keep KiloMoo open on screen (~20–30s) while measuring 3D shape. Closing the app pauses the request.',
+                    'Keep KiloMoo open on screen (~2–5s on GPU) while measuring 3D shape. Closing the app pauses the request.',
                     style: TextStyle(
                       color: c.label,
                       fontSize: 13,
@@ -1422,9 +1424,84 @@ class _CaptureScreenState extends State<CaptureScreen> {
     // 4. Completed
     if (item.stage == QueueStage.completed && item.result != null) {
       final res = item.result!;
+      final matchedRecord = res.measurementId != null
+          ? state.recentMeasurements
+                .where((m) => m.id == res.measurementId)
+                .firstOrNull
+          : null;
+      final loggedRealKg = matchedRecord?.actualKg ?? item.knownActualKg;
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+            decoration: BoxDecoration(
+              color: c.surfaceWell,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Photo Estimate',
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        unit.formatKg(res.weightKg),
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                      if (loggedRealKg != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Real weight logged: ${unit.formatKg(loggedRealKg)}',
+                          style: TextStyle(
+                            color: c.accent,
+                            fontSize: 12.6,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (matchedRecord != null)
+                  HigButton(
+                    label: loggedRealKg != null
+                        ? 'Edit Real Weight'
+                        : '+ Log Real Weight',
+                    secondary: true,
+                    expand: false,
+                    height: 38,
+                    onPressed: () {
+                      showLogRealWeightDialog(
+                        context,
+                        existingRecord: matchedRecord,
+                        onCreateNewAnimal: (ctx) =>
+                            showAnimalProfileFormDialog(
+                              ctx,
+                              allowInitialWeight: false,
+                            ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           _InlineItemStickerCmBar(
             currentCm: item.stickerCm,
             savedCustomSizes: state.savedCustomStickerSizes,
@@ -1452,7 +1529,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   builder: (_) => ResultScreen(
                     result: res,
                     originalBytes: item.imageBytes,
-                    initialActualKg: item.knownActualKg,
+                    initialActualKg: loggedRealKg,
                   ),
                 ),
               );

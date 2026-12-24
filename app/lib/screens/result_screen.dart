@@ -11,6 +11,7 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
+import '../widgets/weight_dialogs.dart';
 
 class ResultScreen extends StatefulWidget {
   const ResultScreen({
@@ -32,6 +33,8 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _showOverlay = true;
   late final TextEditingController _actualCtrl;
   double? _savedActualKg;
+  String? _weightError;
+  bool _justSaved = false;
 
   @override
   void initState() {
@@ -62,22 +65,41 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _saveActualWeight() async {
     final id = widget.result.measurementId;
-    final val = double.tryParse(_actualCtrl.text.trim());
-    if (id == null || val == null || val <= 0) return;
-
+    if (id == null) {
+      setState(
+        () => _weightError =
+            'This preview has no saved database ID yet.',
+      );
+      return;
+    }
     final state = context.read<AppState>();
-    final kgVal = state.weightUnit.toKg(val);
+    final parsed = parseCattleWeightInput(_actualCtrl.text, state.weightUnit);
+    if (!parsed.isValid || parsed.weightKg == null) {
+      setState(() => _weightError = parsed.error);
+      return;
+    }
+
+    setState(() => _weightError = null);
     final updated = await state.saveActualWeight(
       measurementId: id,
-      actualKg: kgVal,
+      actualKg: parsed.weightKg!,
     );
-    if (updated != null && mounted) {
+    if (!mounted) return;
+    if (updated != null) {
       if (!kIsWeb) HapticFeedback.mediumImpact();
-      setState(() => _savedActualKg = updated.actualKg);
+      setState(() {
+        _savedActualKg = updated.actualKg;
+        _justSaved = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Actual scale weight saved — accuracy record updated.'),
+          content: Text('Real weight saved — growth & accuracy updated.'),
         ),
+      );
+    } else {
+      setState(
+        () => _weightError =
+            state.errorMessage ?? 'Could not save real weight. Try again.',
       );
     }
   }
@@ -255,7 +277,70 @@ class _ResultScreenState extends State<ResultScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 22),
+
+                      // Immediate Above-the-Photo Real Weight Input (HCI Visibility & Feedback)
+                      if (r.measurementId != null) ...[
+                        HigSection(
+                          header: _savedActualKg != null
+                              ? 'Real Weight Logged (${unit.formatKg(_savedActualKg!)})'
+                              : 'Have the Real Weight? Log It Here (Optional)',
+                          padding: const EdgeInsets.all(20),
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'If you also weighed or measured this animal yourself, enter it below to update its herd growth record and compare AI accuracy.',
+                                  style: TextStyle(
+                                    color: c.secondaryLabel,
+                                    fontSize: 13.5,
+                                    height: 1.44,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: ValidatedWeightField(
+                                        controller: _actualCtrl,
+                                        unit: unit,
+                                        hintKg: r.weightKg,
+                                        labelText:
+                                            'Real Physical Weight (${unit.symbol})',
+                                        errorText: _weightError,
+                                        onChanged: (_) {
+                                          if (_weightError != null ||
+                                              _justSaved) {
+                                            setState(() {
+                                              _weightError = null;
+                                              _justSaved = false;
+                                            });
+                                          }
+                                        },
+                                        onSubmitted: _saveActualWeight,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    HigButton(
+                                      label: _justSaved
+                                          ? '✓ Saved'
+                                          : 'Save Weight',
+                                      expand: false,
+                                      height: 52,
+                                      onPressed: state.isLoading
+                                          ? null
+                                          : _saveActualWeight,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                      ],
 
                       // Overlay vs Original Photo Toggle
                       if (activeBytes != null) ...[
@@ -335,43 +420,6 @@ class _ResultScreenState extends State<ResultScreen> {
                                   fit: BoxFit.contain,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-
-                      // Optional Physical Scale Weight Logger
-                      if (r.measurementId != null) ...[
-                        HigSection(
-                          header:
-                              'Log Actual Scale Weight (${unit.symbol}, Optional)',
-                          padding: const EdgeInsets.all(20),
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _actualCtrl,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    decoration: InputDecoration(
-                                      labelText:
-                                          'Actual Scale Weight (${unit.symbol})',
-                                      hintText:
-                                          'e.g. ${unit.fromKg(170.0).toStringAsFixed(unit.decimals)}',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                HigButton(
-                                  label: 'Save',
-                                  expand: false,
-                                  onPressed: _saveActualWeight,
-                                ),
-                              ],
                             ),
                           ],
                         ),

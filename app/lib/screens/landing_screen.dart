@@ -577,7 +577,14 @@ class LandingScreen extends StatelessWidget {
               TextButton(
                 onPressed: state.openPublicAbout,
                 child: Text(
-                  'About & Research Details',
+                  'About KiloMoo',
+                  style: TextStyle(color: c.secondaryLabel, fontSize: 14),
+                ),
+              ),
+              TextButton(
+                onPressed: state.openResearchMonograph,
+                child: Text(
+                  'Technical & Research Details',
                   style: TextStyle(color: c.secondaryLabel, fontSize: 14),
                 ),
               ),

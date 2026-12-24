@@ -30,6 +30,7 @@ class AppState extends ChangeNotifier {
   bool _initialized = false;
 
   PublicRoute _publicRoute = PublicRoute.landing;
+  bool _standaloneResearchView = false;
   bool _authStartRegister = false;
 
   bool _isLoading = false;
@@ -67,6 +68,7 @@ class AppState extends ChangeNotifier {
   bool get isAuthenticated => _authToken != null && _currentUser != null;
   UserProfile? get currentUser => _currentUser;
   PublicRoute get publicRoute => _publicRoute;
+  bool get standaloneResearchView => _standaloneResearchView;
   bool get authStartRegister => _authStartRegister;
 
   String get serverUrl => _serverUrl;
@@ -269,26 +271,56 @@ class AppState extends ChangeNotifier {
     if (_recentMeasurements.isEmpty) return null;
     final sum = _recentMeasurements.fold<double>(
       0.0,
-      (acc, m) => acc + m.predictedKg,
+      (acc, m) => acc + m.effectiveKg,
     );
     return sum / _recentMeasurements.length;
+  }
+
+  static const String hostedResearchUrl = 'https://kilomoo.vercel.app/research';
+
+  static bool _uriRequestsResearch(Uri uri) {
+    final p = uri.path.toLowerCase();
+    final f = uri.fragment.toLowerCase();
+    final q = (uri.queryParameters['view'] ?? '').toLowerCase();
+    return p.endsWith('/research') ||
+        p.endsWith('/research/') ||
+        f.contains('research') ||
+        q == 'research';
   }
 
   ApiClient get _client => ApiClient(_serverUrl, bearerToken: _authToken);
 
   void openLanding() {
+    _standaloneResearchView = false;
     _publicRoute = PublicRoute.landing;
     _errorMessage = null;
     notifyListeners();
   }
 
   void openPublicAbout() {
+    _standaloneResearchView = false;
     _publicRoute = PublicRoute.about;
     _errorMessage = null;
     notifyListeners();
   }
 
+  void openResearchMonograph() {
+    _standaloneResearchView = true;
+    _publicRoute = PublicRoute.research;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void closeResearchMonograph() {
+    _standaloneResearchView = false;
+    if (_publicRoute == PublicRoute.research) {
+      _publicRoute = PublicRoute.about;
+    }
+    notifyListeners();
+  }
+
   void openAuth({bool register = false}) {
+    _standaloneResearchView = false;
     _authStartRegister = register;
     _publicRoute = PublicRoute.auth;
     _errorMessage = null;
@@ -346,6 +378,10 @@ class AppState extends ChangeNotifier {
           // Keep token if backend is temporarily offline on launch.
         }
       }
+    }
+    if (_uriRequestsResearch(Uri.base)) {
+      _publicRoute = PublicRoute.research;
+      _standaloneResearchView = true;
     }
     _initialized = true;
     notifyListeners();
@@ -1304,19 +1340,26 @@ class AppState extends ChangeNotifier {
   }
 
   Future<MeasurementRecord?> addManualMeasurement({
-    required int animalId,
+    int? animalId,
     required double weightKg,
     String? notes,
     DateTime? recordedAt,
   }) async {
-    _setBusy(true, 'Logging weight...');
+    _setBusy(true, 'Logging real weight...');
     try {
-      final created = await _client.createManualMeasurement(
-        animalId: animalId,
-        weightKg: weightKg,
-        notes: notes,
-        recordedAt: recordedAt,
-      );
+      final created = animalId != null
+          ? await _client.createManualMeasurement(
+              animalId: animalId,
+              weightKg: weightKg,
+              notes: notes,
+              recordedAt: recordedAt,
+            )
+          : await _client.createStandaloneManualMeasurement(
+              animalId: null,
+              weightKg: weightKg,
+              notes: notes,
+              recordedAt: recordedAt,
+            );
       await refreshHerd();
       return created;
     } catch (e) {

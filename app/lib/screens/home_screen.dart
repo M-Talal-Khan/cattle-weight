@@ -7,6 +7,7 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
+import '../widgets/weight_dialogs.dart';
 import 'animal_detail_screen.dart';
 
 enum _HerdFilter { active, needsWeighIn, targetReached, soldArchived, all }
@@ -88,6 +89,30 @@ class _HomeScreenState extends State<HomeScreen> {
         _spotlightAnimalId = created.id;
       });
       await _ensureSpotlightLoaded(created.id, force: true);
+    }
+  }
+
+  Future<void> _openLogRealWeightFromHerd({
+    int? preselectedAnimalId,
+    MeasurementRecord? existingRecord,
+  }) async {
+    final state = context.read<AppState>();
+    final defaultId =
+        preselectedAnimalId ??
+        (state.activeHerdAnimals.isNotEmpty
+            ? state.activeHerdAnimals.first.id
+            : null);
+    final saved = await showLogRealWeightDialog(
+      context,
+      preselectedAnimalId: defaultId,
+      existingRecord: existingRecord,
+      onCreateNewAnimal: (ctx) =>
+          showAnimalProfileFormDialog(ctx, allowInitialWeight: false),
+    );
+    if (saved != null && mounted && saved.animalId != null) {
+      _spotlightDetails.remove(saved.animalId);
+      setState(() => _spotlightAnimalId = saved.animalId);
+      await _ensureSpotlightLoaded(saved.animalId!, force: true);
     }
   }
 
@@ -415,25 +440,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         spacing: 10,
                         runSpacing: 8,
                         children: [
-                          if (state.animals.isNotEmpty)
-                            HigButton(
-                              label: 'Export CSV',
-                              icon: CupertinoIcons.square_arrow_up,
-                              secondary: true,
-                              expand: false,
-                              height: isMobile ? 42 : 48,
-                              onPressed: () => _showExportCsvDialog(context),
-                            ),
                           HigButton(
-                            label: 'Add Animal',
-                            icon: CupertinoIcons.plus,
+                            label: '+ Log Real Weight',
+                            icon: CupertinoIcons.plus_circle,
                             secondary: true,
                             expand: false,
                             height: isMobile ? 42 : 48,
-                            onPressed: () => _openAddAnimalDialog(context),
+                            onPressed: () => _openLogRealWeightFromHerd(),
                           ),
                           HigButton(
-                            label: 'Weigh Cattle',
+                            label: 'Weigh With Photo',
                             icon: CupertinoIcons.viewfinder,
                             expand: false,
                             height: isMobile ? 42 : 48,
@@ -574,8 +590,54 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 26),
 
-                  // Search, Filter Chips & Sort Controls
+                  // Herd Toolbar: + Add Animal & Export CSV cleanly grouped with list controls
                   if (state.animals.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        Text(
+                          'Cattle Profiles',
+                          style: TextStyle(
+                            color: c.label,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                          onPressed: () => _showExportCsvDialog(context),
+                          icon: Icon(
+                            CupertinoIcons.square_arrow_up,
+                            size: 15,
+                            color: c.secondaryLabel,
+                          ),
+                          label: Text(
+                            'Export CSV',
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        HigButton(
+                          label: '+ Add Animal',
+                          secondary: true,
+                          expand: false,
+                          height: 38,
+                          onPressed: () => _openAddAnimalDialog(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     LayoutBuilder(
                       builder: (ctx, cns) {
                         final compact = cns.maxWidth < 560;
@@ -662,10 +724,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               runSpacing: 10,
                               children: [
                                 HigButton(
-                                  label: 'Weigh Cattle Now',
+                                  label: 'Weigh With Photo',
                                   icon: CupertinoIcons.viewfinder,
                                   expand: false,
                                   onPressed: () => widget.onStartCapture(),
+                                ),
+                                HigButton(
+                                  label: '+ Log Real Weight',
+                                  icon: CupertinoIcons.plus_circle,
+                                  secondary: true,
+                                  expand: false,
+                                  onPressed: () => _openLogRealWeightFromHerd(),
                                 ),
                                 HigButton(
                                   label: 'Add First Animal',
@@ -733,56 +802,93 @@ class _HomeScreenState extends State<HomeScreen> {
                         header:
                             'Recent Weighings (${state.recentMeasurements.length})',
                         footer:
-                            'Unlinked quick photo weighings can be assigned to an animal ear tag anytime.',
+                            'Tap + Real Weight on any photo estimate to log or compare its physical weight, or Link Tag to assign an ear tag.',
                         children: state.recentMeasurements.take(8).map((m) {
                           final linked = m.animalId != null
                               ? animalById[m.animalId]
                               : null;
                           final dateLabel = _fmtShortDate(m.createdAt);
+                          final needsReal = !m.isManual && m.actualKg == null;
                           return HigRow(
-                            icon: m.isManual
+                            icon: m.isManual || m.actualKg != null
                                 ? CupertinoIcons.checkmark_seal_fill
                                 : CupertinoIcons.gauge,
-                            iconTint: m.isManual ? c.amber : c.indigo,
-                            title: unit.formatKg(m.predictedKg),
+                            iconTint: m.isManual || m.actualKg != null
+                                ? c.amber
+                                : c.indigo,
+                            title: m.isManual
+                                ? '${unit.formatKg(m.effectiveKg)} (Real)'
+                                : (m.actualKg != null
+                                      ? '${unit.formatKg(m.actualKg!)} (Real)'
+                                      : '${unit.formatKg(m.predictedKg)} (Photo est.)'),
                             subtitle: [
                               linked != null ? linked.tag : 'Unlinked Quick Weigh',
                               dateLabel,
                               m.isManual
-                                  ? 'Manual scale'
+                                  ? 'Logged without photo'
                                   : '${m.stickerCm.toStringAsFixed(1)} cm sticker',
                               if (!m.isManual && m.actualKg != null)
-                                'Scale ${unit.formatKg(m.actualKg!)}',
+                                'AI ${unit.formatKg(m.predictedKg)}',
+                              if (m.notes != null && m.notes!.isNotEmpty)
+                                m.notes!,
                             ].join('  •  '),
-                            trailing: linked == null
-                                ? TextButton.icon(
+                            trailing: Wrap(
+                              spacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (needsReal)
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      backgroundColor: c.accentSubtle,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 5,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        _openLogRealWeightFromHerd(
+                                          existingRecord: m,
+                                        ),
+                                    child: Text(
+                                      '+ Real Weight',
+                                      style: TextStyle(
+                                        color: c.accent,
+                                        fontSize: 12.2,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                if (linked == null)
+                                  TextButton(
                                     style: TextButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
+                                        horizontal: 8,
+                                        vertical: 5,
                                       ),
                                     ),
                                     onPressed: () =>
                                         _showLinkQuickWeighDialog(m),
-                                    icon: Icon(
-                                      CupertinoIcons.link,
-                                      size: 14,
-                                      color: c.accent,
-                                    ),
-                                    label: Text(
+                                    child: Text(
                                       'Link Tag',
                                       style: TextStyle(
-                                        color: c.accent,
-                                        fontSize: 12.8,
+                                        color: c.secondaryLabel,
+                                        fontSize: 12.4,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  )
-                                : null,
+                                  ),
+                              ],
+                            ),
                             onTap: linked != null
                                 ? () => _openAnimalDetail(linked)
-                                : () => _showLinkQuickWeighDialog(m),
+                                : () => _openLogRealWeightFromHerd(
+                                    existingRecord: m,
+                                  ),
                           );
                         }).toList(),
                       ),
@@ -848,7 +954,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Fallback if user has not created any animal profiles yet
     if (spotlight == null) {
       final quickSeries = state.recentMeasurements.reversed
-          .map((m) => unit.fromKg(m.predictedKg))
+          .map((m) => unit.fromKg(m.effectiveKg))
           .toList();
       return BentoTile(
         eyebrow: 'Recent Weighings',
@@ -872,7 +978,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final records = spotlight.measurements;
     final chronologicalRecords = records.reversed.toList();
     final series = hasLoadedDetail
-        ? chronologicalRecords.map((m) => unit.fromKg(m.predictedKg)).toList()
+        ? chronologicalRecords.map((m) => unit.fromKg(m.effectiveKg)).toList()
         : (spotlight.latestWeightKg != null
               ? [unit.fromKg(spotlight.latestWeightKg!)]
               : <double>[]);
@@ -880,7 +986,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? chronologicalRecords
               .map(
                 (m) => (!m.isManual && m.actualKg != null)
-                    ? unit.fromKg(m.actualKg!)
+                    ? unit.fromKg(m.predictedKg)
                     : null,
               )
               .toList()

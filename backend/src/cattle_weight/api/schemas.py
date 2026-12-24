@@ -133,17 +133,20 @@ AnimalStatus = Literal["active", "ready_for_sale", "sold", "archived"]
 
 
 class MeasurementUpdate(BaseModel):
-    """Payload for PATCH /api/v1/measurements/{id} (scale weight, animal link, or note)."""
+    """Payload for PATCH /api/v1/measurements/{id} (real weight, date, animal link, or note)."""
 
     actual_kg: float | None = Field(default=None, gt=0.0, le=2500.0)
+    weight_kg: float | None = Field(default=None, gt=0.0, le=2500.0)
+    recorded_at: datetime | None = None
     animal_id: int | None = None
     notes: str | None = Field(default=None, max_length=1000)
 
 
 class ManualMeasurementCreate(BaseModel):
-    """Payload for POST /api/v1/animals/{id}/measurements to log a manual scale weight."""
+    """Payload to log a real physical/calculated weight without an image."""
 
     weight_kg: float = Field(gt=0.0, le=2500.0)
+    animal_id: int | None = None
     notes: str | None = Field(default=None, max_length=1000)
     recorded_at: datetime | None = None
 
@@ -206,6 +209,7 @@ class AnimalRead(BaseModel):
     total_gain_kg: float | None = None
     recent_change_kg: float | None = None
     avg_daily_gain_kg: float | None = None
+    avg_gain_per_checkup_kg: float | None = None
     days_since_weighed: int | None = None
     estimated_days_to_target: int | None = None
     measurement_count: int = 0

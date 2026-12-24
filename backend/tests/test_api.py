@@ -181,10 +181,10 @@ def test_two_step_sticker_preview_predict_and_actual_weight_patch(
     saved_files = list((tmp_path / "uploads").iterdir())
     assert len(saved_files) == 1
 
-    # Animal summary reflects latest weight and measurement count
+    # Animal summary reflects authoritative real scale weight (255.4) once logged
     animals_list = client.get("/api/v1/animals", headers=headers).json()
     assert animals_list[0]["measurement_count"] == 1
-    assert animals_list[0]["latest_weight_kg"] == body["weight_kg"]
+    assert animals_list[0]["latest_weight_kg"] == 255.4
 
     detail_resp = client.get(f"/api/v1/animals/{animal_id}", headers=headers)
     assert detail_resp.status_code == 200
@@ -356,7 +356,35 @@ def test_herd_management_crud_adg_target_and_quick_weigh_linking(client: TestCli
     assert detail["total_gain_kg"] == 20.0
     assert detail["recent_change_kg"] == 20.0
     assert detail["avg_daily_gain_kg"] == pytest.approx(1.0, abs=0.05)
+    assert detail["avg_gain_per_checkup_kg"] == 20.0
     assert detail["estimated_days_to_target"] == pytest.approx(80, abs=2)
+
+    # Editing a manual weight entry updates its value & date cleanly
+    edited_m2 = client.patch(
+        f"/api/v1/measurements/{m2.json()['id']}",
+        json={"weight_kg": 330.0, "notes": "Corrected scale reading"},
+        headers=headers,
+    )
+    assert edited_m2.status_code == 200
+    assert edited_m2.json()["predicted_kg"] == 330.0
+    assert edited_m2.json()["actual_kg"] == 330.0
+    updated_detail = client.get(f"/api/v1/animals/{animal_id}", headers=headers).json()
+    assert updated_detail["latest_weight_kg"] == 330.0
+    assert updated_detail["total_gain_kg"] == 30.0
+    assert updated_detail["avg_daily_gain_kg"] == pytest.approx(1.5, abs=0.05)
+
+    # Standalone manual weight endpoint (/measurements/manual) works linked or unlinked
+    unlinked_manual = client.post(
+        "/api/v1/measurements/manual",
+        json={"weight_kg": 215.0, "notes": "Tape formula"},
+        headers=headers,
+    )
+    assert unlinked_manual.status_code == 201
+    assert unlinked_manual.json()["is_manual"] is True
+    assert client.delete(
+        f"/api/v1/measurements/{unlinked_manual.json()['id']}",
+        headers=headers,
+    ).status_code == 204
 
     # 4. Run an unlinked Quick Weigh, then link it to BULL-201 via PATCH /measurements/{id}
     quick_pred = client.post(
@@ -391,7 +419,7 @@ def test_herd_management_crud_adg_target_and_quick_weigh_linking(client: TestCli
         json={
             "tag": "BULL-201A",
             "status": "ready_for_sale",
-            "target_weight_kg": 320.0,
+            "target_weight_kg": 330.0,
         },
         headers=headers,
     )

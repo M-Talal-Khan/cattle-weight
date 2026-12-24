@@ -382,6 +382,29 @@ class ApiClient {
     }
   }
 
+  Future<MeasurementRecord> createStandaloneManualMeasurement({
+    int? animalId,
+    required double weightKg,
+    String? notes,
+    DateTime? recordedAt,
+  }) async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/measurements/manual',
+        data: {
+          'weight_kg': weightKg,
+          'animal_id': animalId,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          if (recordedAt != null)
+            'recorded_at': recordedAt.toUtc().toIso8601String(),
+        },
+      );
+      return MeasurementRecord.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<Animal> getAnimal(int animalId) async {
     try {
       final resp = await _dio.get<Map<String, dynamic>>(

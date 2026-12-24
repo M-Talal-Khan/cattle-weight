@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-enum PublicRoute { landing, about, auth }
+enum PublicRoute { landing, about, research, auth }
 
 enum QueueFilter { all, needsCheck, inProgress, done }
 
@@ -391,6 +391,9 @@ class MeasurementRecord {
   final bool isManual;
   final DateTime createdAt;
 
+  /// Authoritative weight: physical/real weight when logged, else AI estimate.
+  double get effectiveKg => actualKg ?? predictedKg;
+
   factory MeasurementRecord.fromJson(Map<String, dynamic> json) {
     return MeasurementRecord(
       id: json['id'] as int,
@@ -447,6 +450,7 @@ class Animal {
     this.totalGainKg,
     this.recentChangeKg,
     this.avgDailyGainKg,
+    this.avgGainPerCheckupKg,
     this.daysSinceWeighed,
     this.estimatedDaysToTarget,
     this.measurementCount = 0,
@@ -468,6 +472,7 @@ class Animal {
   final double? totalGainKg;
   final double? recentChangeKg;
   final double? avgDailyGainKg;
+  final double? avgGainPerCheckupKg;
   final int? daysSinceWeighed;
   final int? estimatedDaysToTarget;
   final int measurementCount;
@@ -511,6 +516,8 @@ class Animal {
       totalGainKg: (json['total_gain_kg'] as num?)?.toDouble(),
       recentChangeKg: (json['recent_change_kg'] as num?)?.toDouble(),
       avgDailyGainKg: (json['avg_daily_gain_kg'] as num?)?.toDouble(),
+      avgGainPerCheckupKg:
+          (json['avg_gain_per_checkup_kg'] as num?)?.toDouble(),
       daysSinceWeighed: (json['days_since_weighed'] as num?)?.toInt(),
       estimatedDaysToTarget:
           (json['estimated_days_to_target'] as num?)?.toInt(),

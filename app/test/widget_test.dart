@@ -10,6 +10,7 @@ import 'package:cattleweight/models/prediction.dart';
 import 'package:cattleweight/state/app_state.dart';
 import 'package:cattleweight/theme/apple_hig.dart';
 import 'package:cattleweight/widgets/cow_scan_slider.dart';
+import 'package:cattleweight/widgets/weight_dialogs.dart';
 
 void main() {
   setUp(() {
@@ -68,6 +69,15 @@ void main() {
       expect(bull.targetReached, isFalse);
       expect(bull.needsWeighIn, isTrue);
       expect(reloaded.buildHerdCsv(), contains('Daily Gain (Maund/day)'));
+
+      // Verify HCI weight parser accepts commas/unit text and blocks unit-mismatch typos
+      final commaParsed = parseCattleWeightInput('185,5 kg', WeightUnit.kg);
+      expect(commaParsed.isValid, isTrue);
+      expect(commaParsed.weightKg, closeTo(185.5, 0.01));
+
+      final maundTypo = parseCattleWeightInput('300', WeightUnit.maund);
+      expect(maundTypo.isValid, isFalse);
+      expect(maundTypo.error, contains('Check your unit'));
     },
   );
 
@@ -97,14 +107,21 @@ void main() {
       );
       expect(find.byType(CowScanSlider), findsOneWidget);
 
-      // 2. Navigate to About KiloMoo
+      // 2. Navigate to Layman About KiloMoo & verify subtle Technical Details button
       await tester.tap(find.text('About').first);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('About KiloMoo'), findsOneWidget);
+      expect(
+        find.text('Why Weighing Cattle Is Hard on Most Farms'),
+        findsOneWidget,
+      );
       expect(find.text('Muhammad Talal Khan'), findsOneWidget);
+      expect(find.text('Technical & Research Details →'), findsOneWidget);
 
       // 3. Navigate to Create Account (Get Started)
-      await tester.tap(find.text('Get Started').last);
+      await tester.tap(find.text('Get Started').first);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byIcon(CupertinoIcons.eye), findsNWidgets(2));
     },
@@ -136,10 +153,11 @@ void main() {
 
       expect(find.text('Sign Out'), findsOneWidget);
 
-      // Verify My Herd management dashboard cards
+      // Verify My Herd management dashboard cards & HCI real-weight button
       expect(find.text('Active Herd'), findsOneWidget);
       expect(find.text('Tracked Herd Gain'), findsOneWidget);
       expect(find.text('Needs Weigh-In'), findsOneWidget);
+      expect(find.text('+ Log Real Weight'), findsWidgets);
       expect(find.text('Start Tracking Your Herd'), findsOneWidget);
 
       // Open Weigh Cattle and verify unified intake + Photo Tips bottom sheet

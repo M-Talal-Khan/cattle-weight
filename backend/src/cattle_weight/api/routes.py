@@ -178,6 +178,11 @@ def _clean_optional_str(val: str | None) -> str | None:
     return stripped if stripped else None
 
 
+def _effective_kg(m: Measurement) -> float:
+    """Authoritative animal weight: real physical weight if logged, else AI estimate."""
+    return m.actual_kg if m.actual_kg is not None else m.predicted_kg
+
+
 def _enrich_animal_read(animal: Animal) -> AnimalRead:
     sorted_m = sorted(
         animal.measurements,
@@ -188,28 +193,43 @@ def _enrich_animal_read(animal: Animal) -> AnimalRead:
     oldest = sorted_m[-1] if sorted_m else None
     previous = sorted_m[1] if len(sorted_m) >= 2 else None
 
-    latest_kg = round(latest.predicted_kg, 2) if latest is not None else None
-    starting_kg = round(oldest.predicted_kg, 2) if oldest is not None else None
-    previous_kg = round(previous.predicted_kg, 2) if previous is not None else None
+    latest_val = _effective_kg(latest) if latest is not None else None
+    oldest_val = _effective_kg(oldest) if oldest is not None else None
+    prev_val = _effective_kg(previous) if previous is not None else None
+
+    latest_kg = round(latest_val, 2) if latest_val is not None else None
+    starting_kg = round(oldest_val, 2) if oldest_val is not None else None
+    previous_kg = round(prev_val, 2) if prev_val is not None else None
     total_gain_kg = (
-        round(latest.predicted_kg - oldest.predicted_kg, 2)
-        if (latest is not None and oldest is not None and len(sorted_m) >= 2)
+        round(latest_val - oldest_val, 2)
+        if (latest_val is not None and oldest_val is not None and len(sorted_m) >= 2)
         else None
     )
     recent_change_kg = (
-        round(latest.predicted_kg - previous.predicted_kg, 2)
-        if (latest is not None and previous is not None)
+        round(latest_val - prev_val, 2)
+        if (latest_val is not None and prev_val is not None)
+        else None
+    )
+    avg_per_checkup_kg = (
+        round((latest_val - oldest_val) / (len(sorted_m) - 1), 2)
+        if (latest_val is not None and oldest_val is not None and len(sorted_m) >= 2)
         else None
     )
 
     adg_kg: float | None = None
-    if latest is not None and oldest is not None and len(sorted_m) >= 2:
+    if (
+        latest is not None
+        and oldest is not None
+        and latest_val is not None
+        and oldest_val is not None
+        and len(sorted_m) >= 2
+    ):
         elapsed_days = (
             _as_utc(latest.created_at) - _as_utc(oldest.created_at)
         ).total_seconds() / 86400.0
         # Require ~1 day span so back-to-back test photos never produce fake daily spikes
         if elapsed_days >= 0.9:
-            adg_kg = round((latest.predicted_kg - oldest.predicted_kg) / elapsed_days, 3)
+            adg_kg = round((latest_val - oldest_val) / elapsed_days, 3)
 
     days_since: int | None = None
     if latest is not None:
@@ -217,12 +237,12 @@ def _enrich_animal_read(animal: Animal) -> AnimalRead:
         days_since = max(0, int(delta_sec // 86400))
 
     est_days_to_target: int | None = None
-    if animal.target_weight_kg is not None and latest is not None:
-        if latest.predicted_kg >= animal.target_weight_kg:
+    if animal.target_weight_kg is not None and latest_val is not None:
+        if latest_val >= animal.target_weight_kg:
             est_days_to_target = 0
         elif adg_kg is not None and adg_kg >= 0.05:
             est_days_to_target = int(
-                math.ceil((animal.target_weight_kg - latest.predicted_kg) / adg_kg)
+                math.ceil((animal.target_weight_kg - latest_val) / adg_kg)
             )
 
     raw_status = animal.status if animal.status in {
@@ -247,6 +267,7 @@ def _enrich_animal_read(animal: Animal) -> AnimalRead:
         total_gain_kg=total_gain_kg,
         recent_change_kg=recent_change_kg,
         avg_daily_gain_kg=adg_kg,
+        avg_gain_per_checkup_kg=avg_per_checkup_kg,
         days_since_weighed=days_since,
         estimated_days_to_target=est_days_to_target,
         measurement_count=len(sorted_m),
@@ -707,6 +728,46 @@ def list_measurements(
     return list(session.exec(stmt).all())
 
 
+@router.post(
+    "/measurements/manual",
+    response_model=MeasurementRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_standalone_manual_measurement(
+    payload: ManualMeasurementCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Measurement:
+    """Log a real physical or tape-calculated weight without an image (linked or unlinked)."""
+    if payload.animal_id is not None:
+        animal = session.get(Animal, payload.animal_id)
+        if animal is None or animal.user_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
+
+    rounded_kg = round(payload.weight_kg, 1)
+    recorded_ts = (
+        _as_utc(payload.recorded_at)
+        if payload.recorded_at is not None
+        else datetime.now(UTC)
+    )
+    record = Measurement(
+        user_id=current_user.id,
+        animal_id=payload.animal_id,
+        image_path="manual_entry",
+        predicted_kg=rounded_kg,
+        actual_kg=rounded_kg,
+        sticker_cm=0.0,
+        model_version="manual_scale",
+        notes=_clean_optional_str(payload.notes),
+        is_manual=True,
+        created_at=recorded_ts,
+    )
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
 @router.patch("/measurements/{measurement_id}", response_model=MeasurementRead)
 def update_measurement(
     measurement_id: int,
@@ -714,16 +775,33 @@ def update_measurement(
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Measurement:
-    """Update scale checkup weight, linked animal ear tag, or notes on a measurement."""
+    """Update real weight, manual weight value, date, linked animal ear tag, or notes."""
     record = session.get(Measurement, measurement_id)
     if record is None or record.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Measurement not found.")
 
     fields = payload.model_fields_set
-    if "actual_kg" in fields:
-        record.actual_kg = (
-            round(payload.actual_kg, 1) if payload.actual_kg is not None else None
-        )
+    if "weight_kg" in fields and payload.weight_kg is not None:
+        rounded_w = round(payload.weight_kg, 1)
+        if record.is_manual:
+            record.predicted_kg = rounded_w
+            record.actual_kg = rounded_w
+        else:
+            record.actual_kg = rounded_w
+    elif "actual_kg" in fields:
+        if record.is_manual:
+            if payload.actual_kg is not None:
+                rounded_a = round(payload.actual_kg, 1)
+                record.predicted_kg = rounded_a
+                record.actual_kg = rounded_a
+        else:
+            record.actual_kg = (
+                round(payload.actual_kg, 1) if payload.actual_kg is not None else None
+            )
+
+    if "recorded_at" in fields and payload.recorded_at is not None:
+        record.created_at = _as_utc(payload.recorded_at)
+
     if "animal_id" in fields:
         if payload.animal_id is not None:
             animal = session.get(Animal, payload.animal_id)

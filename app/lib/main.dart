@@ -12,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sticker_guide_screen.dart';
+import 'screens/technical_monograph_screen.dart';
 import 'state/app_state.dart';
 import 'theme/apple_hig.dart';
 import 'widgets/app_logo.dart';
@@ -50,20 +51,30 @@ class CattleWeightApp extends StatelessWidget {
           ? const _SplashScreen()
           : AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
-              child: state.isAuthenticated
-                  ? const AdaptiveNavigationShell(key: ValueKey('shell'))
-                  : switch (state.publicRoute) {
-                      PublicRoute.landing => const LandingScreen(
-                        key: ValueKey('landing'),
-                      ),
-                      PublicRoute.about => const AboutScreen(
-                        key: ValueKey('public-about'),
-                        isPublic: true,
-                      ),
-                      PublicRoute.auth => const AuthScreen(
-                        key: ValueKey('auth'),
-                      ),
-                    },
+              child: state.standaloneResearchView
+                  ? const TechnicalMonographScreen(
+                      key: ValueKey('standalone-research'),
+                      isPublic: true,
+                    )
+                  : (state.isAuthenticated
+                        ? const AdaptiveNavigationShell(key: ValueKey('shell'))
+                        : switch (state.publicRoute) {
+                            PublicRoute.landing => const LandingScreen(
+                              key: ValueKey('landing'),
+                            ),
+                            PublicRoute.about => const AboutScreen(
+                              key: ValueKey('public-about'),
+                              isPublic: true,
+                            ),
+                            PublicRoute.research =>
+                              const TechnicalMonographScreen(
+                                key: ValueKey('public-research'),
+                                isPublic: true,
+                              ),
+                            PublicRoute.auth => const AuthScreen(
+                              key: ValueKey('auth'),
+                            ),
+                          }),
             ),
     );
   }
@@ -130,7 +141,11 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
         onOpenStickerGuide: () => setState(() => _tabIndex = 2),
       ),
       const StickerGuideScreen(key: ValueKey('page-sticker')),
-      const AboutScreen(key: ValueKey('page-about')),
+      AboutScreen(
+        key: const ValueKey('page-about'),
+        onStartCapture: () => _openWeighTab(),
+        onOpenStickerGuide: () => setState(() => _tabIndex = 2),
+      ),
       const SettingsScreen(key: ValueKey('page-settings')),
     ];
 

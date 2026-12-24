@@ -6,18 +6,22 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
+import '../widgets/weight_dialogs.dart';
 
 /// Shared Add / Edit Cattle Profile dialog used by both My Herd and Animal Detail.
-/// Returns the created/updated [Animal], or `null` if cancelled / deleted.
+/// When creating a new animal (`existing == null`), also lets the user enter an
+/// optional Starting / Current Real Weight in the same step (zero multi-screen hunting).
 Future<Animal?> showAnimalProfileFormDialog(
   BuildContext context, {
   Animal? existing,
   VoidCallback? onDeleted,
+  bool allowInitialWeight = true,
 }) async {
   final state = context.read<AppState>();
   final unit = state.weightUnit;
   final tagCtrl = TextEditingController(text: existing?.tag ?? '');
   final breedCtrl = TextEditingController(text: existing?.breed ?? '');
+  final initialWeightCtrl = TextEditingController();
   final targetCtrl = TextEditingController(
     text: existing?.targetWeightKg != null
         ? unit
@@ -27,6 +31,7 @@ Future<Animal?> showAnimalProfileFormDialog(
   );
   final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
+  var initialWeightDate = DateTime.now();
   String? selectedCategory = existing?.category;
   AnimalStatus selectedStatus = existing?.status ?? AnimalStatus.active;
   String? formError;
@@ -105,18 +110,73 @@ Future<Animal?> showAnimalProfileFormDialog(
                         hintText: 'e.g. Sahiwal, Brahman, Cholistani, Crossbred',
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: targetCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
+                    if (existing == null && allowInitialWeight) ...[
+                      const SizedBox(height: 14),
+                      ValidatedWeightField(
+                        controller: initialWeightCtrl,
+                        unit: unit,
+                        allowEmpty: true,
                         labelText:
-                            'Target Sale / Market Weight (${unit.symbol}, Optional)',
-                        hintText:
-                            'e.g. ${unit.fromKg(400.0).toStringAsFixed(unit.decimals)}',
+                            'Current / Starting Weight (${unit.symbol}, Optional)',
                       ),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: initialWeightDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 1),
+                            ),
+                          );
+                          if (picked != null) {
+                            setModalState(() {
+                              initialWeightDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                initialWeightDate.hour,
+                                initialWeightDate.minute,
+                              );
+                            });
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.calendar,
+                                size: 14,
+                                color: c.accent,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Starting weight date: ${initialWeightDate.year}-${initialWeightDate.month.toString().padLeft(2, '0')}-${initialWeightDate.day.toString().padLeft(2, '0')} (Change)',
+                                style: TextStyle(
+                                  color: c.accent,
+                                  fontSize: 12.3,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    ValidatedWeightField(
+                      controller: targetCtrl,
+                      unit: unit,
+                      allowEmpty: true,
+                      hintKg: 400.0,
+                      labelText:
+                          'Target Sale / Market Weight (${unit.symbol}, Optional)',
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -205,15 +265,31 @@ Future<Animal?> showAnimalProfileFormDialog(
                   double? targetKg;
                   final rawTarget = targetCtrl.text.trim();
                   if (rawTarget.isNotEmpty) {
-                    final parsed = double.tryParse(rawTarget);
-                    if (parsed == null || parsed <= 0) {
-                      setModalState(
-                        () => formError =
-                            'Enter a valid positive target weight in ${unit.symbol}.',
-                      );
+                    final parsedTarget = parseCattleWeightInput(
+                      rawTarget,
+                      unit,
+                      allowEmpty: true,
+                    );
+                    if (!parsedTarget.isValid) {
+                      setModalState(() => formError = parsedTarget.error);
                       return;
                     }
-                    targetKg = unit.toKg(parsed);
+                    targetKg = parsedTarget.weightKg;
+                  }
+
+                  double? initialKg;
+                  final rawInit = initialWeightCtrl.text.trim();
+                  if (existing == null && allowInitialWeight && rawInit.isNotEmpty) {
+                    final parsedInit = parseCattleWeightInput(
+                      rawInit,
+                      unit,
+                      allowEmpty: true,
+                    );
+                    if (!parsedInit.isValid) {
+                      setModalState(() => formError = parsedInit.error);
+                      return;
+                    }
+                    initialKg = parsedInit.weightKg;
                   }
 
                   if (existing == null) {
@@ -225,8 +301,18 @@ Future<Animal?> showAnimalProfileFormDialog(
                       targetWeightKg: targetKg,
                       notes: notesCtrl.text.trim(),
                     );
-                    if (created != null && ctx.mounted) {
-                      Navigator.pop(ctx, created);
+                    if (created != null) {
+                      if (initialKg != null) {
+                        await state.addManualMeasurement(
+                          animalId: created.id,
+                          weightKg: initialKg,
+                          notes: 'Starting weight',
+                          recordedAt: initialWeightDate,
+                        );
+                      }
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx, created);
+                      }
                     } else {
                       setModalState(
                         () => formError =
@@ -433,383 +519,24 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
   }
 
   Future<void> _showLogManualWeightDialog() async {
-    final state = context.read<AppState>();
-    final unit = state.weightUnit;
-    final weightCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    var selectedDate = DateTime.now();
-    String? err;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setLocal) {
-            final c = HigColors.of(ctx);
-            final dateLabel =
-                '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
-            return AlertDialog(
-              backgroundColor: c.cardSolid,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              title: const Text('Log Manual Scale Weight'),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 390),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Record a physical scale or purchase starting weight onto ${_detail?.tag ?? widget.initialTag}\'s growth timeline.',
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 13.5,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      if (err != null) ...[
-                        HigBanner(message: err!),
-                        const SizedBox(height: 10),
-                      ],
-                      TextField(
-                        controller: weightCtrl,
-                        autofocus: true,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'Weight (${unit.symbol}) *',
-                          hintText:
-                              'e.g. ${unit.fromKg(285.0).toStringAsFixed(unit.decimals)}',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: selectedDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 1),
-                            ),
-                          );
-                          if (picked != null) {
-                            final now = DateTime.now();
-                            setLocal(() {
-                              selectedDate = DateTime(
-                                picked.year,
-                                picked.month,
-                                picked.day,
-                                now.hour,
-                                now.minute,
-                              );
-                            });
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 13,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.surfaceWell,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                CupertinoIcons.calendar,
-                                size: 17,
-                                color: c.accent,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Weighing Date: $dateLabel',
-                                  style: TextStyle(
-                                    color: c.label,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                'Change',
-                                style: TextStyle(
-                                  color: c.accent,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: notesCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Checkup Note (Optional)',
-                          hintText: 'e.g. Purchase weight, Morning scale check',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    final parsed = double.tryParse(weightCtrl.text.trim());
-                    if (parsed == null || parsed <= 0) {
-                      setLocal(
-                        () => err =
-                            'Enter a valid weight in ${unit.symbol}.',
-                      );
-                      return;
-                    }
-                    final created = await state.addManualMeasurement(
-                      animalId: widget.animalId,
-                      weightKg: unit.toKg(parsed),
-                      notes: notesCtrl.text.trim(),
-                      recordedAt: selectedDate,
-                    );
-                    if (created != null && ctx.mounted) {
-                      Navigator.pop(ctx, true);
-                    } else {
-                      setLocal(
-                        () => err =
-                            state.errorMessage ?? 'Could not save weight.',
-                      );
-                    }
-                  },
-                  child: const Text('Log Weight'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    final saved = await showLogRealWeightDialog(
+      context,
+      preselectedAnimalId: widget.animalId,
     );
-
-    if (saved == true && mounted) {
+    if (saved != null && mounted) {
       await _load();
     }
   }
 
   Future<void> _openMeasurementSheet(MeasurementRecord rec) async {
-    final state = context.read<AppState>();
-    final unit = state.weightUnit;
-    final scaleCtrl = TextEditingController(
-      text: rec.actualKg != null
-          ? unit.fromKg(rec.actualKg!).toStringAsFixed(unit.decimals)
-          : '',
+    final changed = await showLogRealWeightDialog(
+      context,
+      existingRecord: rec,
+      onViewPhoto: _viewSavedPhoto,
+      onCreateNewAnimal: (ctx) =>
+          showAnimalProfileFormDialog(ctx, allowInitialWeight: false),
     );
-    final noteCtrl = TextEditingController(text: rec.notes ?? '');
-    int? targetAnimalId = rec.animalId;
-
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheet) {
-            final c = HigColors.of(ctx);
-            final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-            return Container(
-              padding: EdgeInsets.fromLTRB(22, 16, 22, 24 + bottomInset),
-              decoration: BoxDecoration(
-                color: c.cardSolid,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 38,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: c.separator,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    rec.isManual
-                                        ? 'Manual Scale Entry'
-                                        : 'Photo Weighing Record',
-                                    style: TextStyle(
-                                      color: c.accent,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${unit.formatKg(rec.predictedKg)}  ·  ${_fmtDate(rec.createdAt)}',
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 18.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (!rec.isManual)
-                              TextButton.icon(
-                                onPressed: () => _viewSavedPhoto(rec),
-                                icon: Icon(
-                                  CupertinoIcons.photo,
-                                  size: 16,
-                                  color: c.accent,
-                                ),
-                                label: const Text('View Photo'),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        if (!rec.isManual) ...[
-                          TextField(
-                            controller: scaleCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Actual Physical Scale Checkup (${unit.symbol}, Optional)',
-                              hintText:
-                                  'Leave blank if not weighed on a scale',
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        TextField(
-                          controller: noteCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Weighing Note (Optional)',
-                            hintText:
-                                'e.g. Before morning feed, Deworming checkup',
-                          ),
-                        ),
-                        if (state.animals.length > 1) ...[
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<int?>(
-                            initialValue: targetAnimalId,
-                            decoration: const InputDecoration(
-                              labelText: 'Assigned Cattle Ear Tag',
-                            ),
-                            items: [
-                              const DropdownMenuItem<int?>(
-                                value: null,
-                                child: Text('Unlinked (Quick Weigh)'),
-                              ),
-                              for (final a in state.animals)
-                                DropdownMenuItem<int?>(
-                                  value: a.id,
-                                  child: Text(
-                                    a.breed != null && a.breed!.isNotEmpty
-                                        ? '${a.tag} (${a.breed})'
-                                        : a.tag,
-                                  ),
-                                ),
-                            ],
-                            onChanged: (val) =>
-                                setSheet(() => targetAnimalId = val),
-                          ),
-                        ],
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                foregroundColor: c.red,
-                              ),
-                              onPressed: () async {
-                                final ok = await state.deleteMeasurementRecord(
-                                  rec.id,
-                                );
-                                if (ok && ctx.mounted) {
-                                  Navigator.pop(ctx, true);
-                                }
-                              },
-                              icon: const Icon(CupertinoIcons.trash, size: 16),
-                              label: const Text('Delete'),
-                            ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Cancel'),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton(
-                              onPressed: () async {
-                                double? scaleKg;
-                                final rawScale = scaleCtrl.text.trim();
-                                if (!rec.isManual && rawScale.isNotEmpty) {
-                                  final parsed = double.tryParse(rawScale);
-                                  if (parsed == null || parsed <= 0) return;
-                                  scaleKg = unit.toKg(parsed);
-                                }
-                                final payload = <String, dynamic>{
-                                  'notes': noteCtrl.text.trim().isEmpty
-                                      ? null
-                                      : noteCtrl.text.trim(),
-                                  'animal_id': targetAnimalId,
-                                  if (!rec.isManual) 'actual_kg': scaleKg,
-                                };
-                                final updated = await state
-                                    .updateMeasurementRecord(
-                                      measurementId: rec.id,
-                                      payload: payload,
-                                    );
-                                if (updated != null && ctx.mounted) {
-                                  Navigator.pop(ctx, true);
-                                }
-                              },
-                              child: const Text('Save'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (changed == true && mounted) {
+    if (changed != null && mounted) {
       await _load();
     }
   }
@@ -902,12 +629,12 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     final records = animal?.measurements ?? const [];
     final chronologicalRecords = records.reversed.toList();
     final chronological = chronologicalRecords
-        .map((m) => unit.fromKg(m.predictedKg))
+        .map((m) => unit.fromKg(m.effectiveKg))
         .toList();
     final scaleOverlay = chronologicalRecords
         .map(
           (m) => (!m.isManual && m.actualKg != null)
-              ? unit.fromKg(m.actualKg!)
+              ? unit.fromKg(m.predictedKg)
               : null,
         )
         .toList();
@@ -952,11 +679,19 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
         title: Text(animal?.tag ?? widget.initialTag),
         actions: [
           if (animal != null)
-            IconButton(
-              tooltip: 'Edit Profile',
+            TextButton.icon(
               onPressed: _editProfile,
-              icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 19),
+              icon: Icon(CupertinoIcons.pencil, size: 16, color: c.accent),
+              label: Text(
+                'Edit Profile',
+                style: TextStyle(
+                  color: c.accent,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
+          const SizedBox(width: 6),
         ],
       ),
       body: AuroraBackground(
@@ -988,26 +723,18 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                   runSpacing: 8,
                                   children: [
                                     HigButton(
-                                      label: 'Edit',
-                                      icon: CupertinoIcons.pencil,
-                                      secondary: true,
-                                      expand: false,
-                                      height: isMobile ? 40 : 46,
-                                      onPressed: _editProfile,
-                                    ),
-                                    HigButton(
-                                      label: 'Log Scale',
+                                      label: '+ Log Real Weight',
                                       icon: CupertinoIcons.plus_circle,
                                       secondary: true,
                                       expand: false,
-                                      height: isMobile ? 40 : 46,
+                                      height: isMobile ? 42 : 46,
                                       onPressed: _showLogManualWeightDialog,
                                     ),
                                     HigButton(
-                                      label: 'Weigh Photo',
+                                      label: 'Weigh With Photo',
                                       icon: CupertinoIcons.viewfinder,
                                       expand: false,
-                                      height: isMobile ? 40 : 46,
+                                      height: isMobile ? 42 : 46,
                                       onPressed: widget.onWeighAnimal,
                                     ),
                                   ],
@@ -1098,21 +825,33 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                   );
 
                                   final adgDec = unit.decimals + 1;
+                                  final perCheckConv =
+                                      animal?.avgGainPerCheckupKg != null
+                                      ? unit.fromKg(
+                                          animal!.avgGainPerCheckupKg!,
+                                        )
+                                      : null;
                                   final c3 = HigStatCard(
                                     icon: CupertinoIcons.arrow_up_right_circle,
                                     tint: c.cyan,
-                                    label: 'Daily Gain (ADG)',
+                                    label: adgConverted != null
+                                        ? 'Daily Gain (ADG)'
+                                        : 'Avg Change / Checkup',
                                     value: adgConverted != null
                                         ? '${adgConverted >= 0 ? '+' : ''}${adgConverted.toStringAsFixed(adgDec)}'
-                                        : '—',
+                                        : (perCheckConv != null
+                                              ? '${perCheckConv >= 0 ? '+' : ''}${perCheckConv.toStringAsFixed(unit.decimals)}'
+                                              : '—'),
                                     unit: adgConverted != null
                                         ? '${unit.symbol}/d'
-                                        : null,
+                                        : (perCheckConv != null
+                                              ? unit.symbol
+                                              : null),
                                     caption: adgConverted != null
-                                        ? 'Average daily rate'
+                                        ? 'Average daily growth rate'
                                         : (records.length >= 2
-                                              ? 'Same-day weighings'
-                                              : 'Log across 2+ days'),
+                                              ? 'Log on 2+ days for daily rate'
+                                              : 'Log 2+ weights to track gain'),
                                   );
 
                                   final c4 = HigStatCard(
@@ -1234,7 +973,7 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                         onPressed: widget.onWeighAnimal,
                                       ),
                                       HigButton(
-                                        label: 'Log Scale Weight',
+                                        label: '+ Log Real Weight',
                                         icon: CupertinoIcons.plus_circle,
                                         secondary: true,
                                         expand: false,
@@ -1247,40 +986,46 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                 HigSection(
                                   header: 'Weighing History (${records.length})',
                                   footer:
-                                      'Tap any record to view the photo, log a physical scale checkup, add notes, or manage the entry.',
+                                      'Tap any row to log a real physical weight, fix a weight/date, view the photo, or add notes.',
                                   children: List.generate(records.length, (i) {
                                     final r = records[i];
                                     final older = (i + 1 < records.length)
                                         ? records[i + 1]
                                         : null;
                                     final stepDiffKg = older != null
-                                        ? (r.predictedKg - older.predictedKg)
+                                        ? (r.effectiveKg - older.effectiveKg)
                                         : null;
                                     final scaleErrKg =
                                         (!r.isManual && r.actualKg != null)
                                         ? (r.predictedKg - r.actualKg!).abs()
                                         : null;
+                                    final needsRealWeight =
+                                        !r.isManual && r.actualKg == null;
 
                                     final details = <String>[
                                       _fmtDate(r.createdAt),
                                       r.isManual
-                                          ? 'Manual scale log'
+                                          ? 'Real weight logged'
                                           : 'Photo · ${r.stickerCm.toStringAsFixed(1)} cm sticker',
                                       if (!r.isManual && r.actualKg != null)
-                                        'Scale ${unit.formatKg(r.actualKg!)} (±${unit.formatKg(scaleErrKg!)})',
+                                        'AI ${unit.formatKg(r.predictedKg)} (±${unit.formatKg(scaleErrKg!)} diff)',
                                       if (r.notes != null &&
                                           r.notes!.isNotEmpty)
                                         r.notes!,
                                     ];
 
                                     return HigRow(
-                                      icon: r.isManual
+                                      icon: r.isManual || r.actualKg != null
                                           ? CupertinoIcons.checkmark_seal_fill
                                           : CupertinoIcons.camera_viewfinder,
-                                      iconTint: r.isManual
+                                      iconTint: r.isManual || r.actualKg != null
                                           ? c.amber
                                           : c.indigo,
-                                      title: unit.formatKg(r.predictedKg),
+                                      title: r.isManual
+                                          ? '${unit.formatKg(r.effectiveKg)} (Real)'
+                                          : (r.actualKg != null
+                                                ? '${unit.formatKg(r.actualKg!)} (Real)'
+                                                : '${unit.formatKg(r.predictedKg)} (Photo est.)'),
                                       subtitle: details.join('  •  '),
                                       trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -1292,10 +1037,30 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                                             ),
                                             const SizedBox(width: 8),
                                           ],
-                                          Icon(
-                                            CupertinoIcons.ellipsis_circle,
-                                            size: 18,
-                                            color: c.accent,
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: needsRealWeight
+                                                  ? c.accentSubtle
+                                                  : c.surfaceWell,
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                            child: Text(
+                                              needsRealWeight
+                                                  ? '+ Real Weight'
+                                                  : 'Edit',
+                                              style: TextStyle(
+                                                color: needsRealWeight
+                                                    ? c.accent
+                                                    : c.secondaryLabel,
+                                                fontSize: 12.2,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
                                           ),
                                         ],
                                       ),
