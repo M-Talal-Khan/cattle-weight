@@ -390,10 +390,10 @@ class LandingScreen extends StatelessWidget {
 
   Widget _buildHeroSliderCard(HigColors c) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: c.cardShadow,
       ),
       child: Column(

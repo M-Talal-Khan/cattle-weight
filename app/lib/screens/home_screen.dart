@@ -429,10 +429,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FadeSlideIn(
-                    child: HigPageHeader(
-                      eyebrow: 'Herd Management',
-                      title: 'My Herd',
+                  HigPageHeader(
+                    title: 'My Herd',
                       subtitle: state.currentUser != null
                           ? 'Welcome, ${state.currentUser!.fullName} — track cattle growth, daily weight gain, and market targets in ${unit.fullName.toLowerCase()}.'
                           : 'Track cattle profiles, growth trends, and photo weighings.',
@@ -458,12 +456,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                  ),
 
-                  // 7-col Animal Growth Spotlight + 5-col 2x2 Herd Management Stats
-                  FadeSlideIn(
-                    delayMs: 60,
-                    child: LayoutBuilder(
+                  LayoutBuilder(
                       builder: (ctx, constraints) {
                         final wide = constraints.maxWidth >= 860;
                         final chartTile = _buildSpotlightChartTile(
@@ -587,7 +581,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                     ),
-                  ),
                   const SizedBox(height: 26),
 
                   // Herd Toolbar: + Add Animal & Export CSV cleanly grouped with list controls
@@ -715,7 +708,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     delayMs: 120,
                     child: state.animals.isEmpty
                         ? BentoTile(
-                            eyebrow: 'Welcome to KiloMoo',
                             title: 'Start Tracking Your Herd',
                             subtitle:
                                 'Create ear-tag profiles to monitor weight gain, daily growth rate, and market targets — or jump straight into Weigh Cattle to measure photos right away.',
@@ -957,7 +949,6 @@ class _HomeScreenState extends State<HomeScreen> {
           .map((m) => unit.fromKg(m.effectiveKg))
           .toList();
       return BentoTile(
-        eyebrow: 'Recent Weighings',
         title: 'Quick Weigh Snapshot (${unit.symbol})',
         subtitle:
             'Add an animal ear tag to track individual cattle weight gain curves.',
@@ -1000,7 +991,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : '${spotlight.measurementCount} weighing${spotlight.measurementCount == 1 ? '' : 's'}';
 
     return BentoTile(
-      eyebrow: 'Animal Growth Spotlight',
       title: '${spotlight.tag} Growth (${unit.symbol})',
       subtitle: [
         if (spotlight.category != null && spotlight.category!.isNotEmpty)

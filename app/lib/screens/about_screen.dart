@@ -497,19 +497,18 @@ class AboutScreen extends StatelessWidget {
     if (!isPublic) return body;
 
     return Scaffold(
-      body: AuroraBackground(
-        child: Column(
-          children: [
-            PublicTopBar(
-              activeTab: 'about',
-              onOverview: state.openLanding,
-              onAbout: () {},
-              onSignIn: () => state.openAuth(register: false),
-              onGetStarted: () => state.openAuth(register: true),
-            ),
-            Expanded(child: body),
-          ],
-        ),
+      backgroundColor: c.canvas,
+      body: Column(
+        children: [
+          PublicTopBar(
+            activeTab: 'about',
+            onOverview: state.openLanding,
+            onAbout: () {},
+            onSignIn: () => state.openAuth(register: false),
+            onGetStarted: () => state.openAuth(register: true),
+          ),
+          Expanded(child: body),
+        ],
       ),
     );
   }

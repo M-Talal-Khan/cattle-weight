@@ -177,7 +177,7 @@ Future<ManualStickerCoords?> showManualStickerCircleDialog(
               vertical: isNarrow ? 14 : 24,
             ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),

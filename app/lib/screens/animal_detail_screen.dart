@@ -45,7 +45,7 @@ Future<Animal?> showAnimalProfileFormDialog(
           return AlertDialog(
             backgroundColor: c.cardSolid,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(16),
             ),
             title: Text(
               existing == null ? 'Add Cattle Profile' : 'Edit ${existing.tag}',
@@ -656,15 +656,10 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     final horizontalPad = isMobile ? 16.0 : 26.0;
 
-    final eyebrowParts = <String>[
-      if (animal?.category != null && animal!.category!.isNotEmpty)
-        animal.category!
-      else
-        'Animal Profile',
-      if (animal != null) animal.status.label,
-    ];
-
     final subtitleParts = <String>[
+      if (animal?.category != null && animal!.category!.isNotEmpty)
+        animal.category!,
+      if (animal != null) animal.status.label,
       if (animal?.breed != null && animal!.breed!.isNotEmpty)
         'Breed: ${animal.breed}',
       if (records.isNotEmpty)
@@ -674,6 +669,7 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     ];
 
     return Scaffold(
+      backgroundColor: c.canvas,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(animal?.tag ?? widget.initialTag),
@@ -694,8 +690,7 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      body: AuroraBackground(
-        child: SafeArea(
+      body: SafeArea(
           child: _loading
               ? const Center(child: CupertinoActivityIndicator(radius: 14))
               : RefreshIndicator(
@@ -715,9 +710,8 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               HigPageHeader(
-                                eyebrow: eyebrowParts.join('  ·  '),
                                 title: animal?.tag ?? widget.initialTag,
-                                subtitle: subtitleParts.join('  •  '),
+                                subtitle: subtitleParts.join('  ·  '),
                                 trailing: Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
@@ -958,7 +952,6 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                               const SizedBox(height: 24),
                               if (records.isEmpty)
                                 BentoTile(
-                                  eyebrow: 'Start Weight Tracking',
                                   title: 'No Weighings Logged Yet',
                                   subtitle:
                                       'Snap a side-view photo with your yellow reference sticker, or log a starting purchase/scale weight to track daily gain.',
@@ -1076,7 +1069,6 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                   ),
                 ),
         ),
-      ),
     );
   }
 }

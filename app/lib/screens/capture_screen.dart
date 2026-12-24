@@ -760,7 +760,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
               children: [
                 // 1. Compact Header
                 HigPageHeader(
-                  eyebrow: 'Photo Scale',
                   title: 'Weigh Cattle',
                   subtitle:
                       'Add one or several photos — confirm each yellow sticker and manage your weighing queue in one place.',
@@ -941,9 +940,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
                           Expanded(
                             flex: 7,
                             child: BentoTile(
-                              eyebrow: _stageEyebrow(state, activeItem),
                               title: _stageTitle(unit, activeItem),
-                              subtitle: _stageSubtitle(unit, activeItem),
+                              subtitle:
+                                  '${_stageEyebrow(state, activeItem)} — ${_stageSubtitle(unit, activeItem)}',
                               child: _buildItemDetailBody(
                                 context,
                                 c,
@@ -982,7 +981,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
     return BentoTile(
       padding: const EdgeInsets.all(16),
-      eyebrow: 'Live Weighing Queue',
       title: 'Animals in Queue (${orderedItems.length})',
       subtitle: inlineAccordion
           ? (hasReorderableItems

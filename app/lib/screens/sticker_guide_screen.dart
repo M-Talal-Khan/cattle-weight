@@ -268,13 +268,10 @@ class _StickerGuideScreenState extends State<StickerGuideScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const FadeSlideIn(
-                  child: HigPageHeader(
-                    eyebrow: 'Field Weighing Handbook',
-                    title: 'Reference Sticker & Photo Guide',
-                    subtitle:
-                        'Complete field handbook for contactless yellow-sticker photography, bent-sticker alignment, and chest tape-measure weighing.',
-                  ),
+                const HigPageHeader(
+                  title: 'Reference Sticker & Photo Guide',
+                  subtitle:
+                      'Complete field handbook for contactless yellow-sticker photography, bent-sticker alignment, and chest tape-measure weighing.',
                 ),
 
                 // Top Method Switcher: Photo Sticker Guide vs Tape Measure Guide
@@ -644,7 +641,6 @@ class _StickerGuideScreenState extends State<StickerGuideScreen> {
       FadeSlideIn(
         delayMs: 40,
         child: BentoTile(
-          eyebrow: 'Schaeffer\'s Livestock Tape Method',
           title: 'How to Weigh Cattle With an Ordinary Measuring Tape',
           subtitle:
               'When you want a physical hands-on weight check without an expensive walk-on cattle scale, two simple tape measurements estimate live weight within roughly ±5–8%.',
@@ -740,7 +736,6 @@ class _StickerGuideScreenState extends State<StickerGuideScreen> {
       FadeSlideIn(
         delayMs: 80,
         child: BentoTile(
-          eyebrow: 'Interactive Calculator',
           title: 'Calculate & Save Tape Weight (${unit.symbol})',
           subtitle:
               'Enter your tape readings in centimeters or inches — KiloMoo computes Schaeffer\'s formula automatically and lets you save it directly to an animal profile.',

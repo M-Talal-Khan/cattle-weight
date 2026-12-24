@@ -466,13 +466,12 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
     );
 
     return Scaffold(
-      body: AuroraBackground(
-        child: Column(
-          children: [
-            topResearchBar,
-            Expanded(child: contentColumn),
-          ],
-        ),
+      backgroundColor: c.canvas,
+      body: Column(
+        children: [
+          topResearchBar,
+          Expanded(child: contentColumn),
+        ],
       ),
     );
   }
@@ -486,8 +485,7 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HigPageHeader(
-            eyebrow: 'Project Overview & Research Monograph',
-            title: 'About KiloMoo',
+            title: 'Technical & Research Monograph',
             subtitle:
                 'How KiloMoo estimates live cattle weight from a single side photograph using reference-sticker calibration, body landmarks, and 3D depth modeling.',
             trailing: widget.isPublic
@@ -520,13 +518,13 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                     ),
                     const SizedBox(height: 22),
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: const [
-                        MonoTag(text: 'SINGLE SIDE-VIEW PHOTO'),
-                        MonoTag(text: '20 CM METRIC CALIBRATION'),
-                        MonoTag(text: 'INTERPRETABLE BIOMETRY'),
-                        MonoTag(text: 'OFFLINE-READY BACKEND'),
+                        MonoTag(text: 'Single side-view photo'),
+                        MonoTag(text: '20 cm metric calibration'),
+                        MonoTag(text: 'Interpretable biometry'),
+                        MonoTag(text: 'Offline-ready backend'),
                       ],
                     ),
                   ],
@@ -1494,52 +1492,49 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
           builder: (ctx, cns) {
             final wide = cns.maxWidth >= 840;
             const visionTile = BentoTile(
-              monoIndex: 'Computer Vision & ML',
               title: 'DIP, Neural Perception & Statistical Learning',
               child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  MonoTag(text: 'PYTHON 3.11+'),
-                  MonoTag(text: 'OPENCV (CV2)'),
-                  MonoTag(text: 'NUMPY & SCIPY'),
-                  MonoTag(text: 'PYTORCH'),
-                  MonoTag(text: 'YOLOV8-SEG & POSE'),
-                  MonoTag(text: 'APPLE DEPTH PRO'),
-                  MonoTag(text: 'SCIKIT-LEARN (NMI + LASSO)'),
+                  MonoTag(text: 'Python 3.11+'),
+                  MonoTag(text: 'OpenCV (cv2)'),
+                  MonoTag(text: 'NumPy & SciPy'),
+                  MonoTag(text: 'PyTorch'),
+                  MonoTag(text: 'YOLOv8-seg & Pose'),
+                  MonoTag(text: 'Apple Depth Pro'),
+                  MonoTag(text: 'scikit-learn (NMI + LASSO)'),
                 ],
               ),
             );
 
             const serviceTile = BentoTile(
-              monoIndex: 'API & Persistence',
               title: 'Asynchronous Backend & Herd Store',
               child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  MonoTag(text: 'FASTAPI (/API/V1)'),
-                  MonoTag(text: 'SQLMODEL ORM'),
-                  MonoTag(text: 'POSTGRESQL 16 / SQLITE'),
-                  MonoTag(text: 'BCRYPT + PYJWT'),
-                  MonoTag(text: 'PYTEST (32 TESTS)'),
+                  MonoTag(text: 'FastAPI (/api/v1)'),
+                  MonoTag(text: 'SQLModel ORM'),
+                  MonoTag(text: 'PostgreSQL 16 / SQLite'),
+                  MonoTag(text: 'bcrypt + PyJWT'),
+                  MonoTag(text: 'Pytest (41 tests)'),
                 ],
               ),
             );
 
             const clientTile = BentoTile(
-              monoIndex: 'Client Interface',
               title: 'Unified Flutter Web & Mobile Studio',
               child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  MonoTag(text: 'FLUTTER 3 (WEB & ANDROID)'),
-                  MonoTag(text: 'PROVIDER STATE ENGINE'),
-                  MonoTag(text: 'BOUNDED FIFO QUEUE'),
-                  MonoTag(text: 'CUSTOMPAINTER TELEMETRY'),
-                  MonoTag(text: 'DIO MULTIPART CLIENT'),
-                  MonoTag(text: 'INTER + JETBRAINS MONO'),
+                  MonoTag(text: 'Flutter 3 (Web & Android)'),
+                  MonoTag(text: 'Provider state management'),
+                  MonoTag(text: 'Bounded FIFO queue'),
+                  MonoTag(text: 'CustomPainter charts'),
+                  MonoTag(text: 'HTTP multipart client'),
+                  MonoTag(text: 'Inter + JetBrains Mono'),
                 ],
               ),
             );
@@ -1600,8 +1595,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
             final wide = cns.maxWidth >= 820;
 
             final developerCard = BentoTile(
-              accentTopRule: true,
-              monoIndex: 'SYSTEM DEVELOPER',
               title: 'Muhammad Talal Khan',
               subtitle:
                   'Designed and engineered the complete KiloMoo platform: classical DIP reference-sticker calibration, YOLOv8 segmentation & 9-keypoint pose pipelines, Apple Depth Pro 3D point-cloud integration, FastAPI backend, and cross-platform Flutter application.',
@@ -1613,7 +1606,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                 decoration: BoxDecoration(
                   color: c.surfaceWell,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: c.separator),
                 ),
                 child: Row(
                   children: [
@@ -1626,9 +1618,10 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
                     Expanded(
                       child: Text(
                         'Digital Image Processing & Computer Vision Engineering Project',
-                        style: HigTypography.mono(
+                        style: TextStyle(
                           color: c.secondaryLabel,
-                          fontSize: 12,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
@@ -1639,7 +1632,6 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
 
             final creditsCard = BentoTile(
               recessed: true,
-              monoIndex: 'DATASET & LITERATURE CREDITS',
               title: 'External Data & Methodological Sources',
               subtitle:
                   'Trained and evaluated on the open-access BMGF-LivestockWeight-CV dataset published by Acme AI Ltd. (CC BY 4.0), building on the 2D/3D biometric framework of Botazzo Rozendo et al. (2025).',
@@ -1903,25 +1895,15 @@ class _SectionHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          code,
-          style: TextStyle(
-            color: c.accent,
-            fontSize: 13.2,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
-          ),
-        ),
-        const SizedBox(height: 8),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
           child: Text(
             title,
             style: TextStyle(
               color: c.label,
-              fontSize: isMobile ? 24 : 31,
+              fontSize: isMobile ? 24 : 30,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.8,
+              letterSpacing: -0.7,
               height: 1.2,
             ),
           ),

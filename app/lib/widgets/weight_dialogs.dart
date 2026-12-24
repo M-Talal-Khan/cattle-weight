@@ -616,7 +616,7 @@ Future<MeasurementRecord?> showLogRealWeightDialog(
           return AlertDialog(
             backgroundColor: c.cardSolid,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(16),
             ),
             title: Row(
               children: [

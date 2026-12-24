@@ -104,13 +104,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const FadeSlideIn(
-                  child: HigPageHeader(
-                    eyebrow: 'Preferences',
-                    title: 'Settings',
-                    subtitle:
-                        'Choose your preferred livestock weight unit, appearance theme, default sticker size, and server address.',
-                  ),
+                const HigPageHeader(
+                  title: 'Settings',
+                  subtitle:
+                      'Choose your preferred livestock weight unit, appearance theme, default sticker size, and server address.',
                 ),
 
                 // Top 4 Summary Cards

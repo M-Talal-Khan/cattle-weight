@@ -40,8 +40,8 @@ class CattleWeightApp extends StatelessWidget {
       theme: AppleHigTheme.light(),
       darkTheme: AppleHigTheme.dark(),
       themeMode: state.themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 350),
-      themeAnimationCurve: Curves.easeInOutCubic,
+      themeAnimationDuration: HigMotion.panel,
+      themeAnimationCurve: HigMotion.easeOut,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
@@ -154,9 +154,9 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
+            duration: HigMotion.quick,
+            switchInCurve: HigMotion.easeOut,
+            switchOutCurve: HigMotion.easeOut,
             child: pages[_tabIndex],
           ),
         ),
@@ -173,8 +173,8 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
           final collapsed = isTablet ? true : _sidebarCollapsed;
           final railWidth = collapsed ? 76.0 : 256.0;
           return Scaffold(
-            body: AuroraBackground(
-              child: Row(
+            backgroundColor: c.canvas,
+            body: Row(
                 children: [
                   ClipRect(
                     child: BackdropFilter(
@@ -467,12 +467,12 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
               Expanded(child: pageSwitcher),
             ],
           ),
-        ),
       );
     }
 
     return Scaffold(
-      body: AuroraBackground(child: SafeArea(child: pageSwitcher)),
+      backgroundColor: c.canvas,
+      body: SafeArea(child: pageSwitcher),
       bottomNavigationBar: ClipRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),

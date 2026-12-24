@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 const _opticalBlue = Color(0xFF2563EB);
@@ -200,8 +201,8 @@ class _Handle extends StatelessWidget {
     child: const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.chevron_left_rounded, size: 19, color: _opticalBlue),
-        Icon(Icons.chevron_right_rounded, size: 19, color: _opticalBlue),
+        Icon(CupertinoIcons.chevron_left, size: 15, color: _opticalBlue),
+        Icon(CupertinoIcons.chevron_right, size: 15, color: _opticalBlue),
       ],
     ),
   );

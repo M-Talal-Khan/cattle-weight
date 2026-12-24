@@ -299,8 +299,8 @@ class FadeSlideIn extends StatelessWidget {
     }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: (280 + (delayMs ~/ 2)).clamp(240, 420)),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: (190 + (delayMs ~/ 3)).clamp(170, 260)),
+      curve: HigMotion.easeOut,
       builder: (context, value, child) {
         return Opacity(
           opacity: value,
@@ -403,20 +403,6 @@ class HigPageHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (eyebrow != null) ...[
-                  Text(
-                    eyebrow!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.accent,
-                      fontSize: 13.2,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
                 Text(
                   title,
                   style: TextStyle(
@@ -505,11 +491,11 @@ class HigSection extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             color: c.card,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: c.cardShadow,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: items,
@@ -672,12 +658,12 @@ class _HigStatCardState extends State<HigStatCard> {
               ),
               padding: isMobile
                   ? const EdgeInsets.fromLTRB(15, 14, 15, 14)
-                  : const EdgeInsets.all(22),
+                  : const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: _hovered && widget.onTap != null
                     ? c.cardElevated
                     : c.card,
-                borderRadius: BorderRadius.circular(isMobile ? 17 : 20),
+                borderRadius: BorderRadius.circular(16),
                 boxShadow: c.cardShadow,
               ),
               child: Column(
@@ -725,8 +711,8 @@ class _HigStatCardState extends State<HigStatCard> {
                                     begin: 0,
                                     end: widget.numericValue!,
                                   ),
-                                  duration: const Duration(milliseconds: 620),
-                                  curve: Curves.easeOutCubic,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: HigMotion.easeOut,
                                   builder: (_, val, _) => Text(
                                     val.toStringAsFixed(widget.decimals),
                                     maxLines: 1,
@@ -893,27 +879,18 @@ class _HigButtonState extends State<HigButton> {
           onTap: widget.onPressed,
           child: AnimatedScale(
             scale: scale,
-            duration: const Duration(milliseconds: 100),
-            curve: Curves.easeOutCubic,
+            duration: HigMotion.press,
+            curve: HigMotion.easeOut,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
+              duration: HigMotion.quick,
+              curve: HigMotion.easeOut,
               height: widget.height,
               width: widget.expand ? double.infinity : null,
               padding: const EdgeInsets.symmetric(horizontal: 18),
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(12),
                 border: border,
-                boxShadow: (widget.secondary && !c.isDark && !disabled)
-                    ? const [
-                        BoxShadow(
-                          color: Color(0x0A0F172A),
-                          blurRadius: 8,
-                          offset: Offset(0, 2),
-                        ),
-                      ]
-                    : null,
               ),
               child: Row(
                 mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -1450,7 +1427,6 @@ class _BentoTileState extends State<BentoTile> {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final effectiveEyebrow = widget.eyebrow ?? widget.monoIndex;
     final isNarrow = MediaQuery.sizeOf(context).width < 600;
     final effectivePadding =
         (isNarrow && widget.padding == const EdgeInsets.all(30))
@@ -1466,8 +1442,8 @@ class _BentoTileState extends State<BentoTile> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 170),
-          curve: Curves.easeOut,
+          duration: HigMotion.quick,
+          curve: HigMotion.easeOut,
           transform: Matrix4.translationValues(
             0,
             (_hovered && widget.onTap != null) ? -2 : 0,
@@ -1478,41 +1454,27 @@ class _BentoTileState extends State<BentoTile> {
             color: widget.recessed
                 ? c.surfaceWell
                 : (_hovered && widget.onTap != null ? c.cardElevated : c.card),
-            borderRadius: BorderRadius.circular(isNarrow ? 18 : 22),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: widget.recessed ? null : c.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (effectiveEyebrow != null ||
-                  widget.title != null ||
-                  widget.trailing != null) ...[
+              if (widget.title != null || widget.trailing != null) ...[
                 Builder(
                   builder: (context) {
                     final headerColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (effectiveEyebrow != null) ...[
-                          Text(
-                            effectiveEyebrow,
-                            style: TextStyle(
-                              color: c.accent,
-                              fontSize: isNarrow ? 12.6 : 13.2,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.1,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                        ],
                         if (widget.title != null)
                           Text(
                             widget.title!,
                             style: TextStyle(
                               color: c.label,
-                              fontSize: isNarrow ? 19.5 : 22,
+                              fontSize: isNarrow ? 19.5 : 21.5,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.5,
+                              letterSpacing: -0.45,
                               height: 1.24,
                             ),
                           ),
@@ -1582,7 +1544,7 @@ class CreditsModal {
         return Dialog(
           backgroundColor: c.cardSolid,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),

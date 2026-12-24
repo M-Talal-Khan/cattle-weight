@@ -2,6 +2,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Shared motion tokens following crisp exponential ease-out curves
+/// (never ease-in for UI controls; keep routine transitions under 250ms).
+class HigMotion {
+  static const Curve easeOut = Cubic(0.23, 1, 0.32, 1);
+  static const Curve easeInOut = Cubic(0.77, 0, 0.175, 1);
+  static const Duration press = Duration(milliseconds: 100);
+  static const Duration quick = Duration(milliseconds: 150);
+  static const Duration panel = Duration(milliseconds: 200);
+}
+
 /// KiloMoo Clean Editorial Light & Warm-Charcoal Dark Design System.
 /// Uses pure tonal surface elevation and soft natural shadows instead of
 /// boxy wireframe borders or glowing AI-dashboard gradients.
@@ -262,7 +272,7 @@ class AppleHigTheme {
         backgroundColor: c.cardSolid,
         elevation: 12,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

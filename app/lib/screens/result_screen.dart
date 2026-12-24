@@ -128,10 +128,10 @@ class _ResultScreenState extends State<ResultScreen> {
     final horizontalPad = isMobile ? 16.0 : 26.0;
 
     return Scaffold(
+      backgroundColor: c.canvas,
       extendBodyBehindAppBar: true,
       appBar: AppBar(title: const Text('Weight Result')),
-      body: AuroraBackground(
-        child: SafeArea(
+      body: SafeArea(
           child: ListView(
             padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 56),
             children: [
@@ -164,8 +164,8 @@ class _ResultScreenState extends State<ResultScreen> {
                                   fit: BoxFit.scaleDown,
                                   child: TweenAnimationBuilder<double>(
                                     tween: Tween(begin: 0, end: convertedWeight),
-                                    duration: const Duration(milliseconds: 850),
-                                    curve: Curves.easeOutCubic,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: HigMotion.easeOut,
                                     builder: (_, val, _) => RichText(
                                       text: TextSpan(
                                         children: [
@@ -455,7 +455,6 @@ class _ResultScreenState extends State<ResultScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -519,8 +518,8 @@ class _LatencyBarRow extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: fraction.clamp(0.03, 1.0)),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 280),
+              curve: HigMotion.easeOut,
               builder: (_, val, _) => FractionallySizedBox(
                 widthFactor: val,
                 child: Container(color: c.accent),
