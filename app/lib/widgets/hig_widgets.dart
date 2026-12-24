@@ -950,17 +950,27 @@ class _ReqDot extends StatelessWidget {
   }
 }
 
-/// Smooth animated cubic Bezier spline graph.
+/// Smooth animated cubic Bezier spline graph with optional target line & scale checkup markers.
 class AnimatedWeightSplineChart extends StatelessWidget {
   const AnimatedWeightSplineChart({
     super.key,
     required this.values,
     this.labels = const [],
+    this.secondaryValues = const [],
+    this.targetValue,
+    this.startLabel,
+    this.endLabel,
+    this.emptyMessage = 'No weight measurements recorded yet.',
     this.height = 175,
   });
 
   final List<double> values;
   final List<String> labels;
+  final List<double?> secondaryValues;
+  final double? targetValue;
+  final String? startLabel;
+  final String? endLabel;
+  final String emptyMessage;
   final double height;
 
   @override
@@ -971,8 +981,9 @@ class AnimatedWeightSplineChart extends StatelessWidget {
         height: height,
         child: Center(
           child: Text(
-            'No weight measurements recorded yet.',
-            style: TextStyle(color: c.tertiaryLabel, fontSize: 14.5),
+            emptyMessage,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.tertiaryLabel, fontSize: 14.2),
           ),
         ),
       );
@@ -989,6 +1000,10 @@ class AnimatedWeightSplineChart extends StatelessWidget {
           child: CustomPaint(
             painter: _SplineChartPainter(
               values: values,
+              secondaryValues: secondaryValues,
+              targetValue: targetValue,
+              startLabel: startLabel,
+              endLabel: endLabel,
               progress: progress,
               colors: c,
             ),
@@ -1002,26 +1017,42 @@ class AnimatedWeightSplineChart extends StatelessWidget {
 class _SplineChartPainter extends CustomPainter {
   _SplineChartPainter({
     required this.values,
+    required this.secondaryValues,
+    required this.targetValue,
+    required this.startLabel,
+    required this.endLabel,
     required this.progress,
     required this.colors,
   });
 
   final List<double> values;
+  final List<double?> secondaryValues;
+  final double? targetValue;
+  final String? startLabel;
+  final String? endLabel;
   final double progress;
   final HigColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padL = 46.0;
+    final hasXAxisLabels =
+        (startLabel != null && startLabel!.isNotEmpty) ||
+        (endLabel != null && endLabel!.isNotEmpty);
+    const padL = 48.0;
     const padR = 14.0;
     const padT = 16.0;
-    const padB = 18.0;
+    final padB = hasXAxisLabels ? 26.0 : 18.0;
     final chartW = math.max(10.0, size.width - padL - padR);
     final chartH = math.max(10.0, size.height - padT - padB);
 
-    final minV = values.reduce(math.min);
-    final maxV = values.reduce(math.max);
-    final span = math.max(6.0, (maxV - minV) * 1.25);
+    final allNums = <double>[
+      ...values,
+      ?targetValue,
+      ...secondaryValues.whereType<double>(),
+    ];
+    final minV = allNums.reduce(math.min);
+    final maxV = allNums.reduce(math.max);
+    final span = math.max(6.0, (maxV - minV) * 1.28);
     final baseMin = ((minV + maxV) / 2.0) - span / 2.0;
 
     final gridPaint = Paint()
@@ -1051,6 +1082,40 @@ class _SplineChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(0, y - tp.height / 2));
     }
 
+    // Optional dashed target-weight line
+    if (targetValue != null) {
+      final tFrac = ((targetValue! - baseMin) / span).clamp(0.03, 0.97);
+      final ty = padT + chartH * (1.0 - tFrac);
+      final dashPaint = Paint()
+        ..color = colors.amber.withValues(alpha: 0.78)
+        ..strokeWidth = 1.4;
+      var x = padL;
+      final endX = size.width - padR;
+      while (x < endX) {
+        canvas.drawLine(
+          Offset(x, ty),
+          Offset(math.min(endX, x + 6.0), ty),
+          dashPaint,
+        );
+        x += 10.0;
+      }
+      final targetTp = TextPainter(
+        text: TextSpan(
+          text: 'Target',
+          style: TextStyle(
+            color: colors.amber,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      targetTp.paint(
+        canvas,
+        Offset(endX - targetTp.width, math.max(2.0, ty - targetTp.height - 3)),
+      );
+    }
+
     final pts = <Offset>[];
     for (var i = 0; i < values.length; i++) {
       final fx = values.length == 1 ? 0.5 : i / (values.length - 1);
@@ -1060,51 +1125,105 @@ class _SplineChartPainter extends CustomPainter {
 
     if (pts.length == 1) {
       canvas.drawCircle(pts.first, 5, Paint()..color = colors.accent);
-      return;
+    } else {
+      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+      for (var i = 0; i < pts.length - 1; i++) {
+        final p0 = pts[i];
+        final p1 = pts[i + 1];
+        final midX = (p0.dx + p1.dx) / 2.0;
+        path.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
+      }
+
+      final fillPath = Path.from(path)
+        ..lineTo(pts.last.dx, padT + chartH)
+        ..lineTo(pts.first.dx, padT + chartH)
+        ..close();
+
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colors.accent.withValues(alpha: 0.16 * progress),
+              colors.accent.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH)),
+      );
+
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..color = colors.accent,
+      );
+
+      for (final pt in pts) {
+        canvas.drawCircle(pt, 3.6, Paint()..color = colors.accent);
+      }
     }
 
-    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (var i = 0; i < pts.length - 1; i++) {
-      final p0 = pts[i];
-      final p1 = pts[i + 1];
-      final midX = (p0.dx + p1.dx) / 2.0;
-      path.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
+    // Optional physical scale checkup markers
+    for (var i = 0; i < secondaryValues.length && i < values.length; i++) {
+      final sv = secondaryValues[i];
+      if (sv == null) continue;
+      final fx = values.length == 1 ? 0.5 : i / (values.length - 1);
+      final fy = ((sv - baseMin) / span).clamp(0.05, 0.95) * progress;
+      final sPt = Offset(padL + fx * chartW, padT + chartH * (1.0 - fy));
+      canvas.drawCircle(sPt, 5.0, Paint()..color = colors.cardSolid);
+      canvas.drawCircle(
+        sPt,
+        4.2,
+        Paint()
+          ..color = colors.amber
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0,
+      );
     }
 
-    final fillPath = Path.from(path)
-      ..lineTo(pts.last.dx, padT + chartH)
-      ..lineTo(pts.first.dx, padT + chartH)
-      ..close();
-
-    canvas.drawPath(
-      fillPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            colors.accent.withValues(alpha: 0.16 * progress),
-            colors.accent.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTWH(padL, padT, chartW, chartH)),
-    );
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..color = colors.accent,
-    );
-
-    for (final pt in pts) {
-      canvas.drawCircle(pt, 3.6, Paint()..color = colors.accent);
+    if (hasXAxisLabels) {
+      if (startLabel != null && startLabel!.isNotEmpty) {
+        final sTp = TextPainter(
+          text: TextSpan(
+            text: startLabel!,
+            style: TextStyle(
+              color: colors.tertiaryLabel,
+              fontSize: 10.8,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        sTp.paint(canvas, Offset(padL, padT + chartH + 6));
+      }
+      if (endLabel != null && endLabel!.isNotEmpty) {
+        final eTp = TextPainter(
+          text: TextSpan(
+            text: endLabel!,
+            style: TextStyle(
+              color: colors.tertiaryLabel,
+              fontSize: 10.8,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        eTp.paint(
+          canvas,
+          Offset(size.width - padR - eTp.width, padT + chartH + 6),
+        );
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant _SplineChartPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.values != values;
+      oldDelegate.progress != progress ||
+      oldDelegate.values != values ||
+      oldDelegate.targetValue != targetValue ||
+      oldDelegate.secondaryValues != secondaryValues;
 }
 
 class HigBanner extends StatelessWidget {

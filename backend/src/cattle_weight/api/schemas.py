@@ -129,10 +129,23 @@ class PredictResponse(BaseModel):
     model_version: str
 
 
-class MeasurementUpdate(BaseModel):
-    """Payload for PATCH /api/v1/measurements/{id} to record real scale weight."""
+AnimalStatus = Literal["active", "ready_for_sale", "sold", "archived"]
 
-    actual_kg: float = Field(gt=0.0, le=2500.0)
+
+class MeasurementUpdate(BaseModel):
+    """Payload for PATCH /api/v1/measurements/{id} (scale weight, animal link, or note)."""
+
+    actual_kg: float | None = Field(default=None, gt=0.0, le=2500.0)
+    animal_id: int | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class ManualMeasurementCreate(BaseModel):
+    """Payload for POST /api/v1/animals/{id}/measurements to log a manual scale weight."""
+
+    weight_kg: float = Field(gt=0.0, le=2500.0)
+    notes: str | None = Field(default=None, max_length=1000)
+    recorded_at: datetime | None = None
 
 
 class AnimalCreate(BaseModel):
@@ -140,6 +153,21 @@ class AnimalCreate(BaseModel):
 
     tag: str = Field(min_length=1, max_length=64)
     breed: str | None = Field(default=None, max_length=120)
+    category: str | None = Field(default=None, max_length=64)
+    status: AnimalStatus = "active"
+    target_weight_kg: float | None = Field(default=None, gt=0.0, le=2500.0)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class AnimalUpdate(BaseModel):
+    """Payload for PATCH /api/v1/animals/{id} to update herd management fields."""
+
+    tag: str | None = Field(default=None, min_length=1, max_length=64)
+    breed: str | None = Field(default=None, max_length=120)
+    category: str | None = Field(default=None, max_length=64)
+    status: AnimalStatus | None = None
+    target_weight_kg: float | None = Field(default=None, gt=0.0, le=2500.0)
+    notes: str | None = Field(default=None, max_length=1000)
 
 
 class MeasurementRead(BaseModel):
@@ -154,19 +182,32 @@ class MeasurementRead(BaseModel):
     actual_kg: float | None
     sticker_cm: float
     model_version: str
+    notes: str | None = None
+    is_manual: bool = False
     created_at: datetime
 
 
 class AnimalRead(BaseModel):
-    """Serialized animal summary with latest weight roll-up."""
+    """Serialized animal summary with weight-tracking & growth roll-ups."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     tag: str
-    breed: str | None
+    breed: str | None = None
+    category: str | None = None
+    status: AnimalStatus = "active"
+    target_weight_kg: float | None = None
+    notes: str | None = None
     created_at: datetime
     latest_weight_kg: float | None = None
+    starting_weight_kg: float | None = None
+    previous_weight_kg: float | None = None
+    total_gain_kg: float | None = None
+    recent_change_kg: float | None = None
+    avg_daily_gain_kg: float | None = None
+    days_since_weighed: int | None = None
+    estimated_days_to_target: int | None = None
     measurement_count: int = 0
     latest_measured_at: datetime | None = None
 

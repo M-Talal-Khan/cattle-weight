@@ -298,3 +298,144 @@ def test_cancel_prediction_aborts_and_leaves_no_measurement(client: TestClient) 
     assert client.get("/api/v1/measurements", headers=headers).json() == []
 
 
+def test_herd_management_crud_adg_target_and_quick_weigh_linking(client: TestClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    headers = _register_and_headers(client, email="herd@example.com")
+
+    # 1. Create animal with full herd management fields
+    created_resp = client.post(
+        "/api/v1/animals",
+        json={
+            "tag": "BULL-201",
+            "breed": "Sahiwal",
+            "category": "Bull / Steer",
+            "status": "active",
+            "target_weight_kg": 400.0,
+            "notes": "Pen A - fattening ration",
+        },
+        headers=headers,
+    )
+    assert created_resp.status_code == 201
+    animal = created_resp.json()
+    animal_id = animal["id"]
+    assert animal["category"] == "Bull / Steer"
+    assert animal["target_weight_kg"] == 400.0
+    assert animal["status"] == "active"
+
+    # 2. Log backdated purchase weight (20 days ago at 300 kg) + today's weight (320 kg)
+    now = datetime.now(UTC)
+    twenty_days_ago = (now - timedelta(days=20)).isoformat()
+    m1 = client.post(
+        f"/api/v1/animals/{animal_id}/measurements",
+        json={
+            "weight_kg": 300.0,
+            "notes": "Initial purchase scale weight",
+            "recorded_at": twenty_days_ago,
+        },
+        headers=headers,
+    )
+    assert m1.status_code == 201
+    assert m1.json()["is_manual"] is True
+
+    m2 = client.post(
+        f"/api/v1/animals/{animal_id}/measurements",
+        json={
+            "weight_kg": 320.0,
+            "notes": "20-day checkup",
+            "recorded_at": now.isoformat(),
+        },
+        headers=headers,
+    )
+    assert m2.status_code == 201
+
+    # 3. Verify ADG (+1.0 kg/day), total gain (+20 kg), and target days (~80 days to 400 kg)
+    detail = client.get(f"/api/v1/animals/{animal_id}", headers=headers).json()
+    assert detail["starting_weight_kg"] == 300.0
+    assert detail["latest_weight_kg"] == 320.0
+    assert detail["total_gain_kg"] == 20.0
+    assert detail["recent_change_kg"] == 20.0
+    assert detail["avg_daily_gain_kg"] == pytest.approx(1.0, abs=0.05)
+    assert detail["estimated_days_to_target"] == pytest.approx(80, abs=2)
+
+    # 4. Run an unlinked Quick Weigh, then link it to BULL-201 via PATCH /measurements/{id}
+    quick_pred = client.post(
+        "/api/v1/predict",
+        data={"sticker_diameter_cm": "20.0"},
+        files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+        headers=headers,
+    )
+    assert quick_pred.status_code == 200
+    quick_mid = quick_pred.json()["measurement_id"]
+
+    linked = client.patch(
+        f"/api/v1/measurements/{quick_mid}",
+        json={"animal_id": animal_id, "notes": "Linked from quick weigh"},
+        headers=headers,
+    )
+    assert linked.status_code == 200
+    assert linked.json()["animal_id"] == animal_id
+    assert linked.json()["notes"] == "Linked from quick weigh"
+
+    # Saved photo endpoint serves the uploaded image
+    photo_resp = client.get(f"/api/v1/measurements/{quick_mid}/image", headers=headers)
+    assert photo_resp.status_code == 200
+
+    # Delete the test photo measurement
+    del_m = client.delete(f"/api/v1/measurements/{quick_mid}", headers=headers)
+    assert del_m.status_code == 204
+
+    # 5. Edit animal profile (update status, target, tag)
+    patched_animal = client.patch(
+        f"/api/v1/animals/{animal_id}",
+        json={
+            "tag": "BULL-201A",
+            "status": "ready_for_sale",
+            "target_weight_kg": 320.0,
+        },
+        headers=headers,
+    )
+    assert patched_animal.status_code == 200
+    assert patched_animal.json()["tag"] == "BULL-201A"
+    assert patched_animal.json()["status"] == "ready_for_sale"
+    assert patched_animal.json()["estimated_days_to_target"] == 0
+
+    # 6. Delete animal keeping measurements (detaches animal_id to None)
+    del_a = client.delete(f"/api/v1/animals/{animal_id}", headers=headers)
+    assert del_a.status_code == 204
+    assert client.get(f"/api/v1/animals/{animal_id}", headers=headers).status_code == 404
+    remaining = client.get("/api/v1/measurements", headers=headers).json()
+    assert len(remaining) == 2
+    assert all(r["animal_id"] is None for r in remaining)
+
+
+def test_legacy_db_column_upgrade_idempotent(tmp_path: Path) -> None:
+    from sqlalchemy import inspect, text
+
+    from cattle_weight.api.db import _upgrade_legacy_columns
+
+    legacy_db = tmp_path / "legacy.db"
+    eng = create_engine(f"sqlite:///{legacy_db}")
+    with eng.begin() as conn:
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
+        conn.execute(
+            text("CREATE TABLE animals (id INTEGER PRIMARY KEY, tag VARCHAR(64) NOT NULL)")
+        )
+        conn.execute(
+            text(
+                "CREATE TABLE measurements ("
+                "id INTEGER PRIMARY KEY, predicted_kg FLOAT NOT NULL)"
+            )
+        )
+
+    _upgrade_legacy_columns(eng)
+    # Second call must be a safe no-op
+    _upgrade_legacy_columns(eng)
+
+    insp = inspect(eng)
+    animal_cols = {c["name"] for c in insp.get_columns("animals")}
+    meas_cols = {c["name"] for c in insp.get_columns("measurements")}
+    assert {"user_id", "category", "status", "target_weight_kg", "notes"}.issubset(animal_cols)
+    assert {"user_id", "notes", "is_manual"}.issubset(meas_cols)
+
+

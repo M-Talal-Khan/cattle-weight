@@ -25,17 +25,36 @@ def get_engine(database_url: str | None = None) -> Engine:
 
 
 def _upgrade_legacy_columns(target_engine: Engine) -> None:
-    """Ensure Phase-1 user_id columns exist when upgrading an older local DB volume."""
+    """Idempotently add newer herd-management columns on existing SQLite or Postgres DBs."""
     inspector = inspect(target_engine)
-    for table in ("animals", "measurements"):
+    is_sqlite = target_engine.dialect.name == "sqlite"
+    bool_false_default = "0" if is_sqlite else "FALSE"
+
+    table_upgrades: dict[str, list[tuple[str, str]]] = {
+        "animals": [
+            ("user_id", "INTEGER REFERENCES users(id)"),
+            ("category", "VARCHAR(64)"),
+            ("status", "VARCHAR(32) NOT NULL DEFAULT 'active'"),
+            ("target_weight_kg", "FLOAT"),
+            ("notes", "VARCHAR(1000)"),
+        ],
+        "measurements": [
+            ("user_id", "INTEGER REFERENCES users(id)"),
+            ("notes", "VARCHAR(1000)"),
+            ("is_manual", f"BOOLEAN NOT NULL DEFAULT {bool_false_default}"),
+        ],
+    }
+
+    for table, specs in table_upgrades.items():
         if not inspector.has_table(table):
             continue
         cols = {col["name"] for col in inspector.get_columns(table)}
-        if "user_id" not in cols:
-            with target_engine.begin() as conn:
-                conn.execute(
-                    text(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)")
-                )
+        missing = [(col_name, ddl) for col_name, ddl in specs if col_name not in cols]
+        if not missing:
+            continue
+        with target_engine.begin() as conn:
+            for col_name, ddl in missing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {ddl}"))
 
 
 def init_db(engine: Engine | None = None) -> None:

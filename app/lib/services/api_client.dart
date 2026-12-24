@@ -210,13 +210,43 @@ class ApiClient {
   Future<MeasurementRecord> updateMeasurementActualWeight({
     required int measurementId,
     required double actualKg,
+  }) {
+    return updateMeasurement(
+      measurementId: measurementId,
+      payload: {'actual_kg': actualKg},
+    );
+  }
+
+  Future<MeasurementRecord> updateMeasurement({
+    required int measurementId,
+    required Map<String, dynamic> payload,
   }) async {
     try {
       final resp = await _dio.patch<Map<String, dynamic>>(
         '/api/v1/measurements/$measurementId',
-        data: {'actual_kg': actualKg},
+        data: payload,
       );
       return MeasurementRecord.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> deleteMeasurement(int measurementId) async {
+    try {
+      await _dio.delete<void>('/api/v1/measurements/$measurementId');
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Uint8List> fetchMeasurementImageBytes(int measurementId) async {
+    try {
+      final resp = await _dio.get<List<int>>(
+        '/api/v1/measurements/$measurementId/image',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(resp.data ?? const []);
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -273,16 +303,80 @@ class ApiClient {
     }
   }
 
-  Future<Animal> createAnimal({required String tag, String? breed}) async {
+  Future<Animal> createAnimal({
+    required String tag,
+    String? breed,
+    String? category,
+    AnimalStatus status = AnimalStatus.active,
+    double? targetWeightKg,
+    String? notes,
+  }) async {
     try {
       final resp = await _dio.post<Map<String, dynamic>>(
         '/api/v1/animals',
         data: {
           'tag': tag,
-          if (breed != null && breed.isNotEmpty) 'breed': breed,
+          if (breed != null && breed.trim().isNotEmpty) 'breed': breed.trim(),
+          if (category != null && category.trim().isNotEmpty)
+            'category': category.trim(),
+          'status': status.apiKey,
+          if (targetWeightKg != null && targetWeightKg > 0)
+            'target_weight_kg': targetWeightKg,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         },
       );
       return Animal.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Animal> updateAnimal({
+    required int animalId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      final resp = await _dio.patch<Map<String, dynamic>>(
+        '/api/v1/animals/$animalId',
+        data: payload,
+      );
+      return Animal.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> deleteAnimal(
+    int animalId, {
+    bool deleteMeasurements = false,
+  }) async {
+    try {
+      await _dio.delete<void>(
+        '/api/v1/animals/$animalId',
+        queryParameters: {'delete_measurements': deleteMeasurements},
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<MeasurementRecord> createManualMeasurement({
+    required int animalId,
+    required double weightKg,
+    String? notes,
+    DateTime? recordedAt,
+  }) async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/animals/$animalId/measurements',
+        data: {
+          'weight_kg': weightKg,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          if (recordedAt != null)
+            'recorded_at': recordedAt.toUtc().toIso8601String(),
+        },
+      );
+      return MeasurementRecord.fromJson(resp.data!);
     } on DioException catch (e) {
       throw _mapError(e);
     }

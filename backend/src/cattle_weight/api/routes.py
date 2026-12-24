@@ -8,6 +8,7 @@ import contextlib
 import math
 import re
 import threading
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -43,9 +44,11 @@ from cattle_weight.api.schemas import (
     AnimalCreate,
     AnimalDetailRead,
     AnimalRead,
+    AnimalUpdate,
     AuthResponse,
     HealthResponse,
     LoginRequest,
+    ManualMeasurementCreate,
     MeasurementRead,
     MeasurementsCm,
     MeasurementUpdate,
@@ -163,16 +166,91 @@ def _save_upload(upload_dir: Path, raw_bytes: bytes, ext: str) -> str:
     return filename
 
 
+def _as_utc(dt: datetime) -> datetime:
+    """Normalize naive UTC datetimes (e.g. from SQLite) to timezone-aware UTC."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _clean_optional_str(val: str | None) -> str | None:
+    if val is None:
+        return None
+    stripped = val.strip()
+    return stripped if stripped else None
+
+
 def _enrich_animal_read(animal: Animal) -> AnimalRead:
-    sorted_m = sorted(animal.measurements, key=lambda m: m.created_at, reverse=True)
+    sorted_m = sorted(
+        animal.measurements,
+        key=lambda m: (_as_utc(m.created_at), m.id or 0),
+        reverse=True,
+    )
+    latest = sorted_m[0] if sorted_m else None
+    oldest = sorted_m[-1] if sorted_m else None
+    previous = sorted_m[1] if len(sorted_m) >= 2 else None
+
+    latest_kg = round(latest.predicted_kg, 2) if latest is not None else None
+    starting_kg = round(oldest.predicted_kg, 2) if oldest is not None else None
+    previous_kg = round(previous.predicted_kg, 2) if previous is not None else None
+    total_gain_kg = (
+        round(latest.predicted_kg - oldest.predicted_kg, 2)
+        if (latest is not None and oldest is not None and len(sorted_m) >= 2)
+        else None
+    )
+    recent_change_kg = (
+        round(latest.predicted_kg - previous.predicted_kg, 2)
+        if (latest is not None and previous is not None)
+        else None
+    )
+
+    adg_kg: float | None = None
+    if latest is not None and oldest is not None and len(sorted_m) >= 2:
+        elapsed_days = (
+            _as_utc(latest.created_at) - _as_utc(oldest.created_at)
+        ).total_seconds() / 86400.0
+        # Require ~1 day span so back-to-back test photos never produce fake daily spikes
+        if elapsed_days >= 0.9:
+            adg_kg = round((latest.predicted_kg - oldest.predicted_kg) / elapsed_days, 3)
+
+    days_since: int | None = None
+    if latest is not None:
+        delta_sec = (datetime.now(UTC) - _as_utc(latest.created_at)).total_seconds()
+        days_since = max(0, int(delta_sec // 86400))
+
+    est_days_to_target: int | None = None
+    if animal.target_weight_kg is not None and latest is not None:
+        if latest.predicted_kg >= animal.target_weight_kg:
+            est_days_to_target = 0
+        elif adg_kg is not None and adg_kg >= 0.05:
+            est_days_to_target = int(
+                math.ceil((animal.target_weight_kg - latest.predicted_kg) / adg_kg)
+            )
+
+    raw_status = animal.status if animal.status in {
+        "active",
+        "ready_for_sale",
+        "sold",
+        "archived",
+    } else "active"
+
     return AnimalRead(
         id=animal.id or 0,
         tag=animal.tag,
         breed=animal.breed,
+        category=animal.category,
+        status=raw_status,  # type: ignore[arg-type]
+        target_weight_kg=animal.target_weight_kg,
+        notes=animal.notes,
         created_at=animal.created_at,
-        latest_weight_kg=sorted_m[0].predicted_kg if sorted_m else None,
+        latest_weight_kg=latest_kg,
+        starting_weight_kg=starting_kg,
+        previous_weight_kg=previous_kg,
+        total_gain_kg=total_gain_kg,
+        recent_change_kg=recent_change_kg,
+        avg_daily_gain_kg=adg_kg,
+        days_since_weighed=days_since,
+        estimated_days_to_target=est_days_to_target,
         measurement_count=len(sorted_m),
-        latest_measured_at=sorted_m[0].created_at if sorted_m else None,
+        latest_measured_at=latest.created_at if latest is not None else None,
     )
 
 
@@ -630,21 +708,82 @@ def list_measurements(
 
 
 @router.patch("/measurements/{measurement_id}", response_model=MeasurementRead)
-def update_measurement_actual_weight(
+def update_measurement(
     measurement_id: int,
     payload: MeasurementUpdate,
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Measurement:
-    """Save or update the true weighing-scale weight (kg) on a measurement."""
+    """Update scale checkup weight, linked animal ear tag, or notes on a measurement."""
     record = session.get(Measurement, measurement_id)
     if record is None or record.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Measurement not found.")
-    record.actual_kg = round(payload.actual_kg, 1)
+
+    fields = payload.model_fields_set
+    if "actual_kg" in fields:
+        record.actual_kg = (
+            round(payload.actual_kg, 1) if payload.actual_kg is not None else None
+        )
+    if "animal_id" in fields:
+        if payload.animal_id is not None:
+            animal = session.get(Animal, payload.animal_id)
+            if animal is None or animal.user_id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Animal not found.",
+                )
+        record.animal_id = payload.animal_id
+    if "notes" in fields:
+        record.notes = _clean_optional_str(payload.notes)
+
     session.add(record)
     session.commit()
     session.refresh(record)
     return record
+
+
+@router.delete(
+    "/measurements/{measurement_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+def delete_measurement(
+    measurement_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Response:
+    """Delete a measurement record owned by the current user."""
+    record = session.get(Measurement, measurement_id)
+    if record is None or record.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Measurement not found.")
+    img_name = record.image_path
+    session.delete(record)
+    session.commit()
+    if img_name and img_name != "manual_entry" and Path(img_name).name == img_name:
+        (settings.upload_dir / img_name).unlink(missing_ok=True)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/measurements/{measurement_id}/image")
+def get_measurement_image(
+    measurement_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FileResponse:
+    """Serve the saved upload photo for a user's measurement record."""
+    record = session.get(Measurement, measurement_id)
+    if record is None or record.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Measurement not found.")
+    if not record.image_path or record.image_path == "manual_entry":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No photo on record.")
+    if Path(record.image_path).name != record.image_path:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image path.")
+    target = (settings.upload_dir / record.image_path).resolve()
+    if not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo file not found.")
+    return FileResponse(target)
 
 
 @router.post("/animals", response_model=AnimalRead, status_code=status.HTTP_201_CREATED)
@@ -655,6 +794,11 @@ def create_animal(
 ) -> AnimalRead:
     """Register a new animal under the current user's herd."""
     clean_tag = payload.tag.strip()
+    if not clean_tag:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_TAG", "message": "Ear tag cannot be empty."},
+        )
     existing = session.exec(
         select(Animal).where(Animal.user_id == current_user.id, Animal.tag == clean_tag)
     ).first()
@@ -669,12 +813,157 @@ def create_animal(
     animal = Animal(
         user_id=current_user.id,
         tag=clean_tag,
-        breed=payload.breed.strip() if payload.breed else None,
+        breed=_clean_optional_str(payload.breed),
+        category=_clean_optional_str(payload.category),
+        status=payload.status,
+        target_weight_kg=(
+            round(payload.target_weight_kg, 1)
+            if payload.target_weight_kg is not None
+            else None
+        ),
+        notes=_clean_optional_str(payload.notes),
     )
     session.add(animal)
     session.commit()
     session.refresh(animal)
     return _enrich_animal_read(animal)
+
+
+@router.patch("/animals/{animal_id}", response_model=AnimalRead)
+def update_animal(
+    animal_id: int,
+    payload: AnimalUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> AnimalRead:
+    """Update an animal's tag, breed, category, status, target weight, or notes."""
+    animal = session.get(Animal, animal_id)
+    if animal is None or animal.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
+
+    fields = payload.model_fields_set
+    if "tag" in fields and payload.tag is not None:
+        clean_tag = payload.tag.strip()
+        if not clean_tag:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "INVALID_TAG", "message": "Ear tag cannot be empty."},
+            )
+        if clean_tag != animal.tag:
+            dup = session.exec(
+                select(Animal).where(
+                    Animal.user_id == current_user.id,
+                    Animal.tag == clean_tag,
+                    Animal.id != animal.id,
+                )
+            ).first()
+            if dup is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "DUPLICATE_TAG",
+                        "message": f"Animal with tag '{clean_tag}' already exists in your herd.",
+                    },
+                )
+            animal.tag = clean_tag
+
+    if "breed" in fields:
+        animal.breed = _clean_optional_str(payload.breed)
+    if "category" in fields:
+        animal.category = _clean_optional_str(payload.category)
+    if "status" in fields and payload.status is not None:
+        animal.status = payload.status
+    if "target_weight_kg" in fields:
+        animal.target_weight_kg = (
+            round(payload.target_weight_kg, 1)
+            if payload.target_weight_kg is not None
+            else None
+        )
+    if "notes" in fields:
+        animal.notes = _clean_optional_str(payload.notes)
+
+    session.add(animal)
+    session.commit()
+    session.refresh(animal)
+    return _enrich_animal_read(animal)
+
+
+@router.delete(
+    "/animals/{animal_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+def delete_animal(
+    animal_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    delete_measurements: bool = False,
+) -> Response:
+    """Delete an animal profile (detaches or deletes its measurement history)."""
+    animal = session.get(Animal, animal_id)
+    if animal is None or animal.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
+
+    linked_records = list(animal.measurements)
+    files_to_remove: list[str] = []
+    for rec in linked_records:
+        if delete_measurements:
+            if rec.image_path and rec.image_path != "manual_entry":
+                files_to_remove.append(rec.image_path)
+            session.delete(rec)
+        else:
+            rec.animal_id = None
+            session.add(rec)
+
+    session.flush()
+    session.delete(animal)
+    session.commit()
+
+    for img_name in files_to_remove:
+        if Path(img_name).name == img_name:
+            (settings.upload_dir / img_name).unlink(missing_ok=True)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/animals/{animal_id}/measurements",
+    response_model=MeasurementRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_manual_measurement(
+    animal_id: int,
+    payload: ManualMeasurementCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Measurement:
+    """Log a manual physical-scale or purchase weight directly onto an animal's timeline."""
+    animal = session.get(Animal, animal_id)
+    if animal is None or animal.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
+
+    rounded_kg = round(payload.weight_kg, 1)
+    recorded_ts = (
+        _as_utc(payload.recorded_at)
+        if payload.recorded_at is not None
+        else datetime.now(UTC)
+    )
+    record = Measurement(
+        user_id=current_user.id,
+        animal_id=animal.id,
+        image_path="manual_entry",
+        predicted_kg=rounded_kg,
+        actual_kg=rounded_kg,
+        sticker_cm=0.0,
+        model_version="manual_scale",
+        notes=_clean_optional_str(payload.notes),
+        is_manual=True,
+        created_at=recorded_ts,
+    )
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
 
 
 @router.get("/animals", response_model=list[AnimalRead])
@@ -700,7 +989,11 @@ def get_animal(
     animal = session.get(Animal, animal_id)
     if animal is None or animal.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found.")
-    sorted_m = sorted(animal.measurements, key=lambda m: m.created_at, reverse=True)
+    sorted_m = sorted(
+        animal.measurements,
+        key=lambda m: (_as_utc(m.created_at), m.id or 0),
+        reverse=True,
+    )
     summary = _enrich_animal_read(animal)
     return AnimalDetailRead(
         **summary.model_dump(),

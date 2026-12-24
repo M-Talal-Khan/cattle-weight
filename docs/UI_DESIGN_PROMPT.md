@@ -99,7 +99,8 @@ Approach this interface as a senior product designer and design engineer. Build 
 
 ---
 
-#### 7. Authentication, Charts & Brand Asset Polish
+#### 7. Authentication, Herd Analytics Charts & Brand Asset Polish
 - **Auth Screen:** Centered `420px` card with `← Back`, `Sign In | Create Account` segmented toggle, show/hide password eye buttons, a 4-bar live `PasswordStrengthMeter` (`8+ chars`, `Uppercase`, `Number`, `Symbol`), and a collapsible `Server URL` connection tester for mobile Wi-Fi setup.
+- **Single-Entity Growth Spotlight Charts (Never Mix Unrelated Entities on One Line):** On management dashboards, never plot interspersed records from different entities/animals on a single time-series curve; instead, provide a **Growth Spotlight card** with quick horizontal entity-switcher pills, optional dashed target-goal reference lines, secondary ground-truth checkup ring markers, and clean start/end date labels, paired with filter chips (`Active`, `Needs Checkup`, `Target Met`, `Archived`) and 1-tap CSV report export.
 - **Custom Brand Assets:** Remove exterior white backgrounds from custom logos via corner flood-fill (preserving enclosed white shapes inside dark outlines) to generate crisp transparent RGBA marks (`512×512`), Web favicons/PWA maskable icons, HTML boot-loader branding, and Android `mipmap-*` launcher icons.
 ```

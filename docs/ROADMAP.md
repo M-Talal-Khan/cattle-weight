@@ -15,7 +15,7 @@
 - [x] Unified inline-accordion Weigh queue with `↑` / `↓` reordering and `⚡ Now` cooperative preemption.
 
 ## Phase 1B — Herd Management, Layman UX & Manual Sticker Calibration (Next)
-- [ ] **Herd Management & Animal Weight Tracking ("My Herd" Optimization):** Add practical livestock tracking features — weight gain & Average Daily Gain (ADG) trends, optional target weights & animal notes/status, search/sort/filter across the herd, editing/managing animal & measurement records, and herd-level summary analytics.
+- [x] **Herd Management & Animal Weight Tracking ("My Herd" Optimization):** Added livestock tracking features — weight gain & Average Daily Gain (ADG) trends, optional target weights & animal notes/status/category, search/sort/filter across the herd, manual scale weight logs, Quick-Weigh ear-tag linking, CSV export, editing/managing animal & measurement records, and Animal Growth Spotlight chart.
 - [ ] **Two-Tier "About" Architecture (Layman In-App + Deployed Technical Monograph):**
   - Replace the in-app `About` tab with a simple, layman-friendly explanation of what KiloMoo is, why contactless cattle weighing is needed, and its practical benefits for farmers and livestock traders.
   - Keep the current detailed technical `About` monograph deployed online (e.g., dedicated hosted route/page) and accessible via a small button inside the simplified in-app `About`, as well as direct links on GitHub and Kaggle.

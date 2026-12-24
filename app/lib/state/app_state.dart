@@ -217,20 +217,61 @@ class AppState extends ChangeNotifier {
 
   int get totalWeighingsCount => _recentMeasurements.length;
 
+  List<Animal> get activeHerdAnimals =>
+      _animals.where((a) => a.status.isActiveInHerd).toList();
+
+  double get totalActiveHerdWeightKg {
+    return activeHerdAnimals
+        .map((a) => a.latestWeightKg)
+        .whereType<double>()
+        .fold(0.0, (a, b) => a + b);
+  }
+
+  double? get totalHerdGainKg {
+    final gains = activeHerdAnimals
+        .map((a) => a.totalGainKg)
+        .whereType<double>()
+        .toList();
+    if (gains.isEmpty) return null;
+    return gains.reduce((a, b) => a + b);
+  }
+
+  double? get averageHerdDailyGainKg {
+    final adgs = activeHerdAnimals
+        .map((a) => a.avgDailyGainKg)
+        .whereType<double>()
+        .toList();
+    if (adgs.isEmpty) return null;
+    return adgs.reduce((a, b) => a + b) / adgs.length;
+  }
+
+  int get needsWeighInCount =>
+      activeHerdAnimals.where((a) => a.needsWeighIn).length;
+
+  int get targetReachedCount =>
+      activeHerdAnimals.where((a) => a.targetReached).length;
+
   double? get averageHerdWeightKg {
-    final weights = _animals
+    final activeWeights = activeHerdAnimals
         .map((a) => a.latestWeightKg)
         .whereType<double>()
         .toList();
-    if (weights.isEmpty) {
-      if (_recentMeasurements.isEmpty) return null;
-      final sum = _recentMeasurements.fold<double>(
-        0.0,
-        (acc, m) => acc + m.predictedKg,
-      );
-      return sum / _recentMeasurements.length;
+    if (activeWeights.isNotEmpty) {
+      return activeWeights.reduce((a, b) => a + b) / activeWeights.length;
     }
-    return weights.reduce((a, b) => a + b) / weights.length;
+    final allWeights = _animals
+        .map((a) => a.latestWeightKg)
+        .whereType<double>()
+        .toList();
+    if (allWeights.isNotEmpty) {
+      return allWeights.reduce((a, b) => a + b) / allWeights.length;
+    }
+    if (_recentMeasurements.isEmpty) return null;
+    final sum = _recentMeasurements.fold<double>(
+      0.0,
+      (acc, m) => acc + m.predictedKg,
+    );
+    return sum / _recentMeasurements.length;
   }
 
   ApiClient get _client => ApiClient(_serverUrl, bearerToken: _authToken);
@@ -1184,15 +1225,69 @@ class AppState extends ChangeNotifier {
   // Animals & Measurements
   // -------------------------------------------------------------------------
 
-  Future<Animal?> createAnimal({required String tag, String? breed}) async {
+  Future<Animal?> createAnimal({
+    required String tag,
+    String? breed,
+    String? category,
+    AnimalStatus status = AnimalStatus.active,
+    double? targetWeightKg,
+    String? notes,
+  }) async {
     _setBusy(true, 'Adding animal...');
     try {
-      final created = await _client.createAnimal(tag: tag, breed: breed);
+      final created = await _client.createAnimal(
+        tag: tag,
+        breed: breed,
+        category: category,
+        status: status,
+        targetWeightKg: targetWeightKg,
+        notes: notes,
+      );
       await refreshHerd();
       return created;
     } catch (e) {
       _errorMessage = e.toString();
       return null;
+    } finally {
+      _setBusy(false, null);
+    }
+  }
+
+  Future<Animal?> updateAnimal({
+    required int animalId,
+    required Map<String, dynamic> payload,
+  }) async {
+    _setBusy(true, 'Updating animal...');
+    try {
+      final updated = await _client.updateAnimal(
+        animalId: animalId,
+        payload: payload,
+      );
+      await refreshHerd();
+      return updated;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return null;
+    } finally {
+      _setBusy(false, null);
+    }
+  }
+
+  Future<bool> deleteAnimal(
+    int animalId, {
+    bool deleteMeasurements = false,
+  }) async {
+    _setBusy(true, 'Removing animal...');
+    try {
+      await _client.deleteAnimal(
+        animalId,
+        deleteMeasurements: deleteMeasurements,
+      );
+      await refreshHerd();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
     } finally {
       _setBusy(false, null);
     }
@@ -1208,15 +1303,49 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<MeasurementRecord?> addManualMeasurement({
+    required int animalId,
+    required double weightKg,
+    String? notes,
+    DateTime? recordedAt,
+  }) async {
+    _setBusy(true, 'Logging weight...');
+    try {
+      final created = await _client.createManualMeasurement(
+        animalId: animalId,
+        weightKg: weightKg,
+        notes: notes,
+        recordedAt: recordedAt,
+      );
+      await refreshHerd();
+      return created;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return null;
+    } finally {
+      _setBusy(false, null);
+    }
+  }
+
   Future<MeasurementRecord?> saveActualWeight({
     required int measurementId,
     required double actualKg,
   }) async {
-    _setBusy(true, 'Saving actual weight...');
+    return updateMeasurementRecord(
+      measurementId: measurementId,
+      payload: {'actual_kg': actualKg},
+    );
+  }
+
+  Future<MeasurementRecord?> updateMeasurementRecord({
+    required int measurementId,
+    required Map<String, dynamic> payload,
+  }) async {
+    _setBusy(true, 'Updating record...');
     try {
-      final updated = await _client.updateMeasurementActualWeight(
+      final updated = await _client.updateMeasurement(
         measurementId: measurementId,
-        actualKg: actualKg,
+        payload: payload,
       );
       await refreshHerd();
       return updated;
@@ -1226,6 +1355,74 @@ class AppState extends ChangeNotifier {
     } finally {
       _setBusy(false, null);
     }
+  }
+
+  Future<bool> deleteMeasurementRecord(int measurementId) async {
+    _setBusy(true, 'Deleting record...');
+    try {
+      await _client.deleteMeasurement(measurementId);
+      await refreshHerd();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
+    } finally {
+      _setBusy(false, null);
+    }
+  }
+
+  Future<Uint8List?> fetchMeasurementImage(int measurementId) async {
+    try {
+      return await _client.fetchMeasurementImageBytes(measurementId);
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  String buildHerdCsv() {
+    String esc(String? raw) {
+      if (raw == null || raw.isEmpty) return '';
+      if (raw.contains(',') || raw.contains('"') || raw.contains('\n')) {
+        return '"${raw.replaceAll('"', '""')}"';
+      }
+      return raw;
+    }
+
+    String fmtNum(double? kg, {bool perDay = false}) {
+      if (kg == null) return '';
+      final val = _weightUnit.fromKg(kg);
+      final dec = perDay ? (_weightUnit.decimals + 1) : _weightUnit.decimals;
+      return val.toStringAsFixed(dec);
+    }
+
+    final u = _weightUnit.symbol;
+    final buf = StringBuffer()
+      ..writeln(
+        'Ear Tag,Status,Category,Breed,Latest Weight ($u),Starting Weight ($u),'
+        'Total Gain ($u),Daily Gain ($u/day),Target Weight ($u),Weighings,Last Weighed,Notes',
+      );
+    for (final a in _animals) {
+      final lastDate = a.latestMeasuredAt != null
+          ? a.latestMeasuredAt!.toLocal().toIso8601String().split('T').first
+          : '';
+      buf.writeln([
+        esc(a.tag),
+        esc(a.status.label),
+        esc(a.category),
+        esc(a.breed),
+        fmtNum(a.latestWeightKg),
+        fmtNum(a.startingWeightKg),
+        fmtNum(a.totalGainKg),
+        fmtNum(a.avgDailyGainKg, perDay: true),
+        fmtNum(a.targetWeightKg),
+        '${a.measurementCount}',
+        lastDate,
+        esc(a.notes),
+      ].join(','));
+    }
+    return buf.toString();
   }
 
   void _setBusy(bool busy, String? label) {

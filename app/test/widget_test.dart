@@ -47,6 +47,27 @@ void main() {
 
       await reloaded.removeCustomStickerSize(14.5);
       expect(reloaded.savedCustomStickerSizes, isNot(contains(14.5)));
+
+      // Verify Animal herd-tracking helpers & CSV export header
+      final bull = Animal.fromJson({
+        'id': 1,
+        'tag': 'BULL-101',
+        'breed': 'Sahiwal',
+        'category': 'Bull / Steer',
+        'status': 'active',
+        'target_weight_kg': 400.0,
+        'latest_weight_kg': 320.0,
+        'starting_weight_kg': 290.0,
+        'total_gain_kg': 30.0,
+        'avg_daily_gain_kg': 1.0,
+        'days_since_weighed': 16,
+        'measurement_count': 2,
+        'created_at': '2026-12-01T08:00:00Z',
+      });
+      expect(bull.targetProgress, closeTo(0.80, 0.001));
+      expect(bull.targetReached, isFalse);
+      expect(bull.needsWeighIn, isTrue);
+      expect(reloaded.buildHerdCsv(), contains('Daily Gain (Maund/day)'));
     },
   );
 
@@ -115,12 +136,22 @@ void main() {
 
       expect(find.text('Sign Out'), findsOneWidget);
 
-      // Open Weigh Cattle and verify friendly Photo Queue + Photo/Sticker Checklist
+      // Verify My Herd management dashboard cards
+      expect(find.text('Active Herd'), findsOneWidget);
+      expect(find.text('Tracked Herd Gain'), findsOneWidget);
+      expect(find.text('Needs Weigh-In'), findsOneWidget);
+      expect(find.text('Start Tracking Your Herd'), findsOneWidget);
+
+      // Open Weigh Cattle and verify unified intake + Photo Tips bottom sheet
       await tester.tap(find.text('Weigh Cattle').first);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Photo Queue (0)'), findsOneWidget);
-      expect(find.textContaining('Needs Check'), findsOneWidget);
+      expect(find.text('Choose Photos'), findsOneWidget);
+      expect(find.text('Photo Tips'), findsOneWidget);
+      await tester.tap(find.text('Photo Tips'));
+      await tester.pump(const Duration(milliseconds: 450));
       expect(find.text('Stand in Full Open Shade'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Stand in Full Open Shade'))).pop();
+      await tester.pump(const Duration(milliseconds: 400));
 
       // Open Sticker Guide and verify matte + black backing + shade/wall guidelines
       await tester.tap(find.text('Sticker Guide'));

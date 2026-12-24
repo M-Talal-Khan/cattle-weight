@@ -337,6 +337,35 @@ class PredictionResult {
   }
 }
 
+const List<String> kCattleCategories = [
+  'Bull / Steer',
+  'Cow',
+  'Heifer',
+  'Calf',
+];
+
+enum AnimalStatus {
+  active('active', 'Active'),
+  readyForSale('ready_for_sale', 'Ready for Sale'),
+  sold('sold', 'Sold'),
+  archived('archived', 'Archived');
+
+  const AnimalStatus(this.apiKey, this.label);
+
+  final String apiKey;
+  final String label;
+
+  bool get isActiveInHerd =>
+      this == AnimalStatus.active || this == AnimalStatus.readyForSale;
+
+  static AnimalStatus fromApi(String? raw) {
+    for (final s in AnimalStatus.values) {
+      if (s.apiKey == raw) return s;
+    }
+    return AnimalStatus.active;
+  }
+}
+
 class MeasurementRecord {
   const MeasurementRecord({
     required this.id,
@@ -346,6 +375,8 @@ class MeasurementRecord {
     this.actualKg,
     required this.stickerCm,
     required this.modelVersion,
+    this.notes,
+    this.isManual = false,
     required this.createdAt,
   });
 
@@ -356,6 +387,8 @@ class MeasurementRecord {
   final double? actualKg;
   final double stickerCm;
   final String modelVersion;
+  final String? notes;
+  final bool isManual;
   final DateTime createdAt;
 
   factory MeasurementRecord.fromJson(Map<String, dynamic> json) {
@@ -367,6 +400,8 @@ class MeasurementRecord {
       actualKg: (json['actual_kg'] as num?)?.toDouble(),
       stickerCm: (json['sticker_cm'] as num).toDouble(),
       modelVersion: json['model_version'] as String,
+      notes: json['notes'] as String?,
+      isManual: json['is_manual'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -401,8 +436,19 @@ class Animal {
     required this.id,
     required this.tag,
     this.breed,
+    this.category,
+    this.status = AnimalStatus.active,
+    this.targetWeightKg,
+    this.notes,
     required this.createdAt,
     this.latestWeightKg,
+    this.startingWeightKg,
+    this.previousWeightKg,
+    this.totalGainKg,
+    this.recentChangeKg,
+    this.avgDailyGainKg,
+    this.daysSinceWeighed,
+    this.estimatedDaysToTarget,
     this.measurementCount = 0,
     this.latestMeasuredAt,
     this.measurements = const [],
@@ -411,11 +457,41 @@ class Animal {
   final int id;
   final String tag;
   final String? breed;
+  final String? category;
+  final AnimalStatus status;
+  final double? targetWeightKg;
+  final String? notes;
   final DateTime createdAt;
   final double? latestWeightKg;
+  final double? startingWeightKg;
+  final double? previousWeightKg;
+  final double? totalGainKg;
+  final double? recentChangeKg;
+  final double? avgDailyGainKg;
+  final int? daysSinceWeighed;
+  final int? estimatedDaysToTarget;
   final int measurementCount;
   final DateTime? latestMeasuredAt;
   final List<MeasurementRecord> measurements;
+
+  bool get needsWeighIn =>
+      status.isActiveInHerd &&
+      (latestWeightKg == null ||
+          (daysSinceWeighed != null && daysSinceWeighed! >= 14));
+
+  bool get targetReached =>
+      targetWeightKg != null &&
+      latestWeightKg != null &&
+      latestWeightKg! >= targetWeightKg!;
+
+  double? get targetProgress {
+    if (targetWeightKg == null ||
+        targetWeightKg! <= 0 ||
+        latestWeightKg == null) {
+      return null;
+    }
+    return (latestWeightKg! / targetWeightKg!).clamp(0.0, 1.0);
+  }
 
   factory Animal.fromJson(Map<String, dynamic> json) {
     final rawMeasurements = json['measurements'] as List<dynamic>? ?? [];
@@ -424,8 +500,20 @@ class Animal {
       id: json['id'] as int,
       tag: json['tag'] as String,
       breed: json['breed'] as String?,
+      category: json['category'] as String?,
+      status: AnimalStatus.fromApi(json['status'] as String?),
+      targetWeightKg: (json['target_weight_kg'] as num?)?.toDouble(),
+      notes: json['notes'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       latestWeightKg: (json['latest_weight_kg'] as num?)?.toDouble(),
+      startingWeightKg: (json['starting_weight_kg'] as num?)?.toDouble(),
+      previousWeightKg: (json['previous_weight_kg'] as num?)?.toDouble(),
+      totalGainKg: (json['total_gain_kg'] as num?)?.toDouble(),
+      recentChangeKg: (json['recent_change_kg'] as num?)?.toDouble(),
+      avgDailyGainKg: (json['avg_daily_gain_kg'] as num?)?.toDouble(),
+      daysSinceWeighed: (json['days_since_weighed'] as num?)?.toInt(),
+      estimatedDaysToTarget:
+          (json['estimated_days_to_target'] as num?)?.toInt(),
       measurementCount: (json['measurement_count'] as num?)?.toInt() ?? 0,
       latestMeasuredAt:
           rawLatestAt != null ? DateTime.parse(rawLatestAt) : null,
