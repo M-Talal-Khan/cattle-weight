@@ -8,19 +8,14 @@ class AppLogo extends StatelessWidget {
     super.key,
     this.size = 40,
     this.showWordmark = false,
-    this.onDark = false,
   });
 
   final double size;
   final bool showWordmark;
-  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final titleColor = onDark ? Colors.white : c.label;
-    final subColor = onDark ? const Color(0xFFB4C3DC) : c.secondaryLabel;
-
     final mark = SizedBox(
       width: size,
       height: size,
@@ -37,7 +32,7 @@ class AppLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         mark,
-        const SizedBox(width: 10),
+        const SizedBox(width: 11),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,12 +42,12 @@ class AppLogo extends StatelessWidget {
                 'KiloMoo',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: HigTypography.heading(
-                  color: titleColor,
+                style: TextStyle(
+                  color: c.label,
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  height: 1.08,
+                  letterSpacing: -0.5,
+                  height: 1.1,
                 ),
               ),
               Text(
@@ -60,8 +55,8 @@ class AppLogo extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: subColor,
-                  fontSize: 11.4,
+                  color: c.secondaryLabel,
+                  fontSize: 11.8,
                   fontWeight: FontWeight.w500,
                 ),
               ),

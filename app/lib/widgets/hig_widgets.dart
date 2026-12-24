@@ -2,20 +2,281 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
 
-/// Clean daylight surface backdrop (replaces legacy floating particle canvas).
-class AuroraBackground extends StatelessWidget {
+class _Particle {
+  _Particle({
+    required this.anchorRx,
+    required this.anchorRy,
+    required this.radius,
+    required this.phase,
+    required this.speed,
+  });
+
+  final double anchorRx;
+  final double anchorRy;
+  final double radius;
+  final double phase;
+  final double speed;
+
+  double x = 0;
+  double y = 0;
+  double vx = 0;
+  double vy = 0;
+  bool initialized = false;
+}
+
+class _RepaintSignal extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+/// Subtle, GPU-friendly Particle Network Backdrop.
+/// Repaints ONLY the CustomPaint layer via ChangeNotifier (zero widget-tree setState rebuilds)
+/// and scales node density down on phones so body text stays effortlessly readable.
+class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(color: HigColors.of(context).canvas, child: child);
+  State<AuroraBackground> createState() => _AuroraBackgroundState();
+}
+
+class _AuroraBackgroundState extends State<AuroraBackground>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  late final _RepaintSignal _repaint;
+  late final List<_Particle> _particles;
+  Offset? _pointer;
+  double _time = 0.0;
+  Size _lastSize = Size.zero;
+  bool _reducedMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _repaint = _RepaintSignal();
+    final rng = math.Random(42);
+    _particles = List.generate(72, (_) {
+      return _Particle(
+        anchorRx: rng.nextDouble(),
+        anchorRy: rng.nextDouble(),
+        radius: 1.2 + rng.nextDouble() * 1.2,
+        phase: rng.nextDouble() * math.pi * 2,
+        speed: 0.30 + rng.nextDouble() * 0.42,
+      );
+    });
+    _ticker = createTicker(_onTick);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disable = MediaQuery.of(context).disableAnimations;
+    if (disable != _reducedMotion) {
+      _reducedMotion = disable;
+    }
+    if (_reducedMotion) {
+      if (_ticker.isActive) _ticker.stop();
+      _positionStatic();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  void _positionStatic() {
+    if (_lastSize == Size.zero) return;
+    for (final p in _particles) {
+      p.x = p.anchorRx * _lastSize.width;
+      p.y = p.anchorRy * _lastSize.height;
+      p.initialized = true;
+    }
+    _repaint.ping();
+  }
+
+  void _onTick(Duration elapsed) {
+    final nextTime = elapsed.inMicroseconds / 1000000.0;
+    final dt = (nextTime - _time).clamp(0.0, 0.05);
+    _time = nextTime;
+    if (_lastSize == Size.zero) return;
+
+    final activeCount = _lastSize.width < 600 ? 28 : _particles.length;
+    const repelRadius = 155.0;
+    const repelForce = 2100.0;
+    const springK = 5.0;
+    const damping = 0.86;
+
+    for (var i = 0; i < activeCount; i++) {
+      final p = _particles[i];
+      final homeX =
+          p.anchorRx * _lastSize.width +
+          math.sin(_time * p.speed + p.phase) * 10.0;
+      final homeY =
+          p.anchorRy * _lastSize.height +
+          math.cos(_time * p.speed * 0.85 + p.phase) * 10.0;
+
+      if (!p.initialized) {
+        p.x = homeX;
+        p.y = homeY;
+        p.initialized = true;
+      }
+
+      var ax = (homeX - p.x) * springK;
+      var ay = (homeY - p.y) * springK;
+
+      final ptr = _pointer;
+      if (ptr != null) {
+        final dx = p.x - ptr.dx;
+        final dy = p.y - ptr.dy;
+        final distSq = dx * dx + dy * dy;
+        if (distSq > 0.1 && distSq < repelRadius * repelRadius) {
+          final dist = math.sqrt(distSq);
+          final falloff = 1.0 - (dist / repelRadius);
+          final push = repelForce * falloff * falloff;
+          ax += (dx / dist) * push;
+          ay += (dy / dist) * push;
+        }
+      }
+
+      p.vx = (p.vx + ax * dt) * damping;
+      p.vy = (p.vy + ay * dt) * damping;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    _repaint.ping();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _repaint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerHover: (e) => _pointer = e.localPosition,
+      onPointerMove: (e) => _pointer = e.localPosition,
+      child: MouseRegion(
+        onExit: (_) => _pointer = null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final nextSize = Size(constraints.maxWidth, constraints.maxHeight);
+            if (_lastSize != nextSize) {
+              _lastSize = nextSize;
+              if (_reducedMotion) _positionStatic();
+            }
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: c.canvas),
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ParticleFieldPainter(
+                      particles: _particles,
+                      pointerProvider: () => _pointer,
+                      colors: c,
+                      repaint: _repaint,
+                    ),
+                  ),
+                ),
+                widget.child,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ParticleFieldPainter extends CustomPainter {
+  _ParticleFieldPainter({
+    required this.particles,
+    required this.pointerProvider,
+    required this.colors,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
+
+  final List<_Particle> particles;
+  final Offset? Function() pointerProvider;
+  final HigColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final isMobile = size.width < 600;
+    final activeCount = isMobile ? 28 : particles.length;
+    final ptr = isMobile ? null : pointerProvider();
+    final baseDotColor = colors.isDark
+        ? const Color(0xFF9CA3AF)
+        : const Color(0xFF64748B);
+    final webBaseColor = colors.isDark
+        ? const Color(0xFF6B7280)
+        : const Color(0xFF94A3B8);
+    final linePaint = Paint()..strokeWidth = 0.75;
+    final maxLinkDist = isMobile ? 112.0 : 142.0;
+    final restingLineAlpha = isMobile ? 0.08 : 0.115;
+    final restingDotAlpha = isMobile ? 0.16 : 0.21;
+
+    for (var i = 0; i < activeCount; i++) {
+      final p = particles[i];
+      if (!p.initialized) continue;
+
+      var pBoost = 0.0;
+      if (ptr != null) {
+        final dPtr = (Offset(p.x, p.y) - ptr).distance;
+        if (dPtr < 200) {
+          pBoost = 1.0 - dPtr / 200.0;
+        }
+        if (dPtr < 135) {
+          final ptrAlpha =
+              (1.0 - dPtr / 135.0) * (colors.isDark ? 0.22 : 0.18);
+          linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
+          canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
+        }
+      }
+
+      for (var j = i + 1; j < activeCount; j++) {
+        final q = particles[j];
+        if (!q.initialized) continue;
+        final dx = p.x - q.x;
+        final dy = p.y - q.y;
+        final distSq = dx * dx + dy * dy;
+        if (distSq < maxLinkDist * maxLinkDist) {
+          final dist = math.sqrt(distSq);
+          final proximity = 1.0 - (dist / maxLinkDist);
+          final baseAlpha = proximity * restingLineAlpha;
+          final energizedAlpha = proximity * pBoost * 0.22;
+          final lineColor =
+              Color.lerp(webBaseColor, colors.accent, pBoost * 0.55)!
+                  .withValues(
+                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.38),
+                  );
+          linePaint.color = lineColor;
+          canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
+        }
+      }
+
+      final dotAlpha = restingDotAlpha + pBoost * 0.32;
+      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.5)!
+          .withValues(alpha: dotAlpha.clamp(0.0, 0.72));
+      canvas.drawCircle(
+        Offset(p.x, p.y),
+        p.radius + pBoost * 0.7,
+        Paint()..color = dotColor,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ParticleFieldPainter oldDelegate) =>
+      oldDelegate.colors.isDark != colors.isDark;
 }
 
 /// Crisp entrance animation respecting reduced-motion preferences.
@@ -72,16 +333,10 @@ class MonoTag extends StatelessWidget {
     final c = HigColors.of(context);
     final fg = tint ?? c.secondaryLabel;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
         color: tint != null ? tint!.withValues(alpha: 0.11) : c.surfaceWell,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: tint != null
-              ? tint!.withValues(alpha: 0.25)
-              : c.separator,
-          width: 1.0,
-        ),
+        borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -135,12 +390,8 @@ class HigPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final isMobile = MediaQuery.sizeOf(context).width < 600;
-    return Container(
-      margin: EdgeInsets.only(bottom: isMobile ? 20 : 28),
-      padding: EdgeInsets.only(bottom: isMobile ? 16 : 20),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.separator, width: 1.0)),
-      ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: isMobile ? 22 : 32),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.end,
@@ -154,12 +405,12 @@ class HigPageHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: HigTypography.heading(
+                  style: TextStyle(
                     color: c.label,
-                    fontSize: isMobile ? 27 : 34,
+                    fontSize: isMobile ? 28 : 36,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: isMobile ? -0.6 : -0.9,
-                    height: 1.12,
+                    letterSpacing: isMobile ? -0.8 : -1.1,
+                    height: 1.15,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -240,11 +491,11 @@ class HigSection extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             color: c.card,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: c.separator, width: 1.0),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: c.cardShadow,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: items,
@@ -406,19 +657,14 @@ class _HigStatCardState extends State<HigStatCard> {
                 0,
               ),
               padding: isMobile
-                  ? const EdgeInsets.fromLTRB(14, 14, 14, 14)
-                  : const EdgeInsets.all(18),
+                  ? const EdgeInsets.fromLTRB(15, 14, 15, 14)
+                  : const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: _hovered && widget.onTap != null
                     ? c.cardElevated
                     : c.card,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _hovered && widget.onTap != null
-                      ? c.borderHover
-                      : c.separator,
-                  width: 1.0,
-                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: c.cardShadow,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,7 +889,7 @@ class _HigButtonState extends State<HigButton> {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 border: border,
               ),
               child: Row(
@@ -1208,13 +1454,8 @@ class _BentoTileState extends State<BentoTile> {
             color: widget.recessed
                 ? c.surfaceWell
                 : (_hovered && widget.onTap != null ? c.cardElevated : c.card),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: _hovered && widget.onTap != null
-                  ? c.borderHover
-                  : c.separator,
-              width: 1.0,
-            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: widget.recessed ? null : c.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

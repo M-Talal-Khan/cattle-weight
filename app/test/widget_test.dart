@@ -155,7 +155,7 @@ void main() {
 
       // 1. Friendly Layman Homepage with KiloMoo branding & Real Bull Slider
       expect(
-        find.text('Know what your cattle weigh from one photo.'),
+        find.text('Weigh Your Cattle From a Single Photo.'),
         findsOneWidget,
       );
       expect(find.byType(CowScanSlider), findsOneWidget);
