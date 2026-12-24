@@ -1,7 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-const _opticalBlue = Color(0xFF2563EB);
+const _opticalBlue = Color(0xFF2B56C6);
+const _midnightInk = Color(0xFF0A1633);
 
 /// Real Cattle Before/After Vision Comparison Slider for the Overview Hero.
 /// Left of the handle shows the original Zebu bull photograph; right of the
@@ -95,7 +96,7 @@ class _CowScanSliderState extends State<CowScanSlider>
                 onHorizontalDragCancel: () =>
                     setState(() => _dragging = false),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(8),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -185,24 +186,18 @@ class _Handle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 42,
-    height: 42,
-    decoration: const BoxDecoration(
-      color: Colors.white,
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: _midnightInk,
       shape: BoxShape.circle,
-      boxShadow: [
-        BoxShadow(
-          color: Color(0x45000000),
-          blurRadius: 12,
-          offset: Offset(0, 3),
-        ),
-      ],
+      border: Border.all(color: Colors.white, width: 2),
     ),
     child: const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(CupertinoIcons.chevron_left, size: 15, color: _opticalBlue),
-        Icon(CupertinoIcons.chevron_right, size: 15, color: _opticalBlue),
+        Icon(CupertinoIcons.chevron_left, size: 13, color: Colors.white),
+        Icon(CupertinoIcons.chevron_right, size: 13, color: Colors.white),
       ],
     ),
   );
@@ -214,19 +209,18 @@ class _OverlayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: const Color(0xBD0F172A),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: Colors.white24),
+      color: text == 'Detected' ? _opticalBlue : const Color(0xE00A1633),
+      borderRadius: BorderRadius.circular(5),
     ),
     child: Text(
       text,
       style: const TextStyle(
         color: Colors.white,
-        fontSize: 12.5,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.1,
       ),
     ),
   );

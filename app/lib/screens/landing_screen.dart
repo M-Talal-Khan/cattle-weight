@@ -1,709 +1,524 @@
-import 'dart:ui';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/cow_scan_slider.dart';
 import '../widgets/hig_widgets.dart';
 
-class LandingScreen extends StatelessWidget {
+/// Completely remade "Field Ledger & Optical Cobalt" Landing Screen.
+/// Uses bold limestone / logo-midnight / logo-cobalt architectural bands,
+/// open hairline grids (zero shadow-card soup), and a live farm-unit converter.
+class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
+
+  @override
+  State<LandingScreen> createState() => _LandingScreenState();
+}
+
+class _LandingScreenState extends State<LandingScreen> {
+  WeightUnit _previewUnit = WeightUnit.kg;
+  static const double _sampleBullKg = 412.0;
 
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
-    final horizontalPad = (viewportW * 0.045).clamp(22.0, 56.0);
+    final isDesktop = viewportW >= 960;
+    final hPad = (viewportW * 0.045).clamp(20.0, 56.0);
 
     return Scaffold(
-      body: AuroraBackground(
-        child: Column(
-          children: [
-            PublicTopBar(
-              activeTab: 'overview',
-              onOverview: () {},
-              onAbout: state.openPublicAbout,
-              onSignIn: () => state.openAuth(register: false),
-              onGetStarted: () => state.openAuth(register: true),
-            ),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPad,
-                  viewportW >= 960 ? 50 : 24,
-                  horizontalPad,
-                  80,
-                ),
-                children: [
-                  Center(
+      backgroundColor: c.canvas,
+      body: Column(
+        children: [
+          PublicTopBar(
+            activeTab: 'overview',
+            onOverview: () {},
+            onAbout: state.openPublicAbout,
+            onSignIn: () => state.openAuth(register: false),
+            onGetStarted: () => state.openAuth(register: true),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                // ===========================================================
+                // 1. OPEN LIMESTONE HERO (BOLD ARCHIVO TYPE + CAMERA PLATE)
+                // ===========================================================
+                Container(
+                  color: c.canvas,
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    isDesktop ? 54 : 26,
+                    hPad,
+                    isDesktop ? 62 : 34,
+                  ),
+                  child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1320),
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: isDesktop
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  flex: 55,
+                                  child: _buildHeroCopy(
+                                    c,
+                                    state,
+                                    isDesktop: true,
+                                  ),
+                                ),
+                                const SizedBox(width: 52),
+                                Expanded(
+                                  flex: 45,
+                                  child: _buildCameraPlate(c),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildHeroCopy(c, state, isDesktop: false),
+                                const SizedBox(height: 28),
+                                _buildCameraPlate(c),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
+
+                // ===========================================================
+                // 2. LOGO MIDNIGHT PROOF BAND (#0A1633)
+                // ===========================================================
+                Container(
+                  color: c.brandInk,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hPad,
+                    vertical: isDesktop ? 34 : 26,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: LayoutBuilder(
+                        builder: (ctx, cns) {
+                          final wide = cns.maxWidth >= 720;
+                          const metrics = [
+                            (
+                              value: '4,548',
+                              label: 'Real cattle frames analyzed',
+                              accent: Color(0xFFFFFFFF),
+                            ),
+                            (
+                              value: '98%',
+                              label: 'Automatic sticker lock rate',
+                              accent: Color(0xFF38C870),
+                            ),
+                            (
+                              value: '20 cm',
+                              label: 'Standard matte yellow disc',
+                              accent: Color(0xFF60A8F8),
+                            ),
+                            (
+                              value: '5',
+                              label: 'Farm & market weight units',
+                              accent: Color(0xFFFFFFFF),
+                            ),
+                          ];
+
+                          if (!wide) {
+                            return Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: _bandStat(metrics[0])),
+                                    Container(
+                                      width: 1,
+                                      height: 44,
+                                      color: Colors.white12,
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 16,
+                                        ),
+                                        child: _bandStat(metrics[1]),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: Divider(
+                                    height: 1,
+                                    color: Colors.white12,
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(child: _bandStat(metrics[2])),
+                                    Container(
+                                      width: 1,
+                                      height: 44,
+                                      color: Colors.white12,
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 16,
+                                        ),
+                                        child: _bandStat(metrics[3]),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }
+
+                          return Row(
+                            children: [
+                              for (var i = 0; i < metrics.length; i++) ...[
+                                Expanded(child: _bandStat(metrics[i])),
+                                if (i < metrics.length - 1)
+                                  Container(
+                                    width: 1,
+                                    height: 50,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                    ),
+                                    color: Colors.white12,
+                                  ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+
+                // ===========================================================
+                // 3. OPEN 3-STEP FIELD PROCESS (ZERO BOXED CARDS)
+                // ===========================================================
+                Container(
+                  color: c.canvas,
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    isDesktop ? 76 : 48,
+                    hPad,
+                    isDesktop ? 64 : 40,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // =================================================
-                          // 1. FRIENDLY, SPACIOUS HERO WITH REAL BULL SLIDER
-                          // =================================================
-                          FadeSlideIn(
-                            child: LayoutBuilder(
-                              builder: (ctx, constraints) {
-                                final isDesktop = constraints.maxWidth >= 960;
-                                final heroCopy = _buildHeroCopy(
-                                  context,
-                                  c,
-                                  state,
-                                  isDesktop: isDesktop,
-                                );
-                                final heroSlider = _buildHeroSliderCard(c);
-
-                                if (!isDesktop) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      heroCopy,
-                                      const SizedBox(height: 26),
-                                      heroSlider,
-                                    ],
-                                  );
-                                }
-
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Expanded(flex: 6, child: heroCopy),
-                                    const SizedBox(width: 48),
-                                    Expanded(flex: 6, child: heroSlider),
-                                  ],
-                                );
-                              },
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 660),
+                            child: Text(
+                              'Three steps in the yard. Zero walk-on scales.',
+                              style: HigTypography.heading(
+                                color: c.label,
+                                fontSize: isDesktop ? 34 : 26,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.7,
+                              ),
                             ),
                           ),
-
-                          SizedBox(height: viewportW >= 960 ? 78 : 48),
-
-                          // Calm Section Heading (no redundant kicker above heading)
-                          FadeSlideIn(
-                            delayMs: 60,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: 680,
+                          const SizedBox(height: 10),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 580),
+                            child: Text(
+                              'A flat 20 cm yellow sticker gives real-world scale, so camera distance does not skew the reading.',
+                              style: TextStyle(
+                                color: c.secondaryLabel,
+                                fontSize: 15.8,
+                                height: 1.55,
                               ),
-                              child: Text(
-                                'Everything you need to weigh and track your cattle — without heavy equipment.',
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: viewportW >= 600 ? 31 : 25,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.8,
-                                  height: 1.2,
+                            ),
+                          ),
+                          SizedBox(height: isDesktop ? 36 : 26),
+                          Divider(height: 1, color: c.separator),
+                          LayoutBuilder(
+                            builder: (ctx, cns) {
+                              final wide = cns.maxWidth >= 780;
+                              const steps = [
+                                (
+                                  num: 'Step 1',
+                                  title: 'Stick a matte yellow disc',
+                                  body:
+                                      'Place a flat, non-glossy 20 cm circle against the animal’s mid-side facing the lens.',
                                 ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: viewportW >= 600 ? 32 : 22),
+                                (
+                                  num: 'Step 2',
+                                  title: 'Shoot straight from the side',
+                                  body:
+                                      'Stand 3–5 meters back in open shade against a clean wall with no extra cattle behind.',
+                                ),
+                                (
+                                  num: 'Step 3',
+                                  title: 'Check the ring and read weight',
+                                  body:
+                                      'Confirm the sticker circle in one tap (or nudge it by hand), then read the weight as background jobs finish.',
+                                ),
+                              ];
 
-                          // =================================================
-                          // 2. FRIENDLY ASYMMETRIC BENTO HIGHLIGHTS
-                          // =================================================
-                          FadeSlideIn(
-                            delayMs: 100,
-                            child: LayoutBuilder(
-                              builder: (ctx, constraints) {
-                                final isDesktop = constraints.maxWidth >= 940;
-                                final isTablet = constraints.maxWidth >= 660;
-
-                                final stepsCard = _buildThreeStepsCard(c);
-                                final batchCard = _buildBatchPhotoCard(c);
-                                final unitsCard = _buildUnitsCard(c);
-                                final herdCard = _buildHerdGrowthCard(c);
-                                final trustCard = _buildAccuracyCard(c, state);
-
-                                if (!isTablet) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      stepsCard,
-                                      const SizedBox(height: 22),
-                                      batchCard,
-                                      const SizedBox(height: 22),
-                                      unitsCard,
-                                      const SizedBox(height: 22),
-                                      herdCard,
-                                      const SizedBox(height: 22),
-                                      trustCard,
-                                    ],
-                                  );
-                                }
-
-                                if (!isDesktop) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      stepsCard,
-                                      const SizedBox(height: 24),
-                                      IntrinsicHeight(
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            Expanded(child: batchCard),
-                                            const SizedBox(width: 24),
-                                            Expanded(child: unitsCard),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      herdCard,
-                                      const SizedBox(height: 24),
-                                      trustCard,
-                                    ],
-                                  );
-                                }
-
+                              if (!wide) {
                                 return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(flex: 7, child: stepsCard),
-                                          const SizedBox(width: 26),
-                                          Expanded(
-                                            flex: 5,
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                batchCard,
-                                                const SizedBox(height: 26),
-                                                Expanded(child: unitsCard),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
+                                    for (var i = 0; i < steps.length; i++) ...[
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 22,
+                                        ),
+                                        child: _stepColumn(c, steps[i]),
                                       ),
-                                    ),
-                                    const SizedBox(height: 26),
-                                    IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(flex: 5, child: herdCard),
-                                          const SizedBox(width: 26),
-                                          Expanded(flex: 7, child: trustCard),
-                                        ],
-                                      ),
-                                    ),
+                                      if (i < steps.length - 1)
+                                        Divider(height: 1, color: c.separator),
+                                    ],
                                   ],
                                 );
-                              },
-                            ),
-                          ),
+                              }
 
-                          const SizedBox(height: 44),
-
-                          // =================================================
-                          // 3. CLEAN BOTTOM CALL-TO-ACTION BANNER
-                          // =================================================
-                          FadeSlideIn(
-                            delayMs: 150,
-                            child: BentoTile(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 36,
-                                vertical: 34,
-                              ),
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 24,
-                                runSpacing: 20,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 640,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Ready to try KiloMoo?',
-                                          style: TextStyle(
-                                            color: c.label,
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.6,
+                              return IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (var i = 0; i < steps.length; i++) ...[
+                                      Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                            i == 0 ? 0 : 28,
+                                            28,
+                                            i == 2 ? 0 : 28,
+                                            24,
                                           ),
+                                          child: _stepColumn(c, steps[i]),
                                         ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          'Try 50 ready-loaded cattle photos right inside the app or upload pictures from your phone or computer.',
-                                          style: TextStyle(
-                                            color: c.secondaryLabel,
-                                            fontSize: 16,
-                                            height: 1.52,
-                                          ),
+                                      ),
+                                      if (i < steps.length - 1)
+                                        Container(
+                                          width: 1,
+                                          color: c.separator,
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                  Wrap(
-                                    spacing: 12,
-                                    runSpacing: 10,
-                                    children: [
-                                      HigButton(
-                                        label: 'About the Project',
-                                        secondary: true,
-                                        expand: false,
-                                        onPressed: state.openPublicAbout,
-                                      ),
-                                      HigButton(
-                                        label: 'Start Weighing Now',
-                                        trailingIcon:
-                                            CupertinoIcons.arrow_right,
-                                        expand: false,
-                                        onPressed: () =>
-                                            state.openAuth(register: false),
-                                      ),
                                     ],
-                                  ),
-                                ],
-                              ),
-                            ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
-
-                          const SizedBox(height: 40),
-
-                          _buildFooter(context, c, state),
+                          Divider(height: 1, color: c.separator),
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroCopy(
-    BuildContext context,
-    HigColors c,
-    AppState state, {
-    required bool isDesktop,
-  }) {
-    final headlineSize = isDesktop ? 54.0 : 35.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Text(
-            'Weigh Your Cattle From a Single Photo.',
-            style: HigTypography.display(
-              color: c.label,
-              fontSize: headlineSize,
-              letterSpacing: isDesktop ? -1.8 : -1.1,
-              height: 1.07,
-            ),
-          ),
-        ),
-        SizedBox(height: isDesktop ? 20 : 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: Text(
-            'Place a flat 20 cm yellow sticker on the cow’s side, snap a photo in shade, and get a weight estimate in kg, lb, or Maunds.',
-            style: TextStyle(
-              color: c.secondaryLabel,
-              fontSize: isDesktop ? 17.5 : 15.6,
-              height: 1.56,
-            ),
-          ),
-        ),
-        SizedBox(height: isDesktop ? 28 : 20),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            HigButton(
-              label: 'Start Weighing Now',
-              trailingIcon: CupertinoIcons.arrow_right,
-              expand: false,
-              height: isDesktop ? 50 : 46,
-              onPressed: () => state.openAuth(register: false),
-            ),
-            HigButton(
-              label: 'Learn More',
-              secondary: true,
-              expand: false,
-              height: isDesktop ? 50 : 46,
-              onPressed: state.openPublicAbout,
-            ),
-          ],
-        ),
-        SizedBox(height: isDesktop ? 32 : 22),
-        Divider(height: 1, thickness: 0.8, color: c.separator),
-        SizedBox(height: isDesktop ? 20 : 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Expanded(
-              child: _SimpleHeroStat(
-                value: '1 Photo',
-                caption: 'No scale needed',
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: _SimpleHeroStat(
-                value: '20 cm',
-                caption: 'Yellow sticker',
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: _SimpleHeroStat(
-                value: '5 Units',
-                caption: 'kg, lb, Maund',
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHeroSliderCard(HigColors c) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: c.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const CowScanSlider(),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: Text(
-              'Drag the handle across the bull to compare the original photo and automatic body + sticker detection.',
-              style: TextStyle(
-                color: c.secondaryLabel,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildThreeStepsCard(HigColors c) {
-    return BentoTile(
-      title: 'Three Easy Steps',
-      subtitle:
-          'A round 20 cm sticker on the animal’s flank sets real-world scale so distance from the camera never distorts the reading.',
-      child: Column(
-        children: const [
-          _FriendlyStepRow(
-            number: '1',
-            title: 'Place a matte, rigid yellow round sticker',
-            detail:
-                'Hold or stick a stiff, non-reflective 20 cm golden-yellow circle flat against the middle of the animal’s side facing the camera.',
-          ),
-          SizedBox(height: 14),
-          _FriendlyStepRow(
-            number: '2',
-            title: 'Snap in open shade against a clean contrasting wall',
-            detail:
-                'Keep the animal out of direct sunlight and away from night flash shadows, with zero other cattle in the background, 3–5 meters straight to the side.',
-          ),
-          SizedBox(height: 14),
-          _FriendlyStepRow(
-            number: '3',
-            title: 'Confirm the sticker & see the weight',
-            detail:
-                'KiloMoo highlights the sticker in under a second — save custom sticker sizes for your session, tap Confirm, and get your weight estimate.',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBatchPhotoCard(HigColors c) {
-    return const BentoTile(
-      title: 'Upload 10+ Photos at Once',
-      subtitle:
-          'Confirm each sticker in one tap while weight estimates finish in the background — even if you lock your phone.',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          MonoTag(text: 'Multi-Photo Upload'),
-          MonoTag(text: 'Filter by Status'),
-          MonoTag(text: 'Edit Sticker Size Live'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUnitsCard(HigColors c) {
-    return BentoTile(
-      title: 'Switch Weight Units Instantly',
-      subtitle:
-          'Choose your market unit in Settings — every estimate, chart, and CSV export updates automatically.',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          MonoTag(text: 'Kilograms (kg)', tint: c.accent),
-          const MonoTag(text: 'Pounds (lb)'),
-          const MonoTag(text: 'Maunds / Mann (40 kg)'),
-          const MonoTag(text: 'Stones (st)'),
-          const MonoTag(text: 'Quintals (100 kg)'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHerdGrowthCard(HigColors c) {
-    return const BentoTile(
-      title: 'Track Weight Gain by Ear Tag',
-      subtitle:
-          'Log photo estimates, chest-tape readings, and scale checkups together to follow daily gain and target weights.',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          MonoTag(text: 'Ear-Tag Profiles'),
-          MonoTag(text: 'Growth Charts'),
-          MonoTag(text: 'Optional Scale Checkups'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAccuracyCard(HigColors c, AppState state) {
-    return BentoTile(
-      title: 'Trained on 4,548 Real Cattle Photos',
-      subtitle:
-          'Combines body outline, 9 anatomical landmarks, and 3D chest roundness — locking onto the reference sticker 98% of the time on unseen cattle.',
-      trailing: TextButton(
-        onPressed: state.openPublicAbout,
-        child: Text(
-          'How the AI works →',
-          style: TextStyle(
-            color: c.accent,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: c.surfaceWell,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Wrap(
-          spacing: 32,
-          runSpacing: 14,
-          children: const [
-            _SimpleHeroStat(
-              value: '4,548',
-              caption: 'Real cattle photos studied',
-            ),
-            _SimpleHeroStat(
-              value: '98%',
-              caption: 'Automatic sticker detection',
-            ),
-            _SimpleHeroStat(
-              value: 'Web + Android',
-              caption: 'Works on laptop & phone',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooter(BuildContext context, HigColors c, AppState state) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 10,
-        children: [
-          Text(
-            'KiloMoo  ·  Created by Muhammad Talal Khan',
-            style: TextStyle(color: c.secondaryLabel, fontSize: 14),
-          ),
-          Wrap(
-            spacing: 18,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              TextButton(
-                onPressed: state.openPublicAbout,
-                child: Text(
-                  'About KiloMoo',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 14),
                 ),
-              ),
-              TextButton(
-                onPressed: state.openResearchMonograph,
-                child: Text(
-                  'Technical & Research Details',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 14),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => CreditsModal.show(context),
-                icon: Icon(
-                  CupertinoIcons.doc_text,
-                  size: 15,
-                  color: c.secondaryLabel,
-                ),
-                label: Text(
-                  'Credits & Dataset License',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
 
-class _SimpleHeroStat extends StatelessWidget {
-  const _SimpleHeroStat({
-    required this.value,
-    required this.caption,
-  });
+                // ===========================================================
+                // 4. INTERACTIVE LIVE UNIT CONVERTER + FIELD CAPABILITIES
+                // ===========================================================
+                Container(
+                  color: c.card,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hPad,
+                    vertical: isDesktop ? 72 : 44,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: LayoutBuilder(
+                        builder: (ctx, cns) {
+                          final wide = cns.maxWidth >= 860;
+                          final converter = _buildLiveUnitShowcase(c);
+                          final capabilities = _buildCapabilityLedger(c);
 
-  final String value;
-  final String caption;
+                          if (!wide) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                converter,
+                                const SizedBox(height: 36),
+                                capabilities,
+                              ],
+                            );
+                          }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    final isMobile = MediaQuery.sizeOf(context).width < 600;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: TextStyle(
-              color: c.label,
-              fontSize: isMobile ? 20 : 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          caption,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: c.secondaryLabel,
-            fontSize: isMobile ? 12.2 : 13.4,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FriendlyStepRow extends StatelessWidget {
-  const _FriendlyStepRow({
-    required this.number,
-    required this.title,
-    required this.detail,
-  });
-
-  final String number;
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: c.accent,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                number,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: c.label,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: converter),
+                              const SizedBox(width: 56),
+                              Expanded(flex: 7, child: capabilities),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  detail,
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 14.5,
-                    height: 1.5,
+
+                // ===========================================================
+                // 5. THREE WEIGHING METHODS LEDGER TABLE
+                // ===========================================================
+                Container(
+                  color: c.canvas,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hPad,
+                    vertical: isDesktop ? 72 : 44,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Compare how cattle are weighed',
+                            style: HigTypography.heading(
+                              color: c.label,
+                              fontSize: isDesktop ? 32 : 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Use photo estimates for speed, built-in Schaeffer tape math for quick physical checks, and scale weights when available.',
+                            style: TextStyle(
+                              color: c.secondaryLabel,
+                              fontSize: 15.4,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildComparisonLedger(c),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // ===========================================================
+                // 6. FULL-WIDTH COBALT ACTION BAND (#2B56C6)
+                // ===========================================================
+                Container(
+                  color: c.accent,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hPad,
+                    vertical: isDesktop ? 56 : 40,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 28,
+                        runSpacing: 22,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 620),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Ready to weigh your herd?',
+                                  style: HigTypography.heading(
+                                    color: Colors.white,
+                                    fontSize: isDesktop ? 36 : 28,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.8,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Test 50 built-in cattle photos right away or upload straight from your phone.',
+                                  style: TextStyle(
+                                    color: Color(0xFFE6ECFF),
+                                    fontSize: 16,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 10,
+                            children: [
+                              _InverseActionButton(
+                                label: 'Start Weighing Now',
+                                bg: Colors.white,
+                                fg: const Color(0xFF0A1633),
+                                trailing: CupertinoIcons.arrow_right,
+                                onTap: () => state.openAuth(register: false),
+                              ),
+                              _InverseActionButton(
+                                label: 'About KiloMoo',
+                                bg: Colors.transparent,
+                                fg: Colors.white,
+                                borderColor: Colors.white54,
+                                onTap: state.openPublicAbout,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // ===========================================================
+                // 7. DEEP MIDNIGHT FOOTER (#0A1633)
+                // ===========================================================
+                Container(
+                  color: c.brandInk,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hPad,
+                    vertical: 28,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1280),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 20,
+                        runSpacing: 12,
+                        children: [
+                          const Text(
+                            'KiloMoo  ·  Built by Muhammad Talal Khan',
+                            style: TextStyle(
+                              color: Color(0xFFB4C3DC),
+                              fontSize: 13.8,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _footerLink('About KiloMoo', state.openPublicAbout),
+                              _footerLink(
+                                'Technical & Research Details',
+                                state.openResearchMonograph,
+                              ),
+                              _footerLink(
+                                'Credits & License',
+                                () => CreditsModal.show(context),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -713,9 +528,554 @@ class _FriendlyStepRow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildHeroCopy(
+    HigColors c,
+    AppState state, {
+    required bool isDesktop,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Know what your cattle weigh from one photo.',
+          style: HigTypography.display(
+            color: c.label,
+            fontSize: isDesktop ? 56 : 36,
+            letterSpacing: isDesktop ? -1.5 : -0.9,
+            height: 1.04,
+          ),
+        ),
+        SizedBox(height: isDesktop ? 20 : 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Text(
+            'Place a flat 20 cm yellow sticker on the flank, shoot in shade, and read weight in kg, lb, or Maunds.',
+            style: TextStyle(
+              color: c.secondaryLabel,
+              fontSize: isDesktop ? 17.5 : 15.6,
+              height: 1.56,
+            ),
+          ),
+        ),
+        SizedBox(height: isDesktop ? 30 : 22),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            HigButton(
+              label: 'Start Weighing Now',
+              trailingIcon: CupertinoIcons.arrow_right,
+              expand: false,
+              height: isDesktop ? 50 : 48,
+              onPressed: () => state.openAuth(register: false),
+            ),
+            HigButton(
+              label: 'Learn More',
+              secondary: true,
+              expand: false,
+              height: isDesktop ? 50 : 48,
+              onPressed: state.openPublicAbout,
+            ),
+          ],
+        ),
+        SizedBox(height: isDesktop ? 28 : 20),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              CupertinoIcons.checkmark_shield_fill,
+              size: 16,
+              color: c.emerald,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                'Web + Android  ·  50 built-in sample photos',
+                style: TextStyle(
+                  color: c.tertiaryLabel,
+                  fontSize: 13.4,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCameraPlate(HigColors c) {
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.separator, width: 1.0),
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CowScanSlider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+            child: Row(
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: c.emerald,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Drag across the bull to inspect outline & yellow sticker lock',
+                    style: TextStyle(
+                      color: c.secondaryLabel,
+                      fontSize: 12.8,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bandStat(({String value, String label, Color accent}) item) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          item.value,
+          style: HigTypography.display(
+            color: item.accent,
+            fontSize: 32,
+            letterSpacing: -0.9,
+            height: 1.05,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          item.label,
+          style: const TextStyle(
+            color: Color(0xFFB4C3DC),
+            fontSize: 13.4,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stepColumn(
+    HigColors c,
+    ({String num, String title, String body}) step,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          step.num,
+          style: HigTypography.mono(
+            color: c.accent,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          step.title,
+          style: HigTypography.heading(
+            color: c.label,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.35,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          step.body,
+          style: TextStyle(
+            color: c.secondaryLabel,
+            fontSize: 15,
+            height: 1.55,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLiveUnitShowcase(HigColors c) {
+    final converted = _previewUnit.fromKg(_sampleBullKg);
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: c.canvas,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.separator, width: 1.0),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sample bull readout',
+            style: TextStyle(
+              color: c.secondaryLabel,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${converted.toStringAsFixed(_previewUnit.decimals)} ${_previewUnit.symbol}',
+              style: HigTypography.display(
+                color: c.label,
+                fontSize: 48,
+                letterSpacing: -1.4,
+              ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Switch units anytime in Settings — every estimate, chart, and CSV export updates automatically.',
+            style: TextStyle(
+              color: c.secondaryLabel,
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: WeightUnit.values.map((u) {
+              final selected = u == _previewUnit;
+              return GestureDetector(
+                onTap: () => setState(() => _previewUnit = u),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: AnimatedContainer(
+                    duration: HigMotion.quick,
+                    curve: HigMotion.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? c.accent : c.card,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: selected ? c.accent : c.separator,
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Text(
+                      u.symbol,
+                      style: TextStyle(
+                        color: selected ? Colors.white : c.label,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCapabilityLedger(HigColors c) {
+    const items = [
+      (
+        icon: CupertinoIcons.layers_alt,
+        title: 'Batch photo queue that survives phone lock',
+        detail:
+            'Upload 10+ photos at once, confirm stickers rapidly, and let background jobs finish on the server even if you switch apps.',
+      ),
+      (
+        icon: CupertinoIcons.graph_square,
+        title: 'Herd profiles, daily gain & CSV reports',
+        detail:
+            'Log photo weights, chest-tape checks, and real scale weights under one ear tag to follow average daily gain toward market targets.',
+      ),
+      (
+        icon: CupertinoIcons.viewfinder,
+        title: 'Optional hand sticker circle adjustment',
+        detail:
+            'If a sticker sits on a curved flank, place the translucent 1:1 circle yourself touching at least two opposite edges.',
+      ),
+      (
+        icon: CupertinoIcons.cloud_upload,
+        title: 'Bring your own free GPU server',
+        detail:
+            'Run your own private Modal backend in one command using free monthly credits and pair the web or Android app via a link.',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: i == 0 ? 4 : 18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(items[i].icon, size: 20, color: c.accent),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        items[i].title,
+                        style: HigTypography.heading(
+                          color: c.label,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        items[i].detail,
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 14.5,
+                          height: 1.52,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (i < items.length - 1) Divider(height: 1, color: c.separator),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildComparisonLedger(HigColors c) {
+    final rows = [
+      (
+        method: 'KiloMoo Photo Scale',
+        equipment: 'Phone + 20 cm yellow sticker',
+        stress: 'None (stand 3–5 m away)',
+        time: '~10 sec / head',
+        highlight: true,
+      ),
+      (
+        method: 'Schaeffer Chest Tape (built in)',
+        equipment: 'Cloth measuring tape',
+        stress: 'Moderate (restraint needed)',
+        time: '1–2 min / head',
+        highlight: false,
+      ),
+      (
+        method: 'Steel Walk-On Weighbridge',
+        equipment: 'Heavy concrete + steel scale',
+        stress: 'High (chute & ramp)',
+        time: '3–5 min / head',
+        highlight: false,
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.separator, width: 1.0),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              color: rows[i].highlight ? c.accentSubtle : Colors.transparent,
+              child: LayoutBuilder(
+                builder: (ctx, cns) {
+                  final compact = cns.maxWidth < 680;
+                  if (compact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rows[i].method,
+                          style: TextStyle(
+                            color: rows[i].highlight ? c.accent : c.label,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${rows[i].equipment}  ·  ${rows[i].time}',
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        Text(
+                          'Animal stress: ${rows[i].stress}',
+                          style: TextStyle(
+                            color: c.tertiaryLabel,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          rows[i].method,
+                          style: TextStyle(
+                            color: rows[i].highlight ? c.accent : c.label,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          rows[i].equipment,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          rows[i].stress,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          rows[i].time,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            color: rows[i].highlight ? c.emerald : c.label,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (i < rows.length - 1) Divider(height: 1, color: c.separator),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _footerLink(String label, VoidCallback onTap) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Color(0xFFD5E0F2),
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
 }
 
-/// Shared Top Bar for Public Overview & Public About screens.
+class _InverseActionButton extends StatelessWidget {
+  const _InverseActionButton({
+    required this.label,
+    required this.bg,
+    required this.fg,
+    this.borderColor,
+    this.trailing,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color bg;
+  final Color fg;
+  final Color? borderColor;
+  final IconData? trailing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: borderColor != null
+                ? Border.all(color: borderColor!, width: 1.2)
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                Icon(trailing, size: 16, color: fg),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared Top Bar for Public Home & Public About screens.
 class PublicTopBar extends StatelessWidget {
   const PublicTopBar({
     super.key,
@@ -737,82 +1097,77 @@ class PublicTopBar extends StatelessWidget {
     final c = HigColors.of(context);
     final viewportW = MediaQuery.sizeOf(context).width;
     final compact = viewportW < 680;
-    final horizontalPad = (viewportW * 0.045).clamp(18.0, 56.0);
+    final hPad = (viewportW * 0.045).clamp(16.0, 56.0);
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.cardSolid.withValues(alpha: 0.90),
-            border: Border(bottom: BorderSide(color: c.separator)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1360),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 14 : horizontalPad,
-                    vertical: compact ? 10 : 14,
+    return Container(
+      decoration: BoxDecoration(
+        color: c.cardSolid,
+        border: Border(bottom: BorderSide(color: c.separator, width: 1.0)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1320),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 14 : hPad,
+                vertical: compact ? 10 : 12,
+              ),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: onOverview,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: AppLogo(
+                        size: compact ? 32 : 36,
+                        showWordmark: !compact || viewportW >= 355,
+                      ),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: onOverview,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: AppLogo(
-                            size: compact ? 32 : 38,
-                            showWordmark: !compact || viewportW >= 355,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      _NavTabLink(
-                        label: 'Home',
-                        active: activeTab == 'overview',
-                        onTap: onOverview,
-                      ),
-                      SizedBox(width: compact ? 2 : 6),
-                      _NavTabLink(
-                        label: 'About',
-                        active: activeTab == 'about',
-                        onTap: onAbout,
-                      ),
-                      if (!compact) ...[
-                        const SizedBox(width: 6),
-                        _NavTabLink(
-                          label: 'Credits',
-                          active: false,
-                          onTap: () => CreditsModal.show(context),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(width: 1, height: 20, color: c.separator),
-                        const SizedBox(width: 12),
-                        TextButton(
-                          onPressed: onSignIn,
-                          child: Text(
-                            'Sign In',
-                            style: TextStyle(
-                              color: c.label,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                      SizedBox(width: compact ? 6 : 10),
-                      HigButton(
-                        label: compact ? 'Sign In' : 'Get Started',
-                        expand: false,
-                        height: compact ? 36 : 40,
-                        onPressed: compact ? onSignIn : onGetStarted,
-                      ),
-                    ],
+                  const Spacer(),
+                  _NavTabLink(
+                    label: 'Home',
+                    active: activeTab == 'overview',
+                    onTap: onOverview,
                   ),
-                ),
+                  SizedBox(width: compact ? 2 : 4),
+                  _NavTabLink(
+                    label: 'About',
+                    active: activeTab == 'about',
+                    onTap: onAbout,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 4),
+                    _NavTabLink(
+                      label: 'Credits',
+                      active: false,
+                      onTap: () => CreditsModal.show(context),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(width: 1, height: 20, color: c.separator),
+                    const SizedBox(width: 10),
+                    TextButton(
+                      onPressed: onSignIn,
+                      child: Text(
+                        'Sign In',
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  SizedBox(width: compact ? 6 : 10),
+                  HigButton(
+                    label: compact ? 'Sign In' : 'Get Started',
+                    expand: false,
+                    height: compact ? 36 : 40,
+                    onPressed: compact ? onSignIn : onGetStarted,
+                  ),
+                ],
               ),
             ),
           ),
@@ -838,7 +1193,7 @@ class _NavTabLink extends StatelessWidget {
     final c = HigColors.of(context);
     return TextButton(
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       onPressed: onTap,
       child: Column(
@@ -847,20 +1202,18 @@ class _NavTabLink extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: active ? c.label : c.secondaryLabel,
-              fontSize: 15,
+              color: active ? c.accent : c.secondaryLabel,
+              fontSize: 14.5,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
           const SizedBox(height: 3),
           AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: active ? 18 : 0,
+            duration: HigMotion.quick,
+            curve: HigMotion.easeOut,
+            width: active ? 20 : 0,
             height: 2,
-            decoration: BoxDecoration(
-              color: c.accent,
-              borderRadius: BorderRadius.circular(99),
-            ),
+            color: c.accent,
           ),
         ],
       ),
