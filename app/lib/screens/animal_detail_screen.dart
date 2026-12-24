@@ -669,7 +669,6 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: c.canvas,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(animal?.tag ?? widget.initialTag),
@@ -690,7 +689,8 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      body: SafeArea(
+      body: AuroraBackground(
+        child: SafeArea(
           child: _loading
               ? const Center(child: CupertinoActivityIndicator(radius: 14))
               : RefreshIndicator(
@@ -1069,6 +1069,7 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                   ),
                 ),
         ),
+      ),
     );
   }
 }

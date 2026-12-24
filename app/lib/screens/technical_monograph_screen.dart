@@ -466,12 +466,13 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
     );
 
     return Scaffold(
-      backgroundColor: c.canvas,
-      body: Column(
-        children: [
-          topResearchBar,
-          Expanded(child: contentColumn),
-        ],
+      body: AuroraBackground(
+        child: Column(
+          children: [
+            topResearchBar,
+            Expanded(child: contentColumn),
+          ],
+        ),
       ),
     );
   }

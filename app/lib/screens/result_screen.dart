@@ -128,10 +128,10 @@ class _ResultScreenState extends State<ResultScreen> {
     final horizontalPad = isMobile ? 16.0 : 26.0;
 
     return Scaffold(
-      backgroundColor: c.canvas,
       extendBodyBehindAppBar: true,
       appBar: AppBar(title: const Text('Weight Result')),
-      body: SafeArea(
+      body: AuroraBackground(
+        child: SafeArea(
           child: ListView(
             padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 56),
             children: [
@@ -455,6 +455,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ],
           ),
         ),
+      ),
     );
   }
 

@@ -1,8 +1,13 @@
 # Progress
-Last updated: 2026-12-25 04:21 PKT
-Current phase / day: Real Heavy-Cow Annotated Tape Photo & Enriched Homepage Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
+Last updated: 2026-12-25 04:51 PKT
+Current phase / day: Distinct Home vs About, Wide Layouts, Restored Spiderweb & Cleaned Motion Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
 
 ## Done
+- **Distinct Home vs About, Wide Layouts, Restored Spiderweb & Cleaned Animations (Live):**
+  - **Removed Redundant About Buttons (`about_screen.dart`):** Deleted duplicate `Weigh With Photo` and `Sticker Guide` buttons from the authenticated `About` tab (only `Get Started Free` shows when public).
+  - **Separated Home & About (`landing_screen.dart`, `about_screen.dart`):** Removed duplicate `Three ways to weigh` table from `Home` so `Home` focuses on interactive demos/steps/tips/FAQ while `About` owns *Why It Matters + Who KiloMoo Serves + Three Ways to Weigh + Original Calibration Contributions + Author & Research Link*.
+  - **Widened Containers & Restored 60fps Spiderweb (`main.dart`, `landing_screen.dart`, `about_screen.dart`, `result_screen.dart`, `animal_detail_screen.dart`, `technical_monograph_screen.dart`, `hig_widgets.dart`):** Widened shell (`1200 → 1440`), Home (`1180 → 1360`, pill navbar `1320`, step card `1120`, FAQ `1080`), and About (`1120 → 1320`). Restored subtle `CustomPainter(repaint:)` spiderweb (`34` nodes mobile / `72` desktop, `0.15` desktop line opacity) across every screen while honoring `disableAnimations`.
+  - **Cleaned Animations (`remove-animations`):** Converted all 33 per-card `FadeSlideIn` scroll/mount fade wrappers into zero-delay pass-throughs so pages render instantaneously, keeping only purposeful feedback (`HigButton` press scale, `CowScanSlider`, and 3-step switcher).
 - **Real Heavy-Cow Model-Annotated Tape Diagram & Enriched Homepage (Live):**
   - **Real Model Annotations (`app/assets/guide/tape_measure_real.jpg`, `sticker_guide_screen.dart`):** Replaced the hand-drawn `_CowTapeDiagramPainter` silhouette with a real heavy dataset cow (`sample_images/149_s_226_F.jpg`, `226 kg`, deep-brown right-facing cow distinct from the homepage bull) annotated directly by `models/seg_best.pt` (silhouette contour), `sticker.py` (`0.992` circularity lock), and `models/pose_best.pt` (`0.982–1.000` confidence landmarks) showing **A · Heart Girth**, **B · Body Length (`Shoulder → Pin`)**, and **Sticker Lock** with zero overlapping labels.
   - **Enriched Homepage (`landing_screen.dart`):** Expanded the loved centered-showcase landing page with the real heavy-cow geometry showcase card (`Explore How the AI Works →`), 4-card yard photo tips strip, 3-method weighing comparison table (Photo Scale vs Schaeffer Chest Tape vs Steel Weighbridge), and an interactive FAQ accordion.

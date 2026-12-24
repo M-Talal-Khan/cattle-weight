@@ -103,7 +103,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _time = nextTime;
     if (_lastSize == Size.zero) return;
 
-    final activeCount = _lastSize.width < 600 ? 28 : _particles.length;
+    final activeCount = _lastSize.width < 600 ? 34 : _particles.length;
     const repelRadius = 155.0;
     const repelForce = 2100.0;
     const springK = 5.0;
@@ -211,7 +211,7 @@ class _ParticleFieldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final isMobile = size.width < 600;
-    final activeCount = isMobile ? 28 : particles.length;
+    final activeCount = isMobile ? 34 : particles.length;
     final ptr = isMobile ? null : pointerProvider();
     final baseDotColor = colors.isDark
         ? const Color(0xFF9CA3AF)
@@ -219,10 +219,10 @@ class _ParticleFieldPainter extends CustomPainter {
     final webBaseColor = colors.isDark
         ? const Color(0xFF6B7280)
         : const Color(0xFF94A3B8);
-    final linePaint = Paint()..strokeWidth = 0.75;
-    final maxLinkDist = isMobile ? 112.0 : 142.0;
-    final restingLineAlpha = isMobile ? 0.08 : 0.115;
-    final restingDotAlpha = isMobile ? 0.16 : 0.21;
+    final linePaint = Paint()..strokeWidth = 0.8;
+    final maxLinkDist = isMobile ? 124.0 : 152.0;
+    final restingLineAlpha = isMobile ? 0.11 : 0.15;
+    final restingDotAlpha = isMobile ? 0.20 : 0.27;
 
     for (var i = 0; i < activeCount; i++) {
       final p = particles[i];
@@ -279,7 +279,8 @@ class _ParticleFieldPainter extends CustomPainter {
       oldDelegate.colors.isDark != colors.isDark;
 }
 
-/// Crisp entrance animation respecting reduced-motion preferences.
+/// Zero-delay pass-through replacing legacy per-card scroll-fade wrappers
+/// (per remove-animations: eliminate repeated mount/scroll fades inside Operate & Read apps).
 class FadeSlideIn extends StatelessWidget {
   const FadeSlideIn({
     super.key,
@@ -293,26 +294,7 @@ class FadeSlideIn extends StatelessWidget {
   final double offsetY;
 
   @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) {
-      return child;
-    }
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: (190 + (delayMs ~/ 3)).clamp(170, 260)),
-      curve: HigMotion.easeOut,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, (1.0 - value) * offsetY),
-            child: child,
-          ),
-        );
-      },
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 /// Soft Tonal Pill Tag (no harsh wireframe border).

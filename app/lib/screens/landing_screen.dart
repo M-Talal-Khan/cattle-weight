@@ -79,7 +79,7 @@ class _LandingScreenState extends State<LandingScreen> {
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
     final isDesktop = viewportW >= 920;
-    final hPad = (viewportW * 0.045).clamp(16.0, 56.0);
+    final hPad = (viewportW * 0.04).clamp(16.0, 52.0);
 
     return Scaffold(
       body: AuroraBackground(
@@ -95,7 +95,7 @@ class _LandingScreenState extends State<LandingScreen> {
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1180),
+                    constraints: const BoxConstraints(maxWidth: 1360),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -293,7 +293,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    maxWidth: 880,
+                                    maxWidth: 1120,
                                   ),
                                   child: Container(
                                     padding: EdgeInsets.all(
@@ -391,25 +391,9 @@ class _LandingScreenState extends State<LandingScreen> {
                         SizedBox(height: isDesktop ? 76 : 48),
 
                         // =================================================
-                        // 7. THREE WAYS TO WEIGH COMPARISON
+                        // 7. PRACTICAL FAQ ACCORDION
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 130,
-                          child: _buildWeighingComparison(
-                            c,
-                            isDesktop: isDesktop,
-                          ),
-                        ),
-
-                        SizedBox(height: isDesktop ? 76 : 48),
-
-                        // =================================================
-                        // 8. PRACTICAL FAQ ACCORDION
-                        // =================================================
-                        FadeSlideIn(
-                          delayMs: 140,
-                          child: _buildFaqSection(c, isDesktop: isDesktop),
-                        ),
+                        _buildFaqSection(c, isDesktop: isDesktop),
 
                         SizedBox(height: isDesktop ? 64 : 42),
 
@@ -418,7 +402,7 @@ class _LandingScreenState extends State<LandingScreen> {
                         // =================================================
                         Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 960),
+                            constraints: const BoxConstraints(maxWidth: 1180),
                             child: Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: isDesktop ? 36 : 22,
@@ -514,7 +498,7 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
+                      constraints: const BoxConstraints(maxWidth: 1320),
                       child: PublicTopBar(
                         activeTab: 'overview',
                         floatingPill: true,
@@ -1038,144 +1022,10 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildWeighingComparison(HigColors c, {required bool isDesktop}) {
-    const rows = [
-      (
-        method: 'KiloMoo Photo Scale',
-        gear: 'Phone + 20 cm yellow sticker',
-        stress: 'Zero stress (3–5 m away)',
-        speed: '~10 sec / head',
-        highlight: true,
-      ),
-      (
-        method: 'Schaeffer Chest Tape (built in)',
-        gear: 'Flexible measuring tape',
-        stress: 'Moderate (restraint needed)',
-        speed: '1–2 min / head',
-        highlight: false,
-      ),
-      (
-        method: 'Steel Walk-On Weighbridge',
-        gear: 'Heavy concrete + steel chute',
-        stress: 'High (slip & injury risk)',
-        speed: '3–5 min / head',
-        highlight: false,
-      ),
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: c.cardShadow,
-      ),
-      padding: EdgeInsets.all(isDesktop ? 26 : 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Three ways to weigh your cattle',
-            style: TextStyle(
-              color: c.label,
-              fontSize: isDesktop ? 24 : 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Log photo estimates, tape measurements, and real scale weights side-by-side inside every ear-tag profile.',
-            style: TextStyle(color: c.secondaryLabel, fontSize: 14.5),
-          ),
-          const SizedBox(height: 18),
-          for (var i = 0; i < rows.length; i++) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: rows[i].highlight ? c.accentSubtle : c.surfaceWell,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: isDesktop
-                  ? Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            rows[i].method,
-                            style: TextStyle(
-                              color: rows[i].highlight ? c.accent : c.label,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            rows[i].gear,
-                            style: TextStyle(
-                              color: c.secondaryLabel,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            rows[i].stress,
-                            style: TextStyle(
-                              color: c.secondaryLabel,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            rows[i].speed,
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              color: rows[i].highlight ? c.accent : c.label,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          rows[i].method,
-                          style: TextStyle(
-                            color: rows[i].highlight ? c.accent : c.label,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${rows[i].gear}  ·  ${rows[i].speed}',
-                          style: TextStyle(
-                            color: c.secondaryLabel,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-            if (i < rows.length - 1) const SizedBox(height: 10),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildFaqSection(HigColors c, {required bool isDesktop}) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
+        constraints: const BoxConstraints(maxWidth: 1080),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

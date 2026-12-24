@@ -141,18 +141,14 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
         onOpenStickerGuide: () => setState(() => _tabIndex = 2),
       ),
       const StickerGuideScreen(key: ValueKey('page-sticker')),
-      AboutScreen(
-        key: const ValueKey('page-about'),
-        onStartCapture: () => _openWeighTab(),
-        onOpenStickerGuide: () => setState(() => _tabIndex = 2),
-      ),
+      const AboutScreen(key: ValueKey('page-about')),
       const SettingsScreen(key: ValueKey('page-settings')),
     ];
 
     final pageSwitcher = SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
+          constraints: const BoxConstraints(maxWidth: 1440),
           child: AnimatedSwitcher(
             duration: HigMotion.quick,
             switchInCurve: HigMotion.easeOut,
@@ -173,8 +169,8 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
           final collapsed = isTablet ? true : _sidebarCollapsed;
           final railWidth = collapsed ? 76.0 : 256.0;
           return Scaffold(
-            backgroundColor: c.canvas,
-            body: Row(
+            body: AuroraBackground(
+              child: Row(
                 children: [
                   ClipRect(
                     child: BackdropFilter(
@@ -467,12 +463,12 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
               Expanded(child: pageSwitcher),
             ],
           ),
-      );
+            ),
+          );
     }
 
     return Scaffold(
-      backgroundColor: c.canvas,
-      body: SafeArea(child: pageSwitcher),
+      body: AuroraBackground(child: SafeArea(child: pageSwitcher)),
       bottomNavigationBar: ClipRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),

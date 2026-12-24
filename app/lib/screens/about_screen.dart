@@ -9,20 +9,16 @@ import '../widgets/hig_widgets.dart';
 import 'landing_screen.dart';
 import 'technical_monograph_screen.dart';
 
-/// Simple, everyday, layman-friendly About page for farmers, traders, and general users.
-/// Deep formulas and CV pipeline details live on the separate TechnicalMonographScreen
-/// (hosted at `/research` and linked by a small subtle button at the bottom).
+/// Distinct editorial About page focused on WHY KiloMoo exists, WHO it helps,
+/// and the story behind its calibration approach — zero duplication with Home's
+/// interactive demo/steps and zero redundant Weigh/Sticker buttons inside the app shell.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({
     super.key,
     this.isPublic = false,
-    this.onStartCapture,
-    this.onOpenStickerGuide,
   });
 
   final bool isPublic;
-  final VoidCallback? onStartCapture;
-  final VoidCallback? onOpenStickerGuide;
 
   void _openTechnicalMonograph(BuildContext context) {
     Navigator.of(context).push(
@@ -55,437 +51,317 @@ class AboutScreen extends StatelessWidget {
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
     final isMobile = viewportW < 600;
-    final horizontalPad = isMobile
-        ? 16.0
-        : (viewportW * 0.04).clamp(20.0, 48.0);
+    final isDesktop = viewportW >= 920;
+    final hPad = isMobile ? 16.0 : (viewportW * 0.04).clamp(24.0, 52.0);
 
     final body = ListView(
       padding: EdgeInsets.fromLTRB(
-        horizontalPad,
-        isMobile ? 20 : 38,
-        horizontalPad,
+        hPad,
+        isMobile ? 22 : 36,
+        hPad,
         72,
       ),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
+            constraints: const BoxConstraints(maxWidth: 1320),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Plain-Language Hero Overview
-                FadeSlideIn(
-                  child: HigPageHeader(
-                    title: 'About KiloMoo',
-                    subtitle:
-                        'KiloMoo turns a phone camera into a gentle cattle scale and herd weight tracker using a round yellow reference sticker.',
-                    trailing: Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        if (isPublic)
-                          HigButton(
-                            label: 'Get Started Free',
-                            icon: CupertinoIcons.arrow_right,
-                            expand: false,
-                            height: isMobile ? 42 : 48,
-                            onPressed: () => state.openAuth(register: true),
-                          )
-                        else ...[
-                          if (onOpenStickerGuide != null)
-                            HigButton(
-                              label: 'Sticker Guide',
-                              icon: CupertinoIcons.circle,
-                              secondary: true,
-                              expand: false,
-                              height: isMobile ? 42 : 46,
-                              onPressed: onOpenStickerGuide,
-                            ),
-                          if (onStartCapture != null)
-                            HigButton(
-                              label: 'Weigh With Photo',
-                              icon: CupertinoIcons.viewfinder,
-                              expand: false,
-                              height: isMobile ? 42 : 46,
-                              onPressed: onStartCapture,
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
+                // 1. Clean Header — Get Started only when public (zero redundant dashboard buttons)
+                HigPageHeader(
+                  title: 'About KiloMoo',
+                  subtitle:
+                      'A calm, low-cost alternative to heavy cattle weighbridges — built so farms, livestock markets, and researchers can weigh animals safely from a single photo.',
+                  trailing: isPublic
+                      ? HigButton(
+                          label: 'Get Started Free',
+                          trailingIcon: CupertinoIcons.arrow_right,
+                          expand: false,
+                          height: isMobile ? 42 : 46,
+                          onPressed: () => state.openAuth(register: true),
+                        )
+                      : null,
                 ),
 
-                // 2. Why We Need Contactless Cattle Weighing
-                FadeSlideIn(
-                  delayMs: 50,
-                  child: BentoTile(
-                    title: 'Why Weighing Cattle Is Hard on Most Farms',
-                    subtitle:
-                        'Knowing an animal\'s weight is essential for feeding, health, and fair trade — yet most farms and livestock markets still have to guess by eye.',
-                    child: LayoutBuilder(
-                      builder: (ctx, cns) {
-                        final wide = cns.maxWidth >= 760;
-                        final items = [
-                          _ProblemCard(
+                // 2. Editorial Split: Why It Matters + Key Impact Numbers
+                LayoutBuilder(
+                  builder: (ctx, cns) {
+                    final wide = cns.maxWidth >= 860;
+                    final story = BentoTile(
+                      title: 'Why Weighing Cattle Is Hard on Most Farms',
+                      subtitle:
+                          'Weight drives fair pricing, feed planning, and medicine dosing — yet most farms still have to guess by eye.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _ProblemRow(
                             icon: CupertinoIcons.money_dollar_circle,
                             tint: c.amber,
-                            title: 'Heavy Scales Cost Thousands',
+                            title: 'Weighbridges cost thousands',
                             detail:
-                                'Steel cattle weighbridges are expensive to buy, need flat concrete foundations, and cannot travel to grazing pastures or open markets.',
+                                'Steel scales require flat concrete foundations and cannot travel to open pastures or seasonal cattle markets.',
                           ),
-                          _ProblemCard(
+                          const SizedBox(height: 14),
+                          _ProblemRow(
                             icon: CupertinoIcons.heart_slash,
                             tint: c.red,
-                            title: 'Cages Stress & Injure Cattle',
+                            title: 'Metal chutes stress and injure animals',
                             detail:
-                                'Forcing heavy bulls or pregnant cows onto narrow metal ramps causes panic, slipping, bruising, and handler injuries.',
+                                'Forcing heavy bulls or pregnant cows onto narrow steel ramps leads to panic, slipping, bruising, and handler risk.',
                           ),
-                          _ProblemCard(
+                          const SizedBox(height: 14),
+                          _ProblemRow(
                             icon: CupertinoIcons.stopwatch,
                             tint: c.indigo,
-                            title: 'Chest Tapes Require Restraint',
+                            title: 'Chest tapes require physical restraint',
                             detail:
-                                'Wrapping a measuring tape tightly around a restless animal\'s chest is slow, risky, and impractical for regular herd checkups.',
+                                'Wrapping a tape around a restless animal is slow and risky for regular herd growth checkups.',
                           ),
-                        ];
-                        if (!wide) {
-                          return Column(
-                            children: [
-                              for (var i = 0; i < items.length; i++) ...[
-                                items[i],
-                                if (i < items.length - 1)
-                                  const SizedBox(height: 12),
-                              ],
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < items.length; i++) ...[
-                              Expanded(child: items[i]),
-                              if (i < items.length - 1)
-                                const SizedBox(width: 14),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 3. Everyday Benefits for Farmers & Livestock Traders (2x2 Grid)
-                FadeSlideIn(
-                  delayMs: 90,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 14),
-                        child: Text(
-                          'How KiloMoo Helps Farmers & Traders',
-                          style: TextStyle(
-                            color: c.label,
-                            fontSize: isMobile ? 22 : 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                          ),
-                        ),
+                        ],
                       ),
-                      LayoutBuilder(
-                        builder: (ctx, cns) {
-                          final wide = cns.maxWidth >= 680;
-                          final b1 = _BenefitTile(
-                            icon: CupertinoIcons.cart_fill,
+                    );
+
+                    final whoCard = BentoTile(
+                      title: 'Who KiloMoo Is Built For',
+                      subtitle:
+                          'Practical tools for everyday livestock work and academic evaluation.',
+                      child: Column(
+                        children: [
+                          _AudienceItem(
+                            icon: CupertinoIcons.house_fill,
                             tint: c.accent,
-                            title: 'Fair Market Buying & Selling',
+                            title: 'Dairy & beef farms',
                             detail:
-                                'Check live weight in Kilograms (kg), Maunds / Mann (40 kg), Pounds (lb), or Quintals before negotiating prices at the farm gate or mandi.',
-                          );
-                          final b2 = _BenefitTile(
-                            icon: CupertinoIcons.graph_circle_fill,
+                                'Catch slow weight gain early and monitor average daily gain by ear tag.',
+                          ),
+                          const SizedBox(height: 12),
+                          _AudienceItem(
+                            icon: CupertinoIcons.cart_fill,
                             tint: c.cyan,
-                            title: 'Catch Slow Feed Gain Early',
+                            title: 'Market buyers & traders',
                             detail:
-                                'Track Average Daily Gain (ADG) and progress toward target sale weights so weak feed rations or sick animals are spotted early.',
-                          );
-                          final b3 = _BenefitTile(
+                                'Check estimates in kg, Maunds (40 kg), lb, or Quintals before agreeing a price.',
+                          ),
+                          const SizedBox(height: 12),
+                          _AudienceItem(
                             icon: CupertinoIcons.bandage_fill,
                             tint: c.amber,
-                            title: 'Safer Medicine & Dewormer Dosing',
+                            title: 'Vets & feed advisors',
                             detail:
-                                'Veterinary medicines and dewormers depend on body weight. Reliable estimates prevent wasteful over-dosing or ineffective under-dosing.',
-                          );
-                          final b4 = _BenefitTile(
-                            icon: CupertinoIcons.doc_chart_fill,
+                                'Reduce dewormer and antibiotic under-dosing or waste without restraining every head.',
+                          ),
+                          const SizedBox(height: 12),
+                          _AudienceItem(
+                            icon: CupertinoIcons.book_fill,
                             tint: c.indigo,
-                            title: 'Photo + Real Weights in One Place',
+                            title: 'Students & researchers',
                             detail:
-                                'Combine quick photo estimates with physical scale or tape weights you measured yourself, organized cleanly by ear tag and exportable to CSV.',
-                          );
-                          if (!wide) {
-                            return Column(
-                              children: [
-                                b1,
-                                const SizedBox(height: 12),
-                                b2,
-                                const SizedBox(height: 12),
-                                b3,
-                                const SizedBox(height: 12),
-                                b4,
-                              ],
-                            );
-                          }
-                          return Column(
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: b1),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: b2),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: b3),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: b4),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
+                                'Open pipeline, verified calibration workflow, and CSV export ready for analysis.',
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (!wide) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          story,
+                          const SizedBox(height: 20),
+                          whoCard,
+                        ],
+                      );
+                    }
+
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(flex: 7, child: story),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 5, child: whoCard),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 24),
+
+                // 3. Three Ways to Weigh Comparison (Lives ONLY on About — zero Home duplication)
+                BentoTile(
+                  title: 'Three Ways to Weigh in One Tracker',
+                  subtitle:
+                      'Log contactless photo estimates alongside chest-tape readings or physical scale checkups under one animal profile.',
+                  child: Column(
+                    children: [
+                      _ComparisonRow(
+                        method: 'KiloMoo Photo Scale',
+                        gear: 'Phone + 20 cm yellow sticker',
+                        stress: 'None (stand 3–5 m away)',
+                        speed: '~10 sec / head',
+                        highlight: true,
+                        isDesktop: isDesktop,
+                      ),
+                      const SizedBox(height: 10),
+                      _ComparisonRow(
+                        method: 'Schaeffer Chest Tape (built in)',
+                        gear: 'Cloth measuring tape',
+                        stress: 'Moderate (restraint needed)',
+                        speed: '1–2 min / head',
+                        highlight: false,
+                        isDesktop: isDesktop,
+                      ),
+                      const SizedBox(height: 10),
+                      _ComparisonRow(
+                        method: 'Steel Walk-On Weighbridge',
+                        gear: 'Concrete + heavy steel chute',
+                        stress: 'High (slip & injury risk)',
+                        speed: '3–5 min / head',
+                        highlight: false,
+                        isDesktop: isDesktop,
                       ),
                     ],
                   ),
                 ),
+
                 const SizedBox(height: 24),
 
-                // 4. Three Ways to Weigh in KiloMoo (Photo Sticker + Chest Tape + Scale)
-                FadeSlideIn(
-                  delayMs: 115,
-                  child: BentoTile(
-                    title: 'Three Ways to Weigh in One Tracker',
-                    subtitle:
-                        'KiloMoo never locks you into just one method. Use contactless photos for fast routine weighing, and log tape-formula or scale checkups anytime.',
-                    child: LayoutBuilder(
-                      builder: (ctx, cns) {
-                        final wide = cns.maxWidth >= 760;
-                        final methods = [
-                          _ProblemCard(
-                            icon: CupertinoIcons.camera_viewfinder,
+                // 4. Original Engineering Ideas + Creator & Research Monograph Link
+                LayoutBuilder(
+                  builder: (ctx, cns) {
+                    final wide = cns.maxWidth >= 860;
+
+                    final innovations = BentoTile(
+                      title: 'What Makes KiloMoo’s Calibration Different',
+                      subtitle:
+                          'Two practical improvements over standard single-shot cattle weight pipelines.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _ProblemRow(
+                            icon: CupertinoIcons.checkmark_shield_fill,
                             tint: c.accent,
-                            title: '1. Photo + Yellow Sticker',
+                            title: 'Two-stage sticker selection & check',
                             detail:
-                                'Fastest and completely contactless. Stand 3–5 m away in open shade; confirm the green circle (or optionally adjust it by hand if bent) for a weight in seconds.',
+                                'Shows a zoomed sticker preview before running 3D depth estimation so bad detections never silently ruin a weight reading.',
                           ),
-                          _ProblemCard(
-                            icon: CupertinoIcons.resize_h,
-                            tint: c.cyan,
-                            title: '2. Built-In Chest Tape Formula',
-                            detail:
-                                'Have an ordinary cloth or fiberglass tape? Measure Heart Girth behind the forelegs and Shoulder-to-Pin Length — KiloMoo runs Schaeffer\'s formula automatically.',
-                          ),
-                          _ProblemCard(
-                            icon: CupertinoIcons.gauge,
+                          const SizedBox(height: 14),
+                          _ProblemRow(
+                            icon: CupertinoIcons.smallcircle_circle,
                             tint: c.amber,
-                            title: '3. Physical Scale Checkups',
+                            title: 'Optional true-circle hand adjustment',
                             detail:
-                                'Whenever you weigh an animal at a market weighbridge or farm scale, log the exact weight to anchor its official growth curve and compare photo accuracy.',
+                                'When a sticker bends on a curved flank, you can optionally align a 1:1 translucent circle touching at minimum two opposite points.',
                           ),
-                        ];
-                        if (!wide) {
-                          return Column(
+                        ],
+                      ),
+                    );
+
+                    final author = BentoTile(
+                      title: 'Muhammad Talal Khan',
+                      subtitle:
+                          'Creator of KiloMoo — designed and built the DIP sticker pipeline, YOLO segmentation & pose training workflow, FastAPI backend, and Flutter Web + Android app.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Divider(height: 1, color: c.separator),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              for (var i = 0; i < methods.length; i++) ...[
-                                methods[i],
-                                if (i < methods.length - 1)
-                                  const SizedBox(height: 12),
-                              ],
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < methods.length; i++) ...[
-                              Expanded(child: methods[i]),
-                              if (i < methods.length - 1)
-                                const SizedBox(width: 14),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 5. How Photo Weighing Works in 3 Simple Steps
-                FadeSlideIn(
-                  delayMs: 130,
-                  child: BentoTile(
-                    title: 'Three Simple Steps on the Farm',
-                    subtitle:
-                        'The yellow sticker tells KiloMoo how far away the camera is, so it can measure the cow\'s real body size and roundness from one side photo.',
-                    child: Column(
-                      children: const [
-                        _SimpleStepRow(
-                          step: '1',
-                          title: 'Place a flat round yellow sticker on the flank',
-                          detail:
-                              'Use a 20 cm matte yellow circle mounted on stiff card so it stays flat against the ribcage and is easy to spot.',
-                        ),
-                        SizedBox(height: 12),
-                        _SimpleStepRow(
-                          step: '2',
-                          title: 'Take a clear side-view photo in open shade',
-                          detail:
-                              'Stand 3 to 5 meters straight to the side so the whole body (head to tail, hooves to back) fits cleanly with no other cattle behind.',
-                        ),
-                        SizedBox(height: 12),
-                        _SimpleStepRow(
-                          step: '3',
-                          title: 'Confirm the green circle & save to your herd',
-                          detail:
-                              'KiloMoo highlights the sticker first so you can verify it, then estimates weight in seconds and logs it under the animal\'s ear tag.',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 5. Quiet Author, Credits & Small Subtle Technical Link Footer
-                FadeSlideIn(
-                  delayMs: 160,
-                  child: Container(
-                    padding: EdgeInsets.all(isMobile ? 18 : 24),
-                    decoration: BoxDecoration(
-                      color: c.card,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: c.cardShadow,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Created By',
-                                    style: TextStyle(
-                                      color: c.accent,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor: c.surfaceWell,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Muhammad Talal Khan',
-                                    style: TextStyle(
-                                      color: c.label,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.3,
-                                    ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(99),
                                   ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    'Built to make reliable cattle weight estimation and herd growth tracking accessible to everyday farms, students, and researchers.',
-                                    style: TextStyle(
-                                      color: c.secondaryLabel,
-                                      fontSize: 14,
-                                      height: 1.5,
-                                    ),
+                                ),
+                                onPressed: () =>
+                                    _openTechnicalMonograph(context),
+                                icon: Icon(
+                                  CupertinoIcons.book,
+                                  size: 14,
+                                  color: c.accent,
+                                ),
+                                label: Text(
+                                  'Technical & Research Details →',
+                                  style: TextStyle(
+                                    color: c.label,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Divider(height: 1, color: c.separator),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
                                 ),
                               ),
-                              onPressed: () => CreditsModal.show(context),
-                              icon: Icon(
-                                CupertinoIcons.doc_text,
-                                size: 14,
-                                color: c.secondaryLabel,
-                              ),
-                              label: Text(
-                                'Credits & Dataset License',
-                                style: TextStyle(
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                ),
+                                onPressed: () => CreditsModal.show(context),
+                                icon: Icon(
+                                  CupertinoIcons.doc_text,
+                                  size: 14,
                                   color: c.secondaryLabel,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                                ),
+                                label: Text(
+                                  'Credits & Dataset License',
+                                  style: TextStyle(
+                                    color: c.secondaryLabel,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
+                              IconButton(
+                                tooltip:
+                                    'Copy hosted research URL (kilomoo.vercel.app/research)',
                                 visualDensity: VisualDensity.compact,
-                                backgroundColor: c.surfaceWell,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(99),
+                                onPressed: () => _copyResearchLink(context),
+                                icon: Icon(
+                                  CupertinoIcons.link,
+                                  size: 15,
+                                  color: c.tertiaryLabel,
                                 ),
                               ),
-                              onPressed: () => _openTechnicalMonograph(context),
-                              icon: Icon(
-                                CupertinoIcons.book,
-                                size: 13.5,
-                                color: c.accent,
-                              ),
-                              label: Text(
-                                'Technical & Research Details →',
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: 12.6,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip:
-                                  'Copy hosted research URL (kilomoo.vercel.app/research)',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _copyResearchLink(context),
-                              icon: Icon(
-                                CupertinoIcons.link,
-                                size: 15,
-                                color: c.tertiaryLabel,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (!wide) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          innovations,
+                          const SizedBox(height: 20),
+                          author,
+                        ],
+                      );
+                    }
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(flex: 6, child: innovations),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 6, child: author),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -497,25 +373,26 @@ class AboutScreen extends StatelessWidget {
     if (!isPublic) return body;
 
     return Scaffold(
-      backgroundColor: c.canvas,
-      body: Column(
-        children: [
-          PublicTopBar(
-            activeTab: 'about',
-            onOverview: state.openLanding,
-            onAbout: () {},
-            onSignIn: () => state.openAuth(register: false),
-            onGetStarted: () => state.openAuth(register: true),
-          ),
-          Expanded(child: body),
-        ],
+      body: AuroraBackground(
+        child: Column(
+          children: [
+            PublicTopBar(
+              activeTab: 'about',
+              onOverview: state.openLanding,
+              onAbout: () {},
+              onSignIn: () => state.openAuth(register: false),
+              onGetStarted: () => state.openAuth(register: true),
+            ),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ProblemCard extends StatelessWidget {
-  const _ProblemCard({
+class _ProblemRow extends StatelessWidget {
+  const _ProblemRow({
     required this.icon,
     required this.tint,
     required this.title,
@@ -531,140 +408,16 @@ class _ProblemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 21, color: tint),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            style: TextStyle(
-              color: c.label,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            detail,
-            style: TextStyle(
-              color: c.secondaryLabel,
-              fontSize: 14.2,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BenefitTile extends StatelessWidget {
-  const _BenefitTile({
-    required this.icon,
-    required this.tint,
-    required this.title,
-    required this.detail,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: c.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: tint),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            style: TextStyle(
-              color: c.label,
-              fontSize: 17.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            detail,
-            style: TextStyle(
-              color: c.secondaryLabel,
-              fontSize: 14.5,
-              height: 1.52,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SimpleStepRow extends StatelessWidget {
-  const _SimpleStepRow({
-    required this.step,
-    required this.title,
-    required this.detail,
-  });
-
-  final String step;
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: c.accent,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                step,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 13),
+          Icon(icon, size: 20, color: tint),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -673,16 +426,16 @@ class _SimpleStepRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   detail,
                   style: TextStyle(
                     color: c.secondaryLabel,
-                    fontSize: 14.2,
+                    fontSize: 13.8,
                     height: 1.48,
                   ),
                 ),
@@ -691,6 +444,158 @@ class _SimpleStepRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AudienceItem extends StatelessWidget {
+  const _AudienceItem({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 17, color: tint),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 14.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                detail,
+                style: TextStyle(
+                  color: c.secondaryLabel,
+                  fontSize: 13.4,
+                  height: 1.42,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ComparisonRow extends StatelessWidget {
+  const _ComparisonRow({
+    required this.method,
+    required this.gear,
+    required this.stress,
+    required this.speed,
+    required this.highlight,
+    required this.isDesktop,
+  });
+
+  final String method;
+  final String gear;
+  final String stress;
+  final String speed;
+  final bool highlight;
+  final bool isDesktop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: highlight ? c.accentSubtle : c.surfaceWell,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: isDesktop
+          ? Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    method,
+                    style: TextStyle(
+                      color: highlight ? c.accent : c.label,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    gear,
+                    style: TextStyle(color: c.secondaryLabel, fontSize: 14),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    stress,
+                    style: TextStyle(color: c.secondaryLabel, fontSize: 14),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    speed,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: highlight ? c.accent : c.label,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  method,
+                  style: TextStyle(
+                    color: highlight ? c.accent : c.label,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$gear  ·  $speed',
+                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.5),
+                ),
+                Text(
+                  'Animal stress: $stress',
+                  style: TextStyle(color: c.tertiaryLabel, fontSize: 12.8),
+                ),
+              ],
+            ),
     );
   }
 }
