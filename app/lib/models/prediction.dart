@@ -359,6 +359,53 @@ class PredictionResult {
   }
 }
 
+class AsyncPredictStart {
+  const AsyncPredictStart({
+    required this.jobId,
+    required this.requestId,
+    required this.status,
+  });
+
+  final String jobId;
+  final String requestId;
+  final String status;
+
+  factory AsyncPredictStart.fromJson(Map<String, dynamic> json) {
+    return AsyncPredictStart(
+      jobId: json['job_id'] as String,
+      requestId: json['request_id'] as String? ?? '',
+      status: json['status'] as String? ?? 'running',
+    );
+  }
+}
+
+class AsyncPredictJobStatus {
+  const AsyncPredictJobStatus({
+    required this.jobId,
+    required this.status,
+    this.result,
+    this.errorCode,
+    this.errorMessage,
+  });
+
+  final String jobId;
+  final String status;
+  final PredictionResult? result;
+  final String? errorCode;
+  final String? errorMessage;
+
+  factory AsyncPredictJobStatus.fromJson(Map<String, dynamic> json) {
+    final rawResult = json['result'] as Map<String, dynamic>?;
+    return AsyncPredictJobStatus(
+      jobId: json['job_id'] as String,
+      status: json['status'] as String? ?? 'failed',
+      result: rawResult != null ? PredictionResult.fromJson(rawResult) : null,
+      errorCode: json['error_code'] as String?,
+      errorMessage: json['error_message'] as String?,
+    );
+  }
+}
+
 const List<String> kCattleCategories = [
   'Bull / Steer',
   'Cow',

@@ -52,7 +52,8 @@ sequenceDiagram
 ## 3. Database Schema (PostgreSQL 16 + SQLModel)
 - **`users`:** `id` (PK), `email` (unique, indexed), `full_name`, `password_hash` (`bcrypt`), `created_at`.
 - **`animals`:** `id` (PK), `user_id` (FK → `users.id`, indexed), `tag` (unique per user `(user_id, tag)`), `breed` (nullable), `created_at`.
-- **`measurements`:** `id` (PK), `user_id` (FK → `users.id`, indexed), `animal_id` (FK → `animals.id`, nullable), `image_path`, `predicted_kg`, `actual_kg` (nullable, updatable via `PATCH`), `sticker_cm`, `model_version`, `created_at`.
+- **`measurements`:** `id` (PK), `user_id` (FK → `users.id`, indexed), `animal_id` (FK → `animals.id`, nullable), `image_path`, `predicted_kg`, `actual_kg` (nullable, updatable via `PATCH`), `sticker_cm`, `model_version`, `notes`, `is_manual`, `created_at`.
+- **`prediction_jobs`:** `id` (PK string), `user_id` (FK → `users.id`, indexed), `animal_id` (nullable), `request_id`, `status` (`running` / `completed` / `failed` / `cancelled`), `measurement_id` (nullable), `result_json` (TEXT), `error_code`, `error_message`, `created_at`, `updated_at`.
 
 ---
 
@@ -64,7 +65,9 @@ sequenceDiagram
 | `POST /api/v1/auth/login` | Public | Verify email/password, return JWT + user profile |
 | `GET /api/v1/auth/me` | Bearer JWT | Return current authenticated user profile |
 | `POST /api/v1/predict/sticker-preview` | Bearer JWT | **Step 1 (`Calculating dimensions...`):** Segment cow + detect circular sticker, return full preview PNG + zoomed sticker crop PNG + `(center_x, center_y, radius_px, diameter_px, scale_factor)` |
-| `POST /api/v1/predict` | Bearer JWT | **Step 2:** Run full pose + 3D Depth Pro + DIP features + regression (using approved `verified_center_x/y`, `verified_radius_px` if provided), persist `Measurement`, return weight, overlay PNG, anatomical cm, and `timing_ms` |
+| `POST /api/v1/predict/async` | Bearer JWT | **Step 2 (Async / Mobile-Safe):** Persists a `prediction_jobs` row, returns `202 Accepted` with `{job_id, request_id, status}`, and runs full inference in the background so locking/minimizing the phone never drops a weighing |
+| `GET /api/v1/predict/jobs/{job_id}` | Bearer JWT | Poll async prediction job status and fetch the completed `PredictResponse` (user-isolated, auto-saved to DB) |
+| `POST /api/v1/predict` | Bearer JWT | **Step 2 (Sync Fallback):** Run full pose + 3D Depth Pro + DIP features + regression (using approved `verified_center_x/y`, `verified_radius_px` if provided), persist `Measurement`, return weight, overlay PNG, anatomical cm, and `timing_ms` |
 | `PATCH /api/v1/measurements/{id}` | Bearer JWT | Record or update `actual_kg` (weighing-scale ground truth) on a saved measurement |
 | `GET /api/v1/animals` | Bearer JWT | List current user's animals (newest first, with latest weight summary) |
 | `POST /api/v1/animals` | Bearer JWT | Register a new animal under the current user |
@@ -83,6 +86,10 @@ sequenceDiagram
   1. **Frontend (Vercel):** Static `app/build/web` deployed to `https://kilomoo.vercel.app`.
   2. **Backend & ML Compute (Modal T4 GPU):** `deploy/modal_app.py` serving FastAPI on `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (**NVIDIA T4 GPU**, 8 GB RAM, `scaledown_window=120`, persistent `kilomoo-uploads` and `kilomoo-hf-cache` volumes, secret `kilomoo-secrets`).
   3. **Database (Neon PostgreSQL):** Serverless PostgreSQL project `round-haze-08505793` (`db.py` auto-normalizes `postgresql://` → `postgresql+psycopg://`).
+- **Bring Your Own Free Modal Attachment Server (Self-Hosted Option):**
+  - Any user can deploy their own private serverless Modal T4 GPU server using `scripts/deploy_modal.ps1` (Windows), `scripts/deploy_modal.sh` (macOS/Linux), or `docs/DEPLOY_PROMPT.md` (AI coding agent prompt).
+  - Setting `KILOMOO_DB_MODE=sqlite` (script default) stores SQLite inside the persistent `kilomoo-uploads` Modal Volume with `max_containers=1` and write-time `uploads_vol.commit.aio()` middleware — requiring only **one** Modal account (`$30/mo` free credits, `$0` spend cap). Passing a Neon/PostgreSQL `DATABASE_URL` switches to full multi-container Postgres seamlessly.
+  - Web users attach their server in 1 click via `https://kilomoo.vercel.app/?server=<URL-encoded-modal-url>` (`AppState.parsePairedServerUrl`); Android APK users paste the URL in **Settings → Advanced Server & AI Memory → Server URL**.
 - **Next Cloud Upgrades:**
-  1. **Async Background Jobs:** Return `job_id` immediately from `/predict` and poll/persist to Neon so mobile app backgrounding never interrupts predictions.
-  2. **Object Storage:** Optional S3 / Cloudflare R2 / Neon Object Storage for permanent cloud image archival.
+  1. **Object Storage:** Optional S3 / Cloudflare R2 / Neon Object Storage for permanent cloud image archival.
+  2. **Public Weight Auto-Download:** Auto-fetch `models/*.pt` and `regression_bundle.joblib` from GitHub Releases / Kaggle inside `deploy_modal.*` when users clone without local weight files.

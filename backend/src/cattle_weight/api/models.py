@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import Column, Text, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -64,3 +64,21 @@ class Measurement(SQLModel, table=True):
 
     owner: User | None = Relationship(back_populates="measurements")
     animal: Animal | None = Relationship(back_populates="measurements")
+
+
+class PredictionJob(SQLModel, table=True):
+    """Persistent async weight-prediction job surviving mobile app backgrounding."""
+
+    __tablename__ = "prediction_jobs"
+
+    id: str = Field(primary_key=True, max_length=64)
+    user_id: int | None = Field(default=None, foreign_key="users.id", index=True)
+    animal_id: int | None = Field(default=None, foreign_key="animals.id")
+    request_id: str | None = Field(default=None, max_length=128)
+    status: str = Field(default="running", max_length=32, index=True)
+    measurement_id: int | None = Field(default=None, foreign_key="measurements.id")
+    result_json: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    error_code: str | None = Field(default=None, max_length=64)
+    error_message: str | None = Field(default=None, max_length=1000)
+    created_at: datetime = Field(default_factory=_utc_now, nullable=False)
+    updated_at: datetime = Field(default_factory=_utc_now, nullable=False)

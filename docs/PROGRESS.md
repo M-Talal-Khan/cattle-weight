@@ -1,8 +1,15 @@
 # Progress
-Last updated: 2026-12-24 13:05 PKT
-Current phase / day: Herd Management, Two-Tier About, Built-In Tape Calculator & Optional True-Circle Manual Sticker Calibration Live — Next: Self-Hosted Modal Deploy Script & Async Background Jobs
+Last updated: 2026-12-25 01:45 PKT
+Current phase / day: Async Background Prediction Jobs & Bring Your Own Free Modal Server Completed & Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
 
 ## Done
+- **Async Background Prediction Jobs & Bring Your Own Free Modal Server (Live):**
+  - **Async Prediction Jobs (`models.py`, `schemas.py`, `routes.py`, `api_client.dart`, `app_state.dart`):** Added persistent `prediction_jobs` SQLModel table + `POST /api/v1/predict/async` (`202 Accepted` → `job_id`) and `GET /api/v1/predict/jobs/{job_id}` (user-isolated polling, DB auto-save on completion, `JOB_EXPIRED` stale-job recovery, cooperative cancel). Flutter now submits asynchronously with transient network-drop retry tolerance (locking or minimizing a phone mid-calculation recovers the result automatically) and transparently falls back to synchronous `/api/v1/predict` if attached to an older server. Verified `41/41 pytest` + `ruff` clean.
+  - **Bring Your Own Free Modal Attachment Server (`deploy/modal_app.py`, `scripts/deploy_modal.ps1`, `scripts/deploy_modal.sh`, `docs/DEPLOY_PROMPT.md`, `app_state.dart`, `settings_screen.dart`):**
+    - Upgraded `deploy/modal_app.py` to support **both** hosted Neon PostgreSQL mode and **1-account BYO SQLite mode** (`KILOMOO_DB_MODE=sqlite` → `sqlite:////app/uploads/kilomoo.db` with `max_containers=1` and automatic Modal Volume `commit.aio()` middleware on writes), plus graceful empty-`models/` stub fallback and configurable app/secret/volume/GPU env vars.
+    - Created 1-command deploy scripts (`scripts/deploy_modal.ps1` / `scripts/deploy_modal.sh`) that authenticate Modal, generate a fresh random `JWT_SECRET_KEY`, create `kilomoo-secrets`, deploy `deploy/modal_app.py`, and print a **1-click Web pairing URL** (`https://kilomoo.vercel.app/?server=<encoded-modal-url>`).
+    - Created copy-paste AI Agent deployment prompt (`docs/DEPLOY_PROMPT.md`) so anyone using Antigravity, Claude Code, Cursor, or Codex can attach their own free `$30/mo` Modal T4 GPU server in minutes at `$0` cost to the author.
+    - Wired `?server=` / `#/?server=` pairing URL parsing (`AppState.parsePairedServerUrl` — clears stale auth tokens when switching servers, rejects non-`http`/`https` schemes) and added **Copy Pairing Link** + **Copy Deploy Command** inside `Settings → Advanced Server & AI Memory`.
 - **Optional True-Circle Manual Sticker Calibration, Built-In Schaeffer Tape Calculator & Full App Flow Revamp (Live):**
   - **Optional True-Circle Manual Sticker Adjustment (`manual_sticker_editor.dart`, `capture_screen.dart`, `app_state.dart`):** Added an optional hand-adjustment dialog (`Adjust Circle (Optional)` + failed-detection rescue `Place Sticker Circle by Hand`) where the reference ring remains strictly a **1:1 true geometric circle** (`radiusPx`) with drag panning, `1 px` fine-nudge arrows, radius slider, and live **3.5× zoom loupe**, paired with visual & text guidance for the **Bent-Sticker Two-Opposite-Point Rule** (recovering the true un-foreshortened physical diameter $D$).
   - **Built-In Chest Tape Measure Method (`weight_dialogs.dart`, `sticker_guide_screen.dart`, `about_screen.dart`):** Added live **Schaeffer's Formula** calculation ($W_{\text{lb}} = G_{\text{in}}^2 \times L_{\text{in}} / \text{divisor}$ across `Standard ÷300`, `Heavy ÷285`, `Lean ÷315` in `cm` or `in`) inside `+ Log Real Weight` and inside a new **Tape Measure Method** tab in the Field Guide (with custom anatomical cow Heart-Girth & Body-Length diagram and 1-tap `Save to My Herd`), plus revamped `About` to present all 3 weighing methods together.
@@ -37,11 +44,8 @@ Current phase / day: Herd Management, Two-Tier About, Built-In Tape Calculator &
 ## Next Steps / Master Roadmap (Execute in This Exact Order When Requested)
 1. ~~**Herd Management & Animal Weight Tracking ("My Herd" Optimization):**~~ *(Completed & Deployed)*
 2. ~~**Simplified Layman In-App "About" + Hosted Technical Monograph (`/research`) + HCI Real-Weight Overhaul:**~~ *(Completed & Deployed)*
-3. **Self-Hosted Modal Option & Async Mobile Backgrounding Polish (Exact Next Step):**
-   - ~~Keep automatic sticker detection as the default, and add an **optional manual circle adjustment** tool on the Confirm Sticker step + bent-sticker two-opposite-point directions.~~ *(Completed & Deployed)*
-   - **Bring Your Own Free Cloud Server (Self-Hosted Modal Script + AI Deploy Prompt):** Ship a 1-command deploy script (`scripts/deploy_modal.ps1` / `.sh`) + copy-paste AI agent prompt (`docs/DEPLOY_PROMPT.md`) that sets up a user's own free Modal T4 GPU backend (with single-account persistent-volume SQLite default or optional Neon Postgres, auto-downloaded release weights, and QR/deep-link server pairing in KiloMoo) so users can run KiloMoo free forever on their own \$30/mo Modal quota without burning the author's credits.
-   - Add async background prediction jobs (`POST /api/v1/predict/async` → `job_id` + status polling / DB auto-save) so minimizing or closing the mobile app mid-prediction never drops an active weighing.
-4. **Dataset Preparation, Model Fine-Tuning & Recording Results:**
+3. ~~**Optional Manual Sticker Calibration, Tape Calculator, BYO Free Modal Server & Async Mobile Backgrounding Jobs:**~~ *(Completed & Deployed)*
+4. **Dataset Preparation, Model Fine-Tuning & Recording Results (Exact Next Step):**
    - Once the prepared/expanded dataset is ready, fine-tune the pipeline models (`YOLOv8-seg`, `YOLOv8-pose`, real-cow sticker calibration, and upgraded `06_regression` features/ensembles) and systematically record all validation/test metrics and ablation results.
 5. **Sync & Push to Kaggle and GitHub:**
    - Update and publish the polished **GitHub** repository (`README.md`, architecture, results, link to deployed technical About, Release APK) and **Kaggle** notebooks/weights (`00`–`06`, `CC BY 4.0` attribution, link to deployed technical About) — written in a **100% natural human-authored tone (zero AI clichés)** and kept strictly in sync whenever future changes happen.
@@ -58,6 +62,11 @@ Current phase / day: Herd Management, Two-Tier About, Built-In Tape Calculator &
 - **Manual Sticker Bent-Surface Rule:** Manual sticker ring correction is **optional**; directions must explicitly guide the user that if a sticker is bent/curved, they should size/align the circle so the sticker touches the circle at **minimum two opposite points**.
 - **Keep GitHub & Kaggle Synced:** Whenever pipeline, model, or benchmark changes are made in the future, update both GitHub and Kaggle together.
 - **UI Design Prompt Reference (`docs/UI_DESIGN_PROMPT.md`):** Keep `docs/UI_DESIGN_PROMPT.md` updated in sync whenever UI/UX patterns evolve.
+- **Bring Your Own Free Modal Server Reference (`docs/DEPLOY_PROMPT.md`):**
+  - Users can attach their own private serverless Modal T4 GPU backend (`$30/mo` free credits, `$0` spend cap, card verification required by Modal) via `.\scripts\deploy_modal.ps1` (Windows), `./scripts/deploy_modal.sh` (macOS/Linux), or pasting `docs/DEPLOY_PROMPT.md` into an AI coding agent.
+  - Default BYO mode stores SQLite inside the persistent `kilomoo-uploads` Modal Volume (`KILOMOO_DB_MODE=sqlite`, `max_containers=1`, auto `uploads_vol.commit.aio()` middleware on writes) so only **1 cloud account** is needed; passing `-DatabaseUrl` (or env `DATABASE_URL`) switches cleanly to Neon/PostgreSQL.
+  - Pairing URL format: `https://kilomoo.vercel.app/?server=<URL-encoded-https-modal-url>` (automatically persists server URL & clears stale auth token from previous servers; Android APK users paste the `https://*.modal.run` URL in `Settings → Advanced Server & AI Memory → Server URL`).
+  - Future public-release reminder: once model weights are finalized and published on GitHub Releases / Kaggle, optionally add an auto-download step inside `scripts/deploy_modal.*` for users who clone without `models/*.pt`.
 - **Live Cloud Stack Reference:**
   - **Web App (Vercel):** `https://kilomoo.vercel.app` (deploy via `npx --yes vercel deploy app/build/web --prod --yes`)
   - **Backend API (Modal):** `https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run` (deploy via `backend\.venv\Scripts\modal.exe deploy deploy/modal_app.py`; secret `kilomoo-secrets`; volumes `kilomoo-uploads`, `kilomoo-hf-cache`)

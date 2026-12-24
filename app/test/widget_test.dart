@@ -103,6 +103,34 @@ void main() {
       qItem.manualRadiusPx = 42.5;
       expect(qItem.hasManualSticker, isTrue);
       expect(qItem.effectiveRadiusPx, 42.5);
+
+      // Verify BYO Modal `?server=` URL pairing parser (query + hash fragment) & rejection of invalid schemes
+      expect(
+        AppState.parsePairedServerUrl(
+          Uri.parse('https://kilomoo.vercel.app/?server=https%3A%2F%2Falice--kilomoo-api.modal.run%2F'),
+        ),
+        'https://alice--kilomoo-api.modal.run',
+      );
+      expect(
+        AppState.parsePairedServerUrl(
+          Uri.parse('https://kilomoo.vercel.app/#/?server=http://192.168.1.5:8000'),
+        ),
+        'http://192.168.1.5:8000',
+      );
+      expect(
+        AppState.parsePairedServerUrl(
+          Uri.parse('https://kilomoo.vercel.app/?server=javascript:alert(1)'),
+        ),
+        isNull,
+      );
+
+      // Verify async job status deserialization
+      final runningJob = AsyncPredictJobStatus.fromJson({
+        'job_id': 'job_123',
+        'status': 'running',
+      });
+      expect(runningJob.status, 'running');
+      expect(runningJob.result, isNull);
     },
   );
 

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/prediction.dart';
@@ -713,6 +714,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   onPressed: state.isLoading
                                       ? null
                                       : _saveAndTest,
+                                ),
+                                const SizedBox(height: 16),
+                                Container(
+                                  padding: const EdgeInsets.all(15),
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceWell,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Bring Your Own Free Modal Server',
+                                        style: TextStyle(
+                                          color: c.label,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Deploy your own private serverless T4 GPU backend using your free \$30/mo Modal quota (no extra database needed — defaults to SQLite on a Modal Volume).',
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: 12.6,
+                                          height: 1.42,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          TextButton.icon(
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: c.cardSolid,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                            onPressed: () async {
+                                              await Clipboard.setData(
+                                                ClipboardData(
+                                                  text: state.webPairingUrl,
+                                                ),
+                                              );
+                                              if (!context.mounted) return;
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    '1-click Web pairing link copied!',
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            icon: Icon(
+                                              CupertinoIcons.link,
+                                              size: 14,
+                                              color: c.accent,
+                                            ),
+                                            label: const Text(
+                                              'Copy Pairing Link',
+                                            ),
+                                          ),
+                                          TextButton.icon(
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: c.cardSolid,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                            onPressed: () async {
+                                              await Clipboard.setData(
+                                                const ClipboardData(
+                                                  text:
+                                                      r'.\scripts\deploy_modal.ps1',
+                                                ),
+                                              );
+                                              if (!context.mounted) return;
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    'Copied PowerShell deploy command (see docs/DEPLOY_PROMPT.md).',
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            icon: Icon(
+                                              CupertinoIcons.doc_on_doc,
+                                              size: 14,
+                                              color: c.accent,
+                                            ),
+                                            label: const Text(
+                                              'Copy Deploy Command',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

@@ -277,6 +277,32 @@ class AppState extends ChangeNotifier {
   }
 
   static const String hostedResearchUrl = 'https://kilomoo.vercel.app/research';
+  static const String hostedWebAppUrl = 'https://kilomoo.vercel.app';
+
+  String get webPairingUrl =>
+      '$hostedWebAppUrl/?server=${Uri.encodeComponent(_serverUrl)}';
+
+  /// Extracts a valid `?server=https://...` pairing URL from either top-level
+  /// query params or hash-fragment query params (e.g. from a BYO Modal deploy link).
+  static String? parsePairedServerUrl(Uri uri) {
+    String? candidate = uri.queryParameters['server'];
+    if ((candidate == null || candidate.trim().isEmpty) &&
+        uri.fragment.contains('server=')) {
+      final frag = uri.fragment;
+      final qIdx = frag.indexOf('?');
+      final parsedFrag = Uri.tryParse(qIdx >= 0 ? frag.substring(qIdx) : '?$frag');
+      candidate = parsedFrag?.queryParameters['server'];
+    }
+    if (candidate == null) return null;
+    final trimmed = candidate.trim().replaceAll(RegExp(r'/+$'), '');
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null ||
+        (parsed.scheme != 'http' && parsed.scheme != 'https') ||
+        parsed.host.isEmpty) {
+      return null;
+    }
+    return trimmed;
+  }
 
   static bool _uriRequestsResearch(Uri uri) {
     final p = uri.path.toLowerCase();
@@ -336,7 +362,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadSettings({bool fetchRemote = true}) async {
     final prefs = await SharedPreferences.getInstance();
-    _serverUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
+    final savedUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
+    final pairedUrl = parsePairedServerUrl(Uri.base);
     _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 20.0;
     _sessionStickerCm = _stickerDiameterCm;
     final rawCustom = prefs.getStringList(_keySavedCustomStickerSizes) ?? [];
@@ -352,6 +379,19 @@ class AppState extends ChangeNotifier {
       prefs.getString(_keyModelMemoryMode),
     );
     _authToken = prefs.getString(_keyAuthToken);
+    if (pairedUrl != null) {
+      _serverUrl = pairedUrl;
+      await prefs.setString(_keyServerUrl, pairedUrl);
+      if (pairedUrl != savedUrl.replaceAll(RegExp(r'/+$'), '')) {
+        _authToken = null;
+        _currentUser = null;
+        await prefs.remove(_keyAuthToken);
+        _publicRoute = PublicRoute.auth;
+      }
+      _healthSummary = 'Paired server: $pairedUrl';
+    } else {
+      _serverUrl = savedUrl;
+    }
     final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
     _themeMode = switch (savedTheme) {
       'dark' => ThemeMode.dark,
@@ -976,19 +1016,47 @@ class AppState extends ChangeNotifier {
       item.activeRequestId = reqId;
       _activeCancelTokens[item.id] = token;
       try {
-        final result = await _client.predict(
-          imageBytes: item.imageBytes,
-          filename: item.filename,
-          stickerDiameterCm: item.stickerCm,
-          animalId: item.animalId,
-          actualKg: item.knownActualKg,
-          verifiedCenterX: cx,
-          verifiedCenterY: cy,
-          verifiedRadiusPx: rPx,
-          requestId: reqId,
-          holdModels: _hasPendingQueueWork(excludingId: item.id),
-          cancelToken: token,
-        );
+        PredictionResult result;
+        try {
+          final started = await _client.startAsyncPrediction(
+            imageBytes: item.imageBytes,
+            filename: item.filename,
+            stickerDiameterCm: item.stickerCm,
+            animalId: item.animalId,
+            actualKg: item.knownActualKg,
+            verifiedCenterX: cx,
+            verifiedCenterY: cy,
+            verifiedRadiusPx: rPx,
+            requestId: reqId,
+            holdModels: _hasPendingQueueWork(excludingId: item.id),
+            cancelToken: token,
+          );
+          item.activeRequestId = started.requestId.isNotEmpty
+              ? started.requestId
+              : reqId;
+          result = await _pollAsyncJobResult(
+            jobId: started.jobId,
+            item: item,
+            token: token,
+          );
+        } on ApiException catch (e) {
+          // Transparent fallback for older self-hosted servers without /predict/async
+          if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+          result = await _client.predict(
+            imageBytes: item.imageBytes,
+            filename: item.filename,
+            stickerDiameterCm: item.stickerCm,
+            animalId: item.animalId,
+            actualKg: item.knownActualKg,
+            verifiedCenterX: cx,
+            verifiedCenterY: cy,
+            verifiedRadiusPx: rPx,
+            requestId: reqId,
+            holdModels: _hasPendingQueueWork(excludingId: item.id),
+            cancelToken: token,
+          );
+        }
+
         if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
         item.result = result;
         _preemptedIds.remove(item.id);
@@ -1030,6 +1098,64 @@ class AppState extends ChangeNotifier {
     }
     refreshMemoryStatus();
     notifyListeners();
+  }
+
+  /// Polls `GET /api/v1/predict/jobs/{jobId}` with brief network-blip tolerance
+  /// so locking or minimizing the mobile app mid-prediction still recovers the result.
+  Future<PredictionResult> _pollAsyncJobResult({
+    required String jobId,
+    required WeighQueueItem item,
+    required CancelToken token,
+  }) async {
+    var consecutiveNetErrors = 0;
+    final deadline = DateTime.now().add(const Duration(minutes: 5));
+
+    while (DateTime.now().isBefore(deadline)) {
+      if (item.cancelled || token.isCancelled) {
+        throw ApiException('CANCELLED', 'Prediction cancelled.');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (item.cancelled || token.isCancelled) {
+        throw ApiException('CANCELLED', 'Prediction cancelled.');
+      }
+      try {
+        final statusResp = await _client.getPredictionJobStatus(
+          jobId,
+          cancelToken: token,
+        );
+        consecutiveNetErrors = 0;
+        if (statusResp.status == 'completed' && statusResp.result != null) {
+          return statusResp.result!;
+        }
+        if (statusResp.status == 'cancelled') {
+          throw ApiException(
+            'CANCELLED',
+            statusResp.errorMessage ?? 'Prediction cancelled.',
+          );
+        }
+        if (statusResp.status == 'failed') {
+          throw ApiException(
+            statusResp.errorCode ?? 'PREDICTION_FAILED',
+            statusResp.errorMessage ?? 'Weight estimation failed.',
+          );
+        }
+      } on ApiException catch (e) {
+        if (e.code == 'CANCELLED' ||
+            e.code == 'PREDICTION_FAILED' ||
+            e.code == 'JOB_EXPIRED' ||
+            e.statusCode == 404 ||
+            e.statusCode == 422) {
+          rethrow;
+        }
+        consecutiveNetErrors += 1;
+        if (consecutiveNetErrors >= 12) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+      }
+    }
+    throw ApiException(
+      'TIMEOUT',
+      'Prediction took longer than expected. Tap Try Again.',
+    );
   }
 
   void retryQueueItem(String itemId) {

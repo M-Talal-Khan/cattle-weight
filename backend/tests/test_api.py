@@ -467,3 +467,46 @@ def test_legacy_db_column_upgrade_idempotent(tmp_path: Path) -> None:
     assert {"user_id", "notes", "is_manual"}.issubset(meas_cols)
 
 
+def test_async_prediction_job_submit_poll_and_isolation(client: TestClient) -> None:
+    headers_a = _register_and_headers(client, email="async_a@example.com")
+    headers_b = _register_and_headers(client, email="async_b@example.com")
+    animal_id = client.post(
+        "/api/v1/animals",
+        json={"tag": "ASYNC-101"},
+        headers=headers_a,
+    ).json()["id"]
+
+    start_resp = client.post(
+        "/api/v1/predict/async",
+        data={
+            "sticker_diameter_cm": "20.0",
+            "animal_id": str(animal_id),
+            "verified_center_x": "120.0",
+            "verified_center_y": "90.0",
+            "verified_radius_px": "22.0",
+            "request_id": "async_req_1",
+        },
+        files={"image": ("cow.jpg", _make_test_jpeg_bytes(), "image/jpeg")},
+        headers=headers_a,
+    )
+    assert start_resp.status_code == 202
+    job_id = start_resp.json()["job_id"]
+    assert start_resp.json()["request_id"] == "async_req_1"
+
+    # Other users cannot read User A's prediction job
+    assert client.get(f"/api/v1/predict/jobs/{job_id}", headers=headers_b).status_code == 404
+
+    # TestClient executes FastAPI BackgroundTasks before returning, so polling returns completed!
+    poll_resp = client.get(f"/api/v1/predict/jobs/{job_id}", headers=headers_a)
+    assert poll_resp.status_code == 200
+    polled = poll_resp.json()
+    assert polled["status"] == "completed"
+    assert polled["result"]["animal_id"] == animal_id
+    assert polled["result"]["measurement_id"] is not None
+    assert is_valid_png_base64(polled["result"]["overlay_png_base64"])
+
+    # Animal summary already contains the auto-saved measurement
+    animal_detail = client.get(f"/api/v1/animals/{animal_id}", headers=headers_a).json()
+    assert animal_detail["measurement_count"] == 1
+
+

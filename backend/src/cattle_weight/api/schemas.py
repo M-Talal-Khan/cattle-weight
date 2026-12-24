@@ -129,6 +129,27 @@ class PredictResponse(BaseModel):
     model_version: str
 
 
+JobStatusLiteral = Literal["running", "completed", "failed", "cancelled"]
+
+
+class AsyncPredictStartResponse(BaseModel):
+    """Response for POST /api/v1/predict/async (202 Accepted)."""
+
+    job_id: str
+    request_id: str
+    status: JobStatusLiteral = "running"
+
+
+class AsyncPredictJobStatusResponse(BaseModel):
+    """Response for GET /api/v1/predict/jobs/{job_id}."""
+
+    job_id: str
+    status: JobStatusLiteral
+    result: PredictResponse | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
 AnimalStatus = Literal["active", "ready_for_sale", "sold", "archived"]
 
 

@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -39,12 +40,14 @@ from cattle_weight.api.auth import (
 )
 from cattle_weight.api.config import Settings, get_settings
 from cattle_weight.api.db import check_db_connection, get_session
-from cattle_weight.api.models import Animal, Measurement, User
+from cattle_weight.api.models import Animal, Measurement, PredictionJob, User
 from cattle_weight.api.schemas import (
     AnimalCreate,
     AnimalDetailRead,
     AnimalRead,
     AnimalUpdate,
+    AsyncPredictJobStatusResponse,
+    AsyncPredictStartResponse,
     AuthResponse,
     HealthResponse,
     LoginRequest,
@@ -583,6 +586,373 @@ async def sticker_preview(
     )
 
 
+def _get_active_async_jobs(app: object) -> set[str]:
+    state = getattr(app, "state", app)
+    active = getattr(state, "active_async_jobs", None)
+    if active is None:
+        active = set()
+        state.active_async_jobs = active
+    return active
+
+
+def _build_verified_sticker(
+    pipeline: object,
+    settings: Settings,
+    sticker_diameter_cm: float,
+    verified_center_x: float | None,
+    verified_center_y: float | None,
+    verified_radius_px: float | None,
+) -> StickerDetection | None:
+    if (
+        verified_center_x is None
+        or verified_center_y is None
+        or verified_radius_px is None
+    ):
+        return None
+    train_cm = (
+        pipeline.bundle.training_sticker_cm  # type: ignore[attr-defined]
+        if pipeline is not None
+        else settings.default_training_sticker_cm
+    )
+    target_r = compute_target_radius_px(sticker_diameter_cm, train_cm)
+    return StickerDetection(
+        found=True,
+        center_xy=(verified_center_x, verified_center_y),
+        radius_px=verified_radius_px,
+        area_px=math.pi * (verified_radius_px**2),
+        circularity=1.0,
+        scale_factor=target_r / verified_radius_px,
+        method="verified",
+    )
+
+
+def _persist_prediction_record(
+    *,
+    session: Session,
+    user_id: int | None,
+    animal_id: int | None,
+    stored_filename: str,
+    sticker_diameter_cm: float,
+    actual_kg: float | None,
+    prediction: object,
+    overlay_b64: str,
+) -> PredictResponse:
+    record = Measurement(
+        user_id=user_id,
+        animal_id=animal_id,
+        image_path=stored_filename,
+        predicted_kg=prediction.weight_kg,  # type: ignore[attr-defined]
+        actual_kg=actual_kg,
+        sticker_cm=sticker_diameter_cm,
+        model_version=prediction.model_version,  # type: ignore[attr-defined]
+    )
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return PredictResponse(
+        measurement_id=record.id,
+        animal_id=record.animal_id,
+        weight_kg=prediction.weight_kg,  # type: ignore[attr-defined]
+        sticker=StickerInfo(**prediction.sticker),  # type: ignore[attr-defined]
+        measurements_cm=MeasurementsCm(**prediction.measurements_cm),  # type: ignore[attr-defined]
+        overlay_png_base64=overlay_b64,
+        timing_ms=TimingMs(**prediction.timing_ms),  # type: ignore[attr-defined]
+        model_version=prediction.model_version,  # type: ignore[attr-defined]
+    )
+
+
+def _run_stub_prediction_overlay(
+    *,
+    image_bgr: np.ndarray,
+    sticker_diameter_cm: float,
+    model_version: str,
+    verified_center_x: float | None,
+    verified_center_y: float | None,
+    verified_radius_px: float | None,
+) -> tuple[object, str]:
+    prediction = predict_stub(
+        sticker_diameter_cm=sticker_diameter_cm,
+        model_version=model_version,
+    )
+    canvas = image_bgr.copy()
+    h, w = canvas.shape[:2]
+    cx = verified_center_x if verified_center_x is not None else w * 0.52
+    cy = verified_center_y if verified_center_y is not None else h * 0.48
+    r_px = (
+        verified_radius_px
+        if verified_radius_px is not None
+        else max(8.0, min(w, h) * 0.08)
+    )
+    cv2.rectangle(
+        canvas,
+        (int(w * 0.14), int(h * 0.18)),
+        (int(w * 0.86), int(h * 0.84)),
+        (255, 160, 40),
+        2,
+    )
+    cv2.circle(
+        canvas,
+        (int(round(cx)), int(round(cy))),
+        max(2, int(round(r_px))),
+        (0, 255, 0),
+        3,
+    )
+    overlay_b64 = _encode_png_base64(canvas) or prediction.overlay_png_base64
+    return prediction, overlay_b64
+
+
+def _execute_async_job_sync(
+    *,
+    app: object,
+    bind_engine: object,
+    settings: Settings,
+    job_id: str,
+    request_id: str,
+    user_id: int | None,
+    animal_id: int | None,
+    stored_filename: str,
+    image_bgr: np.ndarray,
+    sticker_diameter_cm: float,
+    actual_kg: float | None,
+    verified_center_x: float | None,
+    verified_center_y: float | None,
+    verified_radius_px: float | None,
+    hold_models: bool,
+) -> None:
+    """Worker thread for POST /api/v1/predict/async; immune to client HTTP disconnects."""
+    active_jobs = _get_active_async_jobs(app)
+    app_state = getattr(app, "state", app)
+    registry: dict[str, threading.Event] | None = getattr(
+        app_state, "cancel_registry", None
+    )
+    if registry is None:
+        registry = {}
+        app_state.cancel_registry = registry
+    cancelled_ids: set[str] | None = getattr(
+        app_state, "cancelled_request_ids", None
+    )
+    if cancelled_ids is None:
+        cancelled_ids = set()
+        app_state.cancelled_request_ids = cancelled_ids
+
+    cancel_event = threading.Event()
+    if request_id in cancelled_ids:
+        cancelled_ids.discard(request_id)
+        cancel_event.set()
+    registry[request_id] = cancel_event
+
+    pipeline = getattr(app_state, "pipeline", None)
+    verified_st = _build_verified_sticker(
+        pipeline,
+        settings,
+        sticker_diameter_cm,
+        verified_center_x,
+        verified_center_y,
+        verified_radius_px,
+    )
+
+    try:
+        if cancel_event.is_set():
+            raise PredictionCancelledError()
+
+        if pipeline is not None:
+            prediction = pipeline.predict_image(
+                image_bgr=image_bgr,
+                sticker_diameter_cm=sticker_diameter_cm,
+                verified_sticker=verified_st,
+                hold_models=hold_models,
+                cancel_event=cancel_event,
+            )
+            overlay_b64 = prediction.overlay_png_base64
+        else:
+            prediction, overlay_b64 = _run_stub_prediction_overlay(
+                image_bgr=image_bgr,
+                sticker_diameter_cm=sticker_diameter_cm,
+                model_version=settings.model_version,
+                verified_center_x=verified_center_x,
+                verified_center_y=verified_center_y,
+                verified_radius_px=verified_radius_px,
+            )
+
+        with Session(bind_engine) as bg_session:  # type: ignore[arg-type]
+            resp_obj = _persist_prediction_record(
+                session=bg_session,
+                user_id=user_id,
+                animal_id=animal_id,
+                stored_filename=stored_filename,
+                sticker_diameter_cm=sticker_diameter_cm,
+                actual_kg=actual_kg,
+                prediction=prediction,
+                overlay_b64=overlay_b64,
+            )
+            job = bg_session.get(PredictionJob, job_id)
+            if job is not None:
+                job.status = "completed"
+                job.measurement_id = resp_obj.measurement_id
+                job.result_json = resp_obj.model_dump_json()
+                job.updated_at = datetime.now(UTC)
+                bg_session.add(job)
+                bg_session.commit()
+    except PredictionCancelledError as exc:
+        (settings.upload_dir / stored_filename).unlink(missing_ok=True)
+        with Session(bind_engine) as bg_session:  # type: ignore[arg-type]
+            job = bg_session.get(PredictionJob, job_id)
+            if job is not None:
+                job.status = "cancelled"
+                job.error_code = exc.code
+                job.error_message = exc.message
+                job.updated_at = datetime.now(UTC)
+                bg_session.add(job)
+                bg_session.commit()
+    except PipelineError as exc:
+        (settings.upload_dir / stored_filename).unlink(missing_ok=True)
+        with Session(bind_engine) as bg_session:  # type: ignore[arg-type]
+            job = bg_session.get(PredictionJob, job_id)
+            if job is not None:
+                job.status = "failed"
+                job.error_code = exc.code
+                job.error_message = exc.message
+                job.updated_at = datetime.now(UTC)
+                bg_session.add(job)
+                bg_session.commit()
+    except Exception as exc:
+        (settings.upload_dir / stored_filename).unlink(missing_ok=True)
+        with Session(bind_engine) as bg_session:  # type: ignore[arg-type]
+            job = bg_session.get(PredictionJob, job_id)
+            if job is not None:
+                job.status = "failed"
+                job.error_code = "INTERNAL_ERROR"
+                job.error_message = str(exc)[:950]
+                job.updated_at = datetime.now(UTC)
+                bg_session.add(job)
+                bg_session.commit()
+    finally:
+        active_jobs.discard(job_id)
+        registry.pop(request_id, None)
+        cancelled_ids.discard(request_id)
+
+
+@router.post(
+    "/predict/async",
+    response_model=AsyncPredictStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def predict_async(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    image: UploadFile = File(...),
+    sticker_diameter_cm: float = Form(..., ge=2.0, le=30.0),
+    animal_id: int | None = Form(default=None),
+    actual_kg: float | None = Form(default=None, gt=0.0),
+    verified_center_x: float | None = Form(default=None),
+    verified_center_y: float | None = Form(default=None),
+    verified_radius_px: float | None = Form(default=None, gt=0.0),
+    request_id: str | None = Form(default=None),
+    hold_models: bool = Form(default=False),
+) -> AsyncPredictStartResponse:
+    """Enqueue an async cattle weight prediction immune to mobile socket suspension."""
+    if animal_id is not None:
+        animal = session.get(Animal, animal_id)
+        if animal is None or animal.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Animal not found.",
+            )
+
+    raw_bytes = await image.read()
+    pil_rgb, ext = _validate_and_load_image(raw_bytes, settings.max_upload_mb)
+    stored_filename = _save_upload(settings.upload_dir, raw_bytes, ext)
+    image_bgr = _to_resized_bgr(pil_rgb)
+
+    job_id = uuid4().hex
+    eff_request_id = request_id or f"job_{job_id}"
+    job = PredictionJob(
+        id=job_id,
+        user_id=current_user.id,
+        animal_id=animal_id,
+        request_id=eff_request_id,
+        status="running",
+    )
+    session.add(job)
+    session.commit()
+
+    active_jobs = _get_active_async_jobs(request.app)
+    active_jobs.add(job_id)
+    bind_engine = session.get_bind()
+
+    background_tasks.add_task(
+        _execute_async_job_sync,
+        app=request.app,
+        bind_engine=bind_engine,
+        settings=settings,
+        job_id=job_id,
+        request_id=eff_request_id,
+        user_id=current_user.id,
+        animal_id=animal_id,
+        stored_filename=stored_filename,
+        image_bgr=image_bgr,
+        sticker_diameter_cm=sticker_diameter_cm,
+        actual_kg=actual_kg,
+        verified_center_x=verified_center_x,
+        verified_center_y=verified_center_y,
+        verified_radius_px=verified_radius_px,
+        hold_models=hold_models,
+    )
+
+    return AsyncPredictStartResponse(
+        job_id=job_id,
+        request_id=eff_request_id,
+        status="running",
+    )
+
+
+@router.get("/predict/jobs/{job_id}", response_model=AsyncPredictJobStatusResponse)
+def get_prediction_job_status(
+    job_id: str,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> AsyncPredictJobStatusResponse:
+    """Poll status and retrieve completed result of an async prediction job."""
+    job = session.get(PredictionJob, job_id)
+    if job is None or job.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Prediction job not found.",
+        )
+
+    if job.status == "running":
+        active_jobs = _get_active_async_jobs(request.app)
+        age_sec = (datetime.now(UTC) - _as_utc(job.updated_at)).total_seconds()
+        if job.id not in active_jobs and age_sec > 330:
+            job.status = "failed"
+            job.error_code = "JOB_EXPIRED"
+            job.error_message = "Server restarted before job completed. Tap Try Again."
+            job.updated_at = datetime.now(UTC)
+            session.add(job)
+            session.commit()
+
+    parsed_result: PredictResponse | None = None
+    if job.status == "completed" and job.result_json:
+        parsed_result = PredictResponse.model_validate_json(job.result_json)
+
+    raw_status = (
+        job.status
+        if job.status in {"running", "completed", "failed", "cancelled"}
+        else "failed"
+    )
+    return AsyncPredictJobStatusResponse(
+        job_id=job.id,
+        status=raw_status,  # type: ignore[arg-type]
+        result=parsed_result,
+        error_code=job.error_code,
+        error_message=job.error_message,
+    )
+
+
 @router.post("/predict", response_model=PredictResponse)
 async def predict(
     request: Request,
@@ -611,27 +981,14 @@ async def predict(
     image_bgr = _to_resized_bgr(pil_rgb)
 
     pipeline = getattr(request.app.state, "pipeline", None)
-    verified_st: StickerDetection | None = None
-    if (
-        verified_center_x is not None
-        and verified_center_y is not None
-        and verified_radius_px is not None
-    ):
-        train_cm = (
-            pipeline.bundle.training_sticker_cm
-            if pipeline is not None
-            else settings.default_training_sticker_cm
-        )
-        target_r = compute_target_radius_px(sticker_diameter_cm, train_cm)
-        verified_st = StickerDetection(
-            found=True,
-            center_xy=(verified_center_x, verified_center_y),
-            radius_px=verified_radius_px,
-            area_px=math.pi * (verified_radius_px**2),
-            circularity=1.0,
-            scale_factor=target_r / verified_radius_px,
-            method="verified",
-        )
+    verified_st = _build_verified_sticker(
+        pipeline,
+        settings,
+        sticker_diameter_cm,
+        verified_center_x,
+        verified_center_y,
+        verified_radius_px,
+    )
 
     if pipeline is not None:
         try:
@@ -655,55 +1012,26 @@ async def predict(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={"code": exc.code, "message": exc.message},
             ) from exc
-        overlay_b64 = prediction.overlay_png_base64
+        overlay_b64 = prediction.overlay_png_base64  # type: ignore[attr-defined]
     else:
-        prediction = predict_stub(
+        prediction, overlay_b64 = _run_stub_prediction_overlay(
+            image_bgr=image_bgr,
             sticker_diameter_cm=sticker_diameter_cm,
             model_version=settings.model_version,
+            verified_center_x=verified_center_x,
+            verified_center_y=verified_center_y,
+            verified_radius_px=verified_radius_px,
         )
-        canvas = image_bgr.copy()
-        h, w = canvas.shape[:2]
-        cx = verified_center_x if verified_center_x is not None else w * 0.52
-        cy = verified_center_y if verified_center_y is not None else h * 0.48
-        r_px = verified_radius_px if verified_radius_px is not None else max(8.0, min(w, h) * 0.08)
-        cv2.rectangle(
-            canvas,
-            (int(w * 0.14), int(h * 0.18)),
-            (int(w * 0.86), int(h * 0.84)),
-            (255, 160, 40),
-            2,
-        )
-        cv2.circle(
-            canvas,
-            (int(round(cx)), int(round(cy))),
-            max(2, int(round(r_px))),
-            (0, 255, 0),
-            3,
-        )
-        overlay_b64 = _encode_png_base64(canvas) or prediction.overlay_png_base64
 
-    record = Measurement(
+    return _persist_prediction_record(
+        session=session,
         user_id=current_user.id,
         animal_id=animal_id,
-        image_path=stored_filename,
-        predicted_kg=prediction.weight_kg,
+        stored_filename=stored_filename,
+        sticker_diameter_cm=sticker_diameter_cm,
         actual_kg=actual_kg,
-        sticker_cm=sticker_diameter_cm,
-        model_version=prediction.model_version,
-    )
-    session.add(record)
-    session.commit()
-    session.refresh(record)
-
-    return PredictResponse(
-        measurement_id=record.id,
-        animal_id=record.animal_id,
-        weight_kg=prediction.weight_kg,
-        sticker=StickerInfo(**prediction.sticker),
-        measurements_cm=MeasurementsCm(**prediction.measurements_cm),
-        overlay_png_base64=overlay_b64,
-        timing_ms=TimingMs(**prediction.timing_ms),
-        model_version=prediction.model_version,
+        prediction=prediction,
+        overlay_b64=overlay_b64,
     )
 
 

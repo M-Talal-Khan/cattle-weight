@@ -1560,7 +1560,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    'Keep KiloMoo open on screen (~2–5s on GPU) while measuring 3D shape. Closing the app pauses the request.',
+                    'Running safely on your server (~2–5s on GPU) — you can minimize the app and KiloMoo will sync the result when you return.',
                     style: TextStyle(
                       color: c.label,
                       fontSize: 13,

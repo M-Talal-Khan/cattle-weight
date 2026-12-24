@@ -199,6 +199,60 @@ class ApiClient {
     }
   }
 
+  Future<AsyncPredictStart> startAsyncPrediction({
+    required Uint8List imageBytes,
+    required String filename,
+    required double stickerDiameterCm,
+    int? animalId,
+    double? actualKg,
+    double? verifiedCenterX,
+    double? verifiedCenterY,
+    double? verifiedRadiusPx,
+    String? requestId,
+    bool holdModels = false,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        'image': MultipartFile.fromBytes(imageBytes, filename: filename),
+        'sticker_diameter_cm': stickerDiameterCm.toString(),
+        if (animalId != null) 'animal_id': animalId.toString(),
+        if (actualKg != null && actualKg > 0) 'actual_kg': actualKg.toString(),
+        if (verifiedCenterX != null)
+          'verified_center_x': verifiedCenterX.toString(),
+        if (verifiedCenterY != null)
+          'verified_center_y': verifiedCenterY.toString(),
+        if (verifiedRadiusPx != null)
+          'verified_radius_px': verifiedRadiusPx.toString(),
+        if (holdModels) 'hold_models': 'true',
+        'request_id': ?requestId,
+      });
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/predict/async',
+        data: form,
+        cancelToken: cancelToken,
+      );
+      return AsyncPredictStart.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<AsyncPredictJobStatus> getPredictionJobStatus(
+    String jobId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/predict/jobs/$jobId',
+        cancelToken: cancelToken,
+      );
+      return AsyncPredictJobStatus.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<void> cancelPrediction(String requestId) async {
     try {
       await _dio.post<void>('/api/v1/predict/cancel/$requestId');
