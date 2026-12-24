@@ -9,6 +9,7 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/hig_widgets.dart';
+import '../widgets/manual_sticker_editor.dart';
 import '../widgets/weight_dialogs.dart';
 import 'animal_detail_screen.dart';
 import 'result_screen.dart';
@@ -788,6 +789,50 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
 
                 // 2. Single Compact Add & Sticker Defaults Bar (Always at Top!)
+                if (safeAnimalId != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.accentSubtle,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(CupertinoIcons.tag_fill, size: 15, color: c.accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'New photos will save under $linkedTag',
+                            style: TextStyle(
+                              color: c.label,
+                              fontSize: 13.2,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () =>
+                              setState(() => _selectedAnimalId = null),
+                          child: Text(
+                            'Switch to Quick Weigh ×',
+                            style: TextStyle(
+                              color: c.accent,
+                              fontSize: 12.4,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 BentoTile(
                   padding: EdgeInsets.all(isMobile ? 15 : 20),
                   child: Column(
@@ -1173,11 +1218,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 2. Confirm Sticker Ring
-    if (item.stage == QueueStage.awaitingApproval &&
-        item.stickerPreview != null) {
-      final prev = item.stickerPreview!;
-      final st = prev.sticker;
+    // 2. Confirm Sticker Ring (Auto-detected + Optional True-Circle Hand Adjustment)
+    if (item.stage == QueueStage.awaitingApproval && item.hasUsableSticker) {
+      final prev = item.stickerPreview;
+      final effCx = item.effectiveCenterX ?? 0.0;
+      final effCy = item.effectiveCenterY ?? 0.0;
+      final effR = item.effectiveRadiusPx ?? 20.0;
+      final effDiamPx = effR * 2.0;
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1193,44 +1241,73 @@ class _CaptureScreenState extends State<CaptureScreen> {
             onRemoveCustom: state.removeCustomStickerSize,
             onOpenCustom: () => _promptCustomStickerCmForItem(item),
           ),
-          if (state.animals.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
-              initialValue: state.animals.any((a) => a.id == item.animalId)
-                  ? item.animalId
-                  : null,
-              dropdownColor: c.cardSolid,
-              decoration: const InputDecoration(
-                isDense: true,
-                labelText: 'Save Under Animal Ear Tag',
-                prefixIcon: Icon(CupertinoIcons.tag, size: 16),
-              ),
-              items: [
-                const DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('Quick Weigh (Unlinked)'),
-                ),
-                ...state.animals.map(
-                  (a) => DropdownMenuItem<int?>(
-                    value: a.id,
-                    child: Text(
-                      a.breed != null && a.breed!.isNotEmpty
-                          ? '${a.tag} (${a.breed})'
-                          : a.tag,
-                    ),
+          const SizedBox(height: 12),
+          // Always-visible Ear Tag selector + inline "+ New Tag" (never disappears when herd is empty!)
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<int?>(
+                  initialValue: state.animals.any((a) => a.id == item.animalId)
+                      ? item.animalId
+                      : null,
+                  dropdownColor: c.cardSolid,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Save Under Animal Ear Tag',
+                    prefixIcon: Icon(CupertinoIcons.tag, size: 16),
                   ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Quick Weigh (Unlinked)'),
+                    ),
+                    ...state.animals.map(
+                      (a) => DropdownMenuItem<int?>(
+                        value: a.id,
+                        child: Text(
+                          a.breed != null && a.breed!.isNotEmpty
+                              ? '${a.tag} (${a.breed})'
+                              : a.tag,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) => state.setQueueItemAnimal(item.id, val),
                 ),
-              ],
-              onChanged: (val) => state.setQueueItemAnimal(item.id, val),
-            ),
-          ],
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Create new ear tag',
+                style: IconButton.styleFrom(backgroundColor: c.surfaceWell),
+                onPressed: () async {
+                  final created = await showAnimalProfileFormDialog(
+                    context,
+                    allowInitialWeight: false,
+                  );
+                  if (created != null) {
+                    setState(() => _selectedAnimalId = created.id);
+                    state.setQueueItemAnimal(item.id, created.id);
+                  }
+                },
+                icon: Icon(CupertinoIcons.plus, size: 18, color: c.accent),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (ctx, cns) {
               final sideBySide = cns.maxWidth >= 520;
               final fullPreview = ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: _decodeB64Image(prev.previewPngBase64, height: 230),
+                child: item.hasManualSticker || prev == null
+                    ? ManualStickerOverlayPreview(
+                        imageBytes: item.imageBytes,
+                        centerX: effCx,
+                        centerY: effCy,
+                        radiusPx: effR,
+                        height: 230,
+                      )
+                    : _decodeB64Image(prev.previewPngBase64, height: 230),
               );
               final zoomBox = Container(
                 padding: const EdgeInsets.all(12),
@@ -1242,20 +1319,31 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: _decodeB64Image(prev.zoomPngBase64, height: 135),
+                      child: item.hasManualSticker || prev == null
+                          ? ManualStickerOverlayPreview(
+                              imageBytes: item.imageBytes,
+                              centerX: effCx,
+                              centerY: effCy,
+                              radiusPx: effR,
+                              height: 135,
+                              zoomCrop: true,
+                            )
+                          : _decodeB64Image(prev.zoomPngBase64, height: 135),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Zoomed Sticker Lock',
+                      item.hasManualSticker
+                          ? 'Manual Circle Set ✓'
+                          : 'Zoomed Sticker Lock',
                       style: TextStyle(
-                        color: c.label,
-                        fontSize: 13.8,
+                        color: item.hasManualSticker ? c.accent : c.label,
+                        fontSize: 13.6,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item.stickerCm.toStringAsFixed(1)} cm  •  ${st.diameterPx.toStringAsFixed(0)} px wide',
+                      '${item.stickerCm.toStringAsFixed(1)} cm  •  ${effDiamPx.toStringAsFixed(0)} px wide',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.secondaryLabel, fontSize: 12.4),
                     ),
@@ -1280,7 +1368,92 @@ class _CaptureScreenState extends State<CaptureScreen> {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+          // Optional Hand-Adjusted True Circle Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.surfaceWell,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Text(
+                  item.hasManualSticker
+                      ? 'Using your hand-adjusted circle.'
+                      : 'Sticker slightly off or bent? Adjust circle (optional).',
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 12.6,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item.hasManualSticker && prev != null)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () =>
+                            state.clearQueueItemManualSticker(item.id),
+                        child: const Text('Reset Auto'),
+                      ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: c.cardSolid,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final coords = await showManualStickerCircleDialog(
+                          context,
+                          item: item,
+                          onResetToAuto: () =>
+                              state.clearQueueItemManualSticker(item.id),
+                        );
+                        if (coords != null) {
+                          state.setQueueItemManualSticker(
+                            item.id,
+                            centerX: coords.centerX,
+                            centerY: coords.centerY,
+                            radiusPx: coords.radiusPx,
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        CupertinoIcons.circle_grid_3x3,
+                        size: 14,
+                        color: c.accent,
+                      ),
+                      label: Text(
+                        item.hasManualSticker
+                            ? 'Edit Circle'
+                            : 'Adjust Circle (Optional)',
+                        style: TextStyle(
+                          color: c.accent,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           _ResponsiveActionButtons(
             primaryFlex: 2,
             primary: HigButton(
@@ -1519,19 +1692,69 @@ class _CaptureScreenState extends State<CaptureScreen> {
             child: _decodeB64Image(res.overlayPngBase64, height: 240),
           ),
           const SizedBox(height: 14),
-          HigButton(
-            label: 'View Full Result & Details',
-            icon: CupertinoIcons.arrow_up_right_square,
-            expand: true,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ResultScreen(
-                    result: res,
-                    originalBytes: item.imageBytes,
-                    initialActualKg: loggedRealKg,
+          Builder(
+            builder: (ctx) {
+              final linkedId = matchedRecord?.animalId ?? res.animalId;
+              final linkedAnimal = linkedId != null
+                  ? state.animals.where((a) => a.id == linkedId).firstOrNull
+                  : null;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  HigButton(
+                    label: 'Full Result & Overlay',
+                    icon: CupertinoIcons.arrow_up_right_square,
+                    expand: false,
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ResultScreen(
+                            result: res,
+                            originalBytes: item.imageBytes,
+                            initialActualKg: loggedRealKg,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ),
+                  if (linkedAnimal != null)
+                    HigButton(
+                      label: 'Open ${linkedAnimal.tag} Growth →',
+                      icon: CupertinoIcons.graph_circle,
+                      secondary: true,
+                      expand: false,
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => AnimalDetailScreen(
+                              animalId: linkedAnimal.id,
+                              initialTag: linkedAnimal.tag,
+                              onWeighAnimal: () => Navigator.of(context).pop(),
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  else if (matchedRecord != null)
+                    HigButton(
+                      label: 'Assign Ear Tag',
+                      icon: CupertinoIcons.tag,
+                      secondary: true,
+                      expand: false,
+                      onPressed: () {
+                        showLogRealWeightDialog(
+                          context,
+                          existingRecord: matchedRecord,
+                          onCreateNewAnimal: (c2) =>
+                              showAnimalProfileFormDialog(
+                                c2,
+                                allowInitialWeight: false,
+                              ),
+                        );
+                      },
+                    ),
+                ],
               );
             },
           ),
@@ -1539,7 +1762,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       );
     }
 
-    // 5. Failed / Needs Retry
+    // 5. Failed / Needs Retry (Includes Manual Circle Rescue!)
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1563,10 +1786,31 @@ class _CaptureScreenState extends State<CaptureScreen> {
           onRemoveCustom: state.removeCustomStickerSize,
           onOpenCustom: () => _promptCustomStickerCmForItem(item),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        HigButton(
+          label: 'Place Sticker Circle by Hand',
+          icon: CupertinoIcons.circle_grid_3x3,
+          secondary: true,
+          expand: true,
+          onPressed: () async {
+            final coords = await showManualStickerCircleDialog(
+              context,
+              item: item,
+            );
+            if (coords != null) {
+              state.setQueueItemManualSticker(
+                item.id,
+                centerX: coords.centerX,
+                centerY: coords.centerY,
+                radiusPx: coords.radiusPx,
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 10),
         _ResponsiveActionButtons(
           primary: HigButton(
-            label: 'Try Again',
+            label: 'Try Auto Again',
             icon: CupertinoIcons.refresh,
             expand: true,
             onPressed: () => state.retryQueueItem(item.id),

@@ -201,6 +201,300 @@ class ValidatedWeightField extends StatelessWidget {
   }
 }
 
+/// Schaeffer's livestock tape-measure body-build presets (divisor in inches³ → lb).
+enum TapeBodyBuild {
+  standard('Standard Build', 300.0, 'Balanced beef or dairy frame (÷300)'),
+  heavy('Heavy / Fat', 285.0, 'Deep, wide fattened barrel (+5%, ÷285)'),
+  lean('Lean / Zebu', 315.0, 'Lighter frame or young stock (−5%, ÷315)');
+
+  const TapeBodyBuild(this.label, this.divisor, this.caption);
+
+  final String label;
+  final double divisor;
+  final String caption;
+}
+
+/// Computes live cattle weight (kg) from Heart Girth & Body Length using
+/// Schaeffer's Formula: W_lb = (G_in² × L_in) / divisor, W_kg = W_lb / 2.20462.
+/// Returns `null` if inputs are missing or outside realistic cattle tape bounds.
+double? calculateSchaefferTapeWeightKg({
+  required double heartGirth,
+  required double bodyLength,
+  bool inInches = false,
+  TapeBodyBuild build = TapeBodyBuild.standard,
+}) {
+  if (heartGirth <= 0 || bodyLength <= 0) return null;
+  final girthCm = inInches ? heartGirth * 2.54 : heartGirth;
+  final lengthCm = inInches ? bodyLength * 2.54 : bodyLength;
+  // Sanity bounds: calf (~55 cm) up to giant bull (~300 cm)
+  if (girthCm < 50 || girthCm > 320 || lengthCm < 45 || lengthCm > 300) {
+    return null;
+  }
+  final girthIn = girthCm / 2.54;
+  final lengthIn = lengthCm / 2.54;
+  final weightLb = (girthIn * girthIn * lengthIn) / build.divisor;
+  final weightKg = weightLb / 2.20462262;
+  if (weightKg < 15.0 || weightKg > 2000.0) return null;
+  return weightKg;
+}
+
+/// Interactive Schaeffer Tape Measure Calculator widget reusable inside
+/// `+ Log Real Weight` and inside the Field & Tape Guide screen.
+class TapeFormulaCalculatorCard extends StatefulWidget {
+  const TapeFormulaCalculatorCard({
+    super.key,
+    required this.unit,
+    this.onCalculatedKg,
+    this.compact = false,
+  });
+
+  final WeightUnit unit;
+  final void Function(double weightKg, String dimensionSummary)? onCalculatedKg;
+  final bool compact;
+
+  @override
+  State<TapeFormulaCalculatorCard> createState() =>
+      _TapeFormulaCalculatorCardState();
+}
+
+class _TapeFormulaCalculatorCardState extends State<TapeFormulaCalculatorCard> {
+  final _girthCtrl = TextEditingController();
+  final _lengthCtrl = TextEditingController();
+  bool _inInches = false;
+  TapeBodyBuild _build = TapeBodyBuild.standard;
+  double? _computedKg;
+
+  @override
+  void dispose() {
+    _girthCtrl.dispose();
+    _lengthCtrl.dispose();
+    super.dispose();
+  }
+
+  void _recompute() {
+    final g = double.tryParse(_girthCtrl.text.trim().replaceAll(',', '.'));
+    final l = double.tryParse(_lengthCtrl.text.trim().replaceAll(',', '.'));
+    final kg = (g != null && l != null)
+        ? calculateSchaefferTapeWeightKg(
+            heartGirth: g,
+            bodyLength: l,
+            inInches: _inInches,
+            build: _build,
+          )
+        : null;
+    setState(() => _computedKg = kg);
+    if (kg != null && g != null && l != null) {
+      final uStr = _inInches ? 'in' : 'cm';
+      final summary =
+          'Tape (${_build.label}): Girth ${g.toStringAsFixed(1)} $uStr × Length ${l.toStringAsFixed(1)} $uStr';
+      widget.onCalculatedKg?.call(kg, summary);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    final dimUnit = _inInches ? 'in' : 'cm';
+    final girthHint = _inInches ? 'e.g. 66.0' : 'e.g. 168';
+    final lenHint = _inInches ? 'e.g. 57.0' : 'e.g. 145';
+
+    return Container(
+      padding: EdgeInsets.all(widget.compact ? 14 : 18),
+      decoration: BoxDecoration(
+        color: c.surfaceWell,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(CupertinoIcons.resize_h, size: 16, color: c.accent),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Chest Tape Calculator (Schaeffer\'s Formula)',
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 13.6,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              CupertinoSlidingSegmentedControl<bool>(
+                groupValue: _inInches,
+                thumbColor: c.accent,
+                backgroundColor: c.cardSolid,
+                children: {
+                  false: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      'cm',
+                      style: TextStyle(
+                        color: !_inInches ? Colors.white : c.label,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  true: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      'in',
+                      style: TextStyle(
+                        color: _inInches ? Colors.white : c.label,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                },
+                onValueChanged: (v) {
+                  if (v != null) {
+                    setState(() => _inInches = v);
+                    _recompute();
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Wrap Heart Girth snug behind the front legs, and measure Body Length from point of shoulder to rear pin bone.',
+            style: TextStyle(
+              color: c.secondaryLabel,
+              fontSize: 12.3,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _girthCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (_) => _recompute(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: c.cardSolid,
+                    labelText: 'Heart Girth ($dimUnit)',
+                    hintText: girthHint,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _lengthCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (_) => _recompute(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: c.cardSolid,
+                    labelText: 'Body Length ($dimUnit)',
+                    hintText: lenHint,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final b in TapeBodyBuild.values)
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _build = b);
+                    _recompute();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _build == b ? c.accentSubtle : c.cardSolid,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: _build == b ? c.accent : c.separator,
+                      ),
+                    ),
+                    child: Text(
+                      _build == b ? '✓ ${b.label}' : b.label,
+                      style: TextStyle(
+                        color: _build == b ? c.accent : c.secondaryLabel,
+                        fontSize: 11.8,
+                        fontWeight: _build == b
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_computedKg != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: c.accentSubtle,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.checkmark_seal_fill,
+                    size: 16,
+                    color: c.accent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tape Estimate: ${widget.unit.formatKg(_computedKg!)}${widget.unit != WeightUnit.kg ? ' (${_computedKg!.toStringAsFixed(1)} kg)' : ''}',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 13.4,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (_girthCtrl.text.trim().isNotEmpty &&
+              _lengthCtrl.text.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Check dimensions: expected cattle girth is ${_inInches ? "20–125 in" : "50–320 cm"} and length ${_inInches ? "18–118 in" : "45–300 cm"}.',
+              style: TextStyle(
+                color: c.amber,
+                fontSize: 11.8,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 const List<String> _kWeightSources = [
   'Physical Scale',
   'Tape Formula',
@@ -238,6 +532,8 @@ Future<MeasurementRecord?> showLogRealWeightDialog(
   var selectedDate = (existingRecord?.createdAt ?? DateTime.now()).toLocal();
   int? chosenAnimalId = isEdit ? existingRecord.animalId : preselectedAnimalId;
   String? selectedSource = (!isEdit) ? _kWeightSources.first : null;
+  String? tapeDimensionNote;
+  double? initialWeightKgOverride;
   String? errorMsg;
   var saving = false;
 
@@ -274,8 +570,11 @@ Future<MeasurementRecord?> showLogRealWeightDialog(
             });
 
             final rawNote = noteCtrl.text.trim();
-            final combinedNote = (!isEdit && selectedSource != null)
-                ? (rawNote.isEmpty ? selectedSource! : '$selectedSource · $rawNote')
+            final sourcePrefix = (!isEdit && selectedSource == 'Tape Formula' && tapeDimensionNote != null)
+                ? tapeDimensionNote!
+                : (!isEdit ? selectedSource : null);
+            final combinedNote = sourcePrefix != null
+                ? (rawNote.isEmpty ? sourcePrefix : '$sourcePrefix · $rawNote')
                 : rawNote;
 
             MeasurementRecord? saved;
@@ -510,6 +809,26 @@ Future<MeasurementRecord?> showLogRealWeightDialog(
                             ),
                         ],
                       ),
+                      if (selectedSource == 'Tape Formula') ...[
+                        const SizedBox(height: 12),
+                        TapeFormulaCalculatorCard(
+                          unit: unit,
+                          compact: true,
+                          onCalculatedKg: (kg, summary) {
+                            tapeDimensionNote = summary;
+                            initialWeightKgOverride = kg;
+                            weightCtrl.text = unit
+                                .fromKg(kg)
+                                .toStringAsFixed(unit.decimals);
+                            if (errorMsg != null) {
+                              setLocal(() => errorMsg = null);
+                            }
+                          },
+                        ),
+                      ],
+                      if (initialWeightKgOverride != null &&
+                          selectedSource == 'Tape Formula')
+                        const SizedBox(height: 4),
                       const SizedBox(height: 14),
                     ],
 

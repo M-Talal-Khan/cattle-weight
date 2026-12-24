@@ -813,6 +813,90 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
             );
           },
         ),
+        const SizedBox(height: 24),
+        BentoTile(
+          monoIndex: 'Original Contributions · Muhammad Talal Khan',
+          title:
+              'Two-Stage Sticker Verification Pipeline & True-Circle Foreshortening Recovery',
+          subtitle:
+              'Unlike offline batch scripts in prior literature where a single mis-detected or curved marker silently corrupts mass predictions cubically (ΔW/W ≈ 3·Δr/r), KiloMoo introduces two human-in-the-loop geometric safeguards:',
+          child: LayoutBuilder(
+            builder: (ctx, cns) {
+              final side = cns.maxWidth >= 760;
+              final cardA = Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: c.surfaceWell,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '1. Decoupled Sticker Selection & Verification Stage',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Separates fast DIP sticker locking (/predict/sticker-preview) and live physical diameter switching (4.4 cm / 20.0 cm / custom) from heavy 3D ViT inference (/predict), preventing false contour locks before volumetric computation runs.',
+                      style: TextStyle(
+                        color: c.secondaryLabel,
+                        fontSize: 14.3,
+                        height: 1.52,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              final cardB = Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: c.surfaceWell,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '2. Optional True-Circle Adjustment (Two-Opposite-Point Rule)',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'When a sticker curves over the ribcage or tilts at angle θ, only the perpendicular axis foreshortens (D·cos θ) while the major span retains true physical diameter D. Constraining manual adjustment strictly to a true circle touching at minimum two opposite points recovers exact physical scale.',
+                      style: TextStyle(
+                        color: c.secondaryLabel,
+                        fontSize: 14.3,
+                        height: 1.52,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              if (!side) {
+                return Column(
+                  children: [cardA, const SizedBox(height: 14), cardB],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cardA),
+                  const SizedBox(width: 18),
+                  Expanded(child: cardB),
+                ],
+              );
+            },
+          ),
+        ),
       ],
     );
   }

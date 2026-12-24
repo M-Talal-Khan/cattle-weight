@@ -14,9 +14,14 @@ Because body mass scales proportionally with volume ($W \propto L^3$), any relat
 
 $$\frac{\Delta W}{W} \approx \left(1 + \frac{\Delta r}{r}\right)^3 - 1 \approx 3\,\frac{\Delta r}{r}$$
 
-A 5% error in sticker radius causes roughly a 15% error in predicted weight. To prevent silent scale failures in farm lighting, KiloMoo uses a **two-step human-in-the-loop verification workflow**:
-1. **Step 1 (`/api/v1/predict/sticker-preview`):** Runs fast cow segmentation and classical DIP sticker detection, returning the full preview and a zoomed crop around the detected green ring so the operator verifies the reference lock before 3D inference runs.
-2. **Step 2 (`/api/v1/predict`):** Reuses the verified sticker center and radius (`verified_center_x`, `verified_center_y`, `verified_radius_px`) to normalize all 2D and 3D biometric measurements into physical units.
+A 5% error in sticker radius causes roughly a 15% error in predicted weight. Whereas the baseline literature (Botazzo Rozendo et al., 2025) runs scale extraction inside a blind offline script where any contour mis-detection or curved sticker silently corrupts mass predictions, **Muhammad Talal Khan introduced two original calibration improvements in KiloMoo**:
+
+1. **Two-Stage Interactive Sticker Selection & Verification Pipeline:**
+   - **Stage A (`/api/v1/predict/sticker-preview`):** Runs cow segmentation and classical DIP sticker detection first, returning the annotated preview and a zoomed sticker lock while supporting instant in-memory switching across physical marker diameters (`4.4 cm` dataset marker, `20.0 cm` field disc, or custom saved sizes) without re-uploading.
+   - **Stage B (`/api/v1/predict`):** Passes the confirmed coordinates (`verified_center_x`, `verified_center_y`, `verified_radius_px`) into 3D point-cloud and biometric feature extraction, preventing cubic scale outliers before heavy GPU inference runs.
+2. **Optional True-Circle Manual Calibration & Two-Opposite-Point Bent-Sticker Rule:**
+   - When a sticker bends across a cow's ribcage or tilts at angle $\theta$ relative to the camera plane, perspective foreshortening compresses the perpendicular minor axis ($D\cos\theta$) while the tangent major axis preserves the true physical diameter $D$ (so naive area-equivalent $\sqrt{A/\pi}$ underestimates radius and overestimates weight).
+   - KiloMoo keeps automatic DIP detection as the fast default, and provides an **optional manual calibration mode** whose overlay is constrained strictly to a **true geometric circle** (`radius_px`) with a live 3.5× zoom loupe. For bent or angled stickers, the operator sizes and positions the circle so the sticker's outer edge **touches the circle at a minimum of two opposite points** across its widest span — geometrically recovering the true un-foreshortened diameter $D$ and rescuing occluded or harsh-glare frames so 100% of field photographs can be calibrated.
 
 ---
 

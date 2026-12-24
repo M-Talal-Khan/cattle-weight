@@ -1,8 +1,13 @@
 # Progress
-Last updated: 2026-12-24 06:58 PKT
-Current phase / day: Steps 1 & 2 + HCI Real-Weight Overhaul Completed & Deployed — Next: Step 3 (Optional Manual Sticker Correction + Bent-Sticker Guide & Self-Hosted Modal Script)
+Last updated: 2026-12-24 13:05 PKT
+Current phase / day: Herd Management, Two-Tier About, Built-In Tape Calculator & Optional True-Circle Manual Sticker Calibration Live — Next: Self-Hosted Modal Deploy Script & Async Background Jobs
 
 ## Done
+- **Optional True-Circle Manual Sticker Calibration, Built-In Schaeffer Tape Calculator & Full App Flow Revamp (Live):**
+  - **Optional True-Circle Manual Sticker Adjustment (`manual_sticker_editor.dart`, `capture_screen.dart`, `app_state.dart`):** Added an optional hand-adjustment dialog (`Adjust Circle (Optional)` + failed-detection rescue `Place Sticker Circle by Hand`) where the reference ring remains strictly a **1:1 true geometric circle** (`radiusPx`) with drag panning, `1 px` fine-nudge arrows, radius slider, and live **3.5× zoom loupe**, paired with visual & text guidance for the **Bent-Sticker Two-Opposite-Point Rule** (recovering the true un-foreshortened physical diameter $D$).
+  - **Built-In Chest Tape Measure Method (`weight_dialogs.dart`, `sticker_guide_screen.dart`, `about_screen.dart`):** Added live **Schaeffer's Formula** calculation ($W_{\text{lb}} = G_{\text{in}}^2 \times L_{\text{in}} / \text{divisor}$ across `Standard ÷300`, `Heavy ÷285`, `Lean ÷315` in `cm` or `in`) inside `+ Log Real Weight` and inside a new **Tape Measure Method** tab in the Field Guide (with custom anatomical cow Heart-Girth & Body-Length diagram and 1-tap `Save to My Herd`), plus revamped `About` to present all 3 weighing methods together.
+  - **End-to-End HCI Flow Fixes (`main.dart`, `capture_screen.dart`, `settings_screen.dart`):** Fixed `600–1200 px` tablet sidebar `collapsed` label-clipping bug, made Ear-Tag linking + inline `+ New Tag` always visible in `Weigh Cattle` with active animal banner & post-weighing `Open Growth →` links, and placed `Server URL` & `AI Model Memory` inside a collapsible `Advanced Server & AI Memory` section in `Settings`.
+  - **Original Contribution Attribution (`REPORT_VIVA_NOTES.md`, `TECHNICAL_MONOGRAPH.md`, `technical_monograph_screen.dart`):** Documented **Muhammad Talal Khan's** two original improvements over baseline literature — (1) the decoupled two-stage sticker selection & verification pipeline and (2) optional true-circle manual calibration with the two-opposite-point foreshortening rule — for reports, GitHub, and Kaggle claims.
 - **Step 2 & HCI Real-Weight Usability Overhaul (Live on Modal T4 + Neon + Vercel + Release APK):**
   - **Two-Tier "About" Architecture (`about_screen.dart`, `technical_monograph_screen.dart`, `app/web/vercel.json`, `docs/TECHNICAL_MONOGRAPH.md`):** Replaced the in-app `About` tab with a warm, jargon-free **Layman About** explaining what KiloMoo is, why contactless weighing is needed, practical benefits for farmers/traders, and 3 easy farm steps — with a **small subtle bottom button (`Technical & Research Details →`)** opening the full 8-section interactive **Technical Monograph**, also deployed directly at **`https://kilomoo.vercel.app/research`** (`/?view=research` & `#/research`) and archived in `docs/TECHNICAL_MONOGRAPH.md` for GitHub & Kaggle links.
   - **HCI Real-Weight Logging & Authoritative Gain Math (`routes.py`, `weight_dialogs.dart`, `home_screen.dart`, `animal_detail_screen.dart`, `result_screen.dart`, `capture_screen.dart`):**
@@ -32,11 +37,10 @@ Current phase / day: Steps 1 & 2 + HCI Real-Weight Overhaul Completed & Deployed
 ## Next Steps / Master Roadmap (Execute in This Exact Order When Requested)
 1. ~~**Herd Management & Animal Weight Tracking ("My Herd" Optimization):**~~ *(Completed & Deployed)*
 2. ~~**Simplified Layman In-App "About" + Hosted Technical Monograph (`/research`) + HCI Real-Weight Overhaul:**~~ *(Completed & Deployed)*
-3. **Optional Manual Sticker Correction by Hand + Bent-Sticker Directions, Self-Hosted Modal Option & App Polish (Exact Next Step):**
-   - Keep automatic sticker detection as the default, and add an **optional manual circle adjustment** tool on the Confirm Sticker step (drag center + resize radius, passing `verified_center_x`, `verified_center_y`, `verified_radius_px` to `/api/v1/predict`).
-   - Add clear user guidance for **bent or angled stickers**: instruct the user that **if the sticker is curved/bent on the cow's body, adjust the circle so the sticker's edge touches the circle at a minimum of two opposite points** (preserving the true un-foreshortened physical diameter).
+3. **Self-Hosted Modal Option & Async Mobile Backgrounding Polish (Exact Next Step):**
+   - ~~Keep automatic sticker detection as the default, and add an **optional manual circle adjustment** tool on the Confirm Sticker step + bent-sticker two-opposite-point directions.~~ *(Completed & Deployed)*
    - **Bring Your Own Free Cloud Server (Self-Hosted Modal Script + AI Deploy Prompt):** Ship a 1-command deploy script (`scripts/deploy_modal.ps1` / `.sh`) + copy-paste AI agent prompt (`docs/DEPLOY_PROMPT.md`) that sets up a user's own free Modal T4 GPU backend (with single-account persistent-volume SQLite default or optional Neon Postgres, auto-downloaded release weights, and QR/deep-link server pairing in KiloMoo) so users can run KiloMoo free forever on their own \$30/mo Modal quota without burning the author's credits.
-   - Polish remaining app details (including async background job polling so minimizing the mobile app never drops an active weighing, and redeploying Web + APK).
+   - Add async background prediction jobs (`POST /api/v1/predict/async` → `job_id` + status polling / DB auto-save) so minimizing or closing the mobile app mid-prediction never drops an active weighing.
 4. **Dataset Preparation, Model Fine-Tuning & Recording Results:**
    - Once the prepared/expanded dataset is ready, fine-tune the pipeline models (`YOLOv8-seg`, `YOLOv8-pose`, real-cow sticker calibration, and upgraded `06_regression` features/ensembles) and systematically record all validation/test metrics and ablation results.
 5. **Sync & Push to Kaggle and GitHub:**
@@ -48,6 +52,7 @@ Current phase / day: Steps 1 & 2 + HCI Real-Weight Overhaul Completed & Deployed
 - None — all local tests (`38/38 pytest`, `ruff`, `flutter analyze`) and cloud deployments (Neon + Modal + Vercel + Release APK) are live and passing.
 
 ## Standing Rules & Notes for Future Sessions
+- **Original Contributions Claim Rule (Reports, GitHub & Kaggle):** Always highlight **Muhammad Talal Khan's** two original calibration innovations over baseline literature (Rozendo et al., 2025): **(1) the interactive two-stage sticker selection & verification pipeline** (preventing cubic $s^3$ scale outliers before 3D inference) and **(2) optional true-circle manual calibration with the two-opposite-point bent-sticker foreshortening rule**.
 - **Human-Authored Tone Rule:** All public-facing docs, GitHub `README.md`, Kaggle notebooks, and UI copy must read naturally as human-written engineering work — zero robotic numbering (`01 //`), glowing-dot hero pills, or AI buzzwords.
 - **Two-Tier About Rule:** In-app `About` becomes simple & layman-focused (why we need it + practical benefits) with a small button linking to the **hosted full technical About**, which also stays deployed and linked from GitHub and Kaggle.
 - **Manual Sticker Bent-Surface Rule:** Manual sticker ring correction is **optional**; directions must explicitly guide the user that if a sticker is bent/curved, they should size/align the circle so the sticker touches the circle at **minimum two opposite points**.

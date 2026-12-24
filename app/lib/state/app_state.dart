@@ -838,12 +838,55 @@ class AppState extends ChangeNotifier {
     target.stickerCm = newStickerCm;
     target.result = null;
     target.errorMessage = null;
+    if (target.hasManualSticker && !wasCompleted) {
+      target.stage = QueueStage.awaitingApproval;
+      notifyListeners();
+      return;
+    }
     notifyListeners();
 
     await _runStickerPreviewForItem(
       target,
       autoQueueEstimation: wasCompleted && autoRecalculateIfCompleted,
     );
+  }
+
+  /// Sets an optional user-adjusted true geometric circle (`centerX`, `centerY`, `radiusPx`)
+  /// in 1280-px inference coordinates; rescues failed sticker detections cleanly.
+  void setQueueItemManualSticker(
+    String itemId, {
+    required double centerX,
+    required double centerY,
+    required double radiusPx,
+  }) {
+    for (final it in _weighQueue) {
+      if (it.id == itemId) {
+        it.manualCenterX = centerX;
+        it.manualCenterY = centerY;
+        it.manualRadiusPx = radiusPx;
+        it.errorMessage = null;
+        if (it.stage == QueueStage.failed) {
+          it.stage = QueueStage.awaitingApproval;
+          _activeQueueItemId = it.id;
+        }
+        if (!kIsWeb) HapticFeedback.selectionClick();
+        notifyListeners();
+        return;
+      }
+    }
+  }
+
+  /// Clears manual circle override and restores automatic DIP sticker detection.
+  void clearQueueItemManualSticker(String itemId) {
+    for (final it in _weighQueue) {
+      if (it.id == itemId) {
+        it.manualCenterX = null;
+        it.manualCenterY = null;
+        it.manualRadiusPx = null;
+        notifyListeners();
+        return;
+      }
+    }
   }
 
   /// Approves sticker detection for [itemId], places it into the sequential
@@ -857,7 +900,7 @@ class AppState extends ChangeNotifier {
         break;
       }
     }
-    if (target == null || target.stickerPreview == null) return;
+    if (target == null || !target.hasUsableSticker) return;
 
     target.stage = QueueStage.queuedForEstimation;
     target.errorMessage = null;
@@ -920,8 +963,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _runWeightEstimationForItem(WeighQueueItem item) async {
-    final approved = item.stickerPreview?.sticker;
-    if (approved == null || item.cancelled) return;
+    final cx = item.effectiveCenterX;
+    final cy = item.effectiveCenterY;
+    final rPx = item.effectiveRadiusPx;
+    if (cx == null || cy == null || rPx == null || item.cancelled) return;
 
     for (var attempt = 0; attempt < 2; attempt++) {
       if (item.cancelled || !_weighQueue.any((q) => q.id == item.id)) return;
@@ -937,9 +982,9 @@ class AppState extends ChangeNotifier {
           stickerDiameterCm: item.stickerCm,
           animalId: item.animalId,
           actualKg: item.knownActualKg,
-          verifiedCenterX: approved.centerX,
-          verifiedCenterY: approved.centerY,
-          verifiedRadiusPx: approved.radiusPx,
+          verifiedCenterX: cx,
+          verifiedCenterY: cy,
+          verifiedRadiusPx: rPx,
           requestId: reqId,
           holdModels: _hasPendingQueueWork(excludingId: item.id),
           cancelToken: token,
@@ -994,7 +1039,7 @@ class AppState extends ChangeNotifier {
         if (!kIsWeb) {
           HapticFeedback.lightImpact();
         }
-        if (it.stickerPreview != null) {
+        if (it.hasUsableSticker) {
           approveQueueItem(it.id);
         } else {
           _runStickerPreviewForItem(it);
@@ -1164,7 +1209,7 @@ class AppState extends ChangeNotifier {
   void approveAllAwaitingQueueItems() {
     var changed = false;
     for (final it in _weighQueue) {
-      if (it.stage == QueueStage.awaitingApproval && it.stickerPreview != null) {
+      if (it.stage == QueueStage.awaitingApproval && it.hasUsableSticker) {
         it.stage = QueueStage.queuedForEstimation;
         it.errorMessage = null;
         changed = true;

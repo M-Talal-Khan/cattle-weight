@@ -132,6 +132,9 @@ class WeighQueueItem {
     this.knownActualKg,
     this.stage = QueueStage.detectingSticker,
     this.stickerPreview,
+    this.manualCenterX,
+    this.manualCenterY,
+    this.manualRadiusPx,
     this.result,
     this.errorMessage,
     this.activeRequestId,
@@ -147,11 +150,30 @@ class WeighQueueItem {
   double? knownActualKg;
   QueueStage stage;
   StickerPreviewResult? stickerPreview;
+  double? manualCenterX;
+  double? manualCenterY;
+  double? manualRadiusPx;
   PredictionResult? result;
   String? errorMessage;
   String? activeRequestId;
   bool cancelled;
   final DateTime addedAt;
+
+  bool get hasManualSticker =>
+      manualCenterX != null &&
+      manualCenterY != null &&
+      manualRadiusPx != null &&
+      manualRadiusPx! > 0;
+
+  bool get hasUsableSticker =>
+      hasManualSticker || stickerPreview != null;
+
+  double? get effectiveCenterX =>
+      manualCenterX ?? stickerPreview?.sticker.centerX;
+  double? get effectiveCenterY =>
+      manualCenterY ?? stickerPreview?.sticker.centerY;
+  double? get effectiveRadiusPx =>
+      manualRadiusPx ?? stickerPreview?.sticker.radiusPx;
 }
 
 class UserProfile {

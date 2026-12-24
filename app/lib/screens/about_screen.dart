@@ -281,11 +281,72 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // 4. How It Works in 3 Simple Steps
+                // 4. Three Ways to Weigh in KiloMoo (Photo Sticker + Chest Tape + Scale)
+                FadeSlideIn(
+                  delayMs: 115,
+                  child: BentoTile(
+                    eyebrow: 'Three Ways to Weigh',
+                    title: 'Photo Sticker, Chest Tape & Physical Scale — Together',
+                    subtitle:
+                        'KiloMoo never locks you into just one method. Use contactless photos for fast routine weighing, and log tape-formula or scale checkups anytime.',
+                    child: LayoutBuilder(
+                      builder: (ctx, cns) {
+                        final wide = cns.maxWidth >= 760;
+                        final methods = [
+                          _ProblemCard(
+                            icon: CupertinoIcons.camera_viewfinder,
+                            tint: c.accent,
+                            title: '1. Photo + Yellow Sticker',
+                            detail:
+                                'Fastest and completely contactless. Stand 3–5 m away in open shade; confirm the green circle (or optionally adjust it by hand if bent) for a weight in seconds.',
+                          ),
+                          _ProblemCard(
+                            icon: CupertinoIcons.resize_h,
+                            tint: c.cyan,
+                            title: '2. Built-In Chest Tape Formula',
+                            detail:
+                                'Have an ordinary cloth or fiberglass tape? Measure Heart Girth behind the forelegs and Shoulder-to-Pin Length — KiloMoo runs Schaeffer\'s formula automatically.',
+                          ),
+                          _ProblemCard(
+                            icon: CupertinoIcons.gauge,
+                            tint: c.amber,
+                            title: '3. Physical Scale Checkups',
+                            detail:
+                                'Whenever you weigh an animal at a market weighbridge or farm scale, log the exact weight to anchor its official growth curve and compare photo accuracy.',
+                          ),
+                        ];
+                        if (!wide) {
+                          return Column(
+                            children: [
+                              for (var i = 0; i < methods.length; i++) ...[
+                                methods[i],
+                                if (i < methods.length - 1)
+                                  const SizedBox(height: 12),
+                              ],
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < methods.length; i++) ...[
+                              Expanded(child: methods[i]),
+                              if (i < methods.length - 1)
+                                const SizedBox(width: 14),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // 5. How Photo Weighing Works in 3 Simple Steps
                 FadeSlideIn(
                   delayMs: 130,
                   child: BentoTile(
-                    eyebrow: 'How It Works',
+                    eyebrow: 'Photo Scale Guide',
                     title: 'Three Simple Steps on the Farm',
                     subtitle:
                         'The yellow sticker tells KiloMoo how far away the camera is, so it can measure the cow\'s real body size and roundness from one side photo.',

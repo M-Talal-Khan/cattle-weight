@@ -17,6 +17,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _urlCtrl;
   late final TextEditingController _stickerCtrl;
+  bool _showAdvanced = false;
 
   @override
   void initState() {
@@ -33,6 +34,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _urlCtrl.dispose();
     _stickerCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveDefaultStickerOnly() async {
+    final state = context.read<AppState>();
+    final parsedCm = double.tryParse(_stickerCtrl.text.trim());
+    if (parsedCm == null || parsedCm < 2.0 || parsedCm > 30.0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sticker diameter must be between 2.0 and 30.0 cm.'),
+        ),
+      );
+      return;
+    }
+    await state.saveSettings(
+      serverUrl: state.serverUrl,
+      stickerDiameterCm: parsedCm,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Default sticker size updated to ${parsedCm.toStringAsFixed(1)} cm.',
+        ),
+      ),
+    );
   }
 
   Future<void> _saveAndTest() async {
@@ -332,173 +358,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 26),
 
-                // 3. AI Model Memory Management
+                // 3. Default Sticker Diameter (Everyday Farm Preference)
                 FadeSlideIn(
-                  delayMs: 135,
+                  delayMs: 130,
                   child: HigSection(
-                    header: 'AI Model Memory Management',
+                    header: 'Default Sticker Diameter',
                     footer:
-                        'On-Demand keeps models loaded while your Photo Queue is active and frees RAM once the queue finishes (with a 45 s idle safety offload). Keep All Loaded keeps weights pinned permanently between sessions.',
+                        'Use 20.0 cm for the standard rigid yellow field disc, 4.4 cm for built-in sample cattle photos, or enter your own custom disc diameter (2.0–30.0 cm).',
                     padding: const EdgeInsets.all(22),
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: ModelMemoryMode.values.map((m) {
-                              final selected = state.modelMemoryMode == m;
-                              final desc = m == ModelMemoryMode.onDemand
-                                  ? 'Active for queue, auto-offloads when idle (Recommended)'
-                                  : 'Stay resident in RAM even between empty queues';
-                              return MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: GestureDetector(
-                                  onTap: state.memoryBusy
-                                      ? null
-                                      : () => state.setModelMemoryMode(m),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 150),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: 13,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? c.accent
-                                          : c.surfaceWell,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          m.label,
-                                          style: TextStyle(
-                                            color: selected
-                                                ? Colors.white
-                                                : c.label,
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          desc,
-                                          style: TextStyle(
-                                            color: selected
-                                                ? Colors.white70
-                                                : c.secondaryLabel,
-                                            fontSize: 12.2,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _stickerCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Default Sticker Diameter (cm)',
+                                    prefixIcon: Icon(
+                                      CupertinoIcons.circle,
+                                      size: 18,
                                     ),
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.surfaceWell,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 12,
-                              runSpacing: 10,
-                              children: [
-                                Text(
-                                  state.memoryStatus != null
-                                      ? 'Backend RAM: ${state.memoryStatus!.processRamMb.toStringAsFixed(1)} MB  •  Loaded: ${state.memoryStatus!.loadedModels.isEmpty ? 'None (Idle)' : state.memoryStatus!.loadedModels.join(', ')}'
-                                      : 'Backend RAM status updates once connected.',
-                                  style: TextStyle(
-                                    color: c.secondaryLabel,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    TextButton.icon(
-                                      onPressed: state.memoryBusy
-                                          ? null
-                                          : state.refreshMemoryStatus,
-                                      icon: const Icon(
-                                        CupertinoIcons.refresh,
-                                        size: 14,
-                                      ),
-                                      label: const Text('Refresh'),
-                                    ),
-                                    if (state.isAuthenticated)
-                                      TextButton.icon(
-                                        onPressed: state.memoryBusy
-                                            ? null
-                                            : state.offloadModelsNow,
-                                        icon: const Icon(
-                                          CupertinoIcons.trash,
-                                          size: 14,
-                                        ),
-                                        label: Text(
-                                          state.memoryBusy
-                                              ? 'Freeing...'
-                                              : 'Free Model RAM',
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 26),
-
-                // 4. Server & Default Sticker
-                FadeSlideIn(
-                  delayMs: 150,
-                  child: HigSection(
-                    header: 'Connection & Sticker Default',
-                    padding: const EdgeInsets.all(22),
-                    footer:
-                        'On Laptop Web: http://localhost:8000  •  On Phone over Wi-Fi: http://<your-laptop-IP>:8000',
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextField(
-                            controller: _urlCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Server URL',
-                              prefixIcon: Icon(CupertinoIcons.globe, size: 18),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: _stickerCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Default Sticker Diameter (cm)',
-                              prefixIcon: Icon(CupertinoIcons.circle, size: 18),
-                            ),
+                              ),
+                              const SizedBox(width: 12),
+                              HigButton(
+                                label: 'Save Default',
+                                expand: false,
+                                onPressed: _saveDefaultStickerOnly,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           Wrap(
@@ -511,10 +408,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ...state.savedCustomStickerSizes,
                               ])
                                 GestureDetector(
-                                  onTap: () => setState(
-                                    () => _stickerCtrl.text = presetCm
-                                        .toStringAsFixed(1),
-                                  ),
+                                  onTap: () {
+                                    setState(
+                                      () => _stickerCtrl.text = presetCm
+                                          .toStringAsFixed(1),
+                                    );
+                                    _saveDefaultStickerOnly();
+                                  },
                                   child: MouseRegion(
                                     cursor: SystemMouseCursors.click,
                                     child: Container(
@@ -534,7 +434,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            '${presetCm.toStringAsFixed(1)} cm',
+                                            presetCm == 20.0
+                                                ? '20.0 cm · Field'
+                                                : (presetCm == 4.4
+                                                      ? '4.4 cm · Sample'
+                                                      : '${presetCm.toStringAsFixed(1)} cm'),
                                             style: TextStyle(
                                               color:
                                                   _stickerCtrl.text.trim() ==
@@ -576,17 +480,246 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 18),
-                          HigButton(
-                            label: state.isLoading
-                                ? 'Checking Connection...'
-                                : 'Save & Test Connection',
-                            icon: CupertinoIcons.antenna_radiowaves_left_right,
-                            onPressed: state.isLoading ? null : _saveAndTest,
-                          ),
                         ],
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 26),
+
+                // 4. Collapsible Advanced Server & AI Memory Section (Progressive Disclosure)
+                FadeSlideIn(
+                  delayMs: 145,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: c.cardShadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () =>
+                              setState(() => _showAdvanced = !_showAdvanced),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 18,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  CupertinoIcons.gear_alt_fill,
+                                  size: 19,
+                                  color: c.indigo,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Advanced Server & AI Memory',
+                                        style: TextStyle(
+                                          color: c.label,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Custom server URL (self-hosted Modal / local Wi-Fi) and backend GPU/RAM lifecycle controls.',
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: 13.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  _showAdvanced
+                                      ? CupertinoIcons.chevron_up
+                                      : CupertinoIcons.chevron_down,
+                                  size: 16,
+                                  color: c.secondaryLabel,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_showAdvanced) ...[
+                          Divider(height: 1, color: c.separator),
+                          Padding(
+                            padding: const EdgeInsets.all(22),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'AI Model Memory Management',
+                                  style: TextStyle(
+                                    color: c.label,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: ModelMemoryMode.values.map((m) {
+                                    final selected = state.modelMemoryMode == m;
+                                    final desc = m == ModelMemoryMode.onDemand
+                                        ? 'Active for queue, auto-offloads when idle (Recommended)'
+                                        : 'Stay resident in RAM even between empty queues';
+                                    return MouseRegion(
+                                      cursor: SystemMouseCursors.click,
+                                      child: GestureDetector(
+                                        onTap: state.memoryBusy
+                                            ? null
+                                            : () => state.setModelMemoryMode(m),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 150,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 18,
+                                            vertical: 13,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: selected
+                                                ? c.accent
+                                                : c.surfaceWell,
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                m.label,
+                                                style: TextStyle(
+                                                  color: selected
+                                                      ? Colors.white
+                                                      : c.label,
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                desc,
+                                                style: TextStyle(
+                                                  color: selected
+                                                      ? Colors.white70
+                                                      : c.secondaryLabel,
+                                                  fontSize: 12.2,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceWell,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 12,
+                                    runSpacing: 10,
+                                    children: [
+                                      Text(
+                                        state.memoryStatus != null
+                                            ? 'Backend RAM: ${state.memoryStatus!.processRamMb.toStringAsFixed(1)} MB  •  Loaded: ${state.memoryStatus!.loadedModels.isEmpty ? 'None (Idle)' : state.memoryStatus!.loadedModels.join(', ')}'
+                                            : 'Backend RAM status updates once connected.',
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: 13.3,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Wrap(
+                                        spacing: 8,
+                                        children: [
+                                          TextButton.icon(
+                                            onPressed: state.memoryBusy
+                                                ? null
+                                                : state.refreshMemoryStatus,
+                                            icon: const Icon(
+                                              CupertinoIcons.refresh,
+                                              size: 14,
+                                            ),
+                                            label: const Text('Refresh'),
+                                          ),
+                                          if (state.isAuthenticated)
+                                            TextButton.icon(
+                                              onPressed: state.memoryBusy
+                                                  ? null
+                                                  : state.offloadModelsNow,
+                                              icon: const Icon(
+                                                CupertinoIcons.trash,
+                                                size: 14,
+                                              ),
+                                              label: Text(
+                                                state.memoryBusy
+                                                    ? 'Freeing...'
+                                                    : 'Free Model RAM',
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                TextField(
+                                  controller: _urlCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Server URL',
+                                    helperText:
+                                        'Cloud Modal URL, http://localhost:8000, or http://<laptop-IP>:8000',
+                                    prefixIcon: Icon(
+                                      CupertinoIcons.globe,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                HigButton(
+                                  label: state.isLoading
+                                      ? 'Checking Connection...'
+                                      : 'Save Server & Test Connection',
+                                  icon: CupertinoIcons
+                                      .antenna_radiowaves_left_right,
+                                  onPressed: state.isLoading
+                                      ? null
+                                      : _saveAndTest,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 if (state.healthSummary != null) ...[

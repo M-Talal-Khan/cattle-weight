@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +80,29 @@ void main() {
       final maundTypo = parseCattleWeightInput('300', WeightUnit.maund);
       expect(maundTypo.isValid, isFalse);
       expect(maundTypo.error, contains('Check your unit'));
+
+      // Verify Schaeffer Tape Measure calculator (170 cm girth x 150 cm length ≈ 400 kg)
+      final tapeKg = calculateSchaefferTapeWeightKg(
+        heartGirth: 170.0,
+        bodyLength: 150.0,
+      );
+      expect(tapeKg, isNotNull);
+      expect(tapeKg!, closeTo(400.0, 1.5));
+
+      // Verify optional true-circle manual sticker state on WeighQueueItem
+      final qItem = WeighQueueItem(
+        id: 'q_test',
+        filename: 'cow.jpg',
+        imageBytes: Uint8List(4),
+        stickerCm: 20.0,
+        addedAt: DateTime.utc(2026, 12, 24),
+      );
+      expect(qItem.hasManualSticker, isFalse);
+      qItem.manualCenterX = 512.0;
+      qItem.manualCenterY = 380.0;
+      qItem.manualRadiusPx = 42.5;
+      expect(qItem.hasManualSticker, isTrue);
+      expect(qItem.effectiveRadiusPx, 42.5);
     },
   );
 
@@ -171,18 +196,34 @@ void main() {
       Navigator.of(tester.element(find.text('Stand in Full Open Shade'))).pop();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Open Sticker Guide and verify matte + black backing + shade/wall guidelines
+      // Open Sticker Guide and verify both Photo Sticker (Bent Rule) & Tape Measure tabs
       await tester.tap(find.text('Sticker Guide'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Reference Sticker & Photo Guide'), findsOneWidget);
-      expect(find.text('How to Make Your Sticker'), findsOneWidget);
-      expect(find.text('Lighting, Background & Camera Rules'), findsOneWidget);
+      expect(
+        find.text('Touch at Minimum Two Opposite Points (True Circle)'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Tape Measure Method'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.text('How to Weigh Cattle With an Ordinary Measuring Tape'),
+        findsOneWidget,
+      );
 
-      // Open Settings and verify Famous Weight Units + Model Memory Management
+      // Open Settings and verify Weight Units + progressive-disclosure Advanced Server & AI Memory
       await tester.tap(find.text('Settings'));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Maunds / Mann (40 kg)'), findsOneWidget);
       expect(find.text('Pounds (lb)'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -450));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Advanced Server & AI Memory'), findsOneWidget);
+      await tester.tap(find.text('Advanced Server & AI Memory'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('AI Model Memory Management'), findsOneWidget);
       expect(find.text('On-Demand Load & Auto-Offload'), findsOneWidget);
       expect(find.text('Keep All Models Loaded'), findsOneWidget);

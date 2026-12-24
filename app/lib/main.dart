@@ -193,102 +193,104 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(
                               collapsed ? 12 : 16,
-                          20,
-                          _sidebarCollapsed ? 12 : 16,
-                          16,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: _sidebarCollapsed
-                              ? CrossAxisAlignment.center
-                              : CrossAxisAlignment.stretch,
-                          children: [
-                            // Header with Logo + Collapse Toggle
-                            if (_sidebarCollapsed)
-                              Column(
-                                children: [
-                                  const AppLogo(size: 36),
-                                  const SizedBox(height: 12),
-                                  IconButton(
-                                    tooltip: 'Expand sidebar',
-                                    icon: Icon(
-                                      CupertinoIcons.sidebar_left,
-                                      size: 18,
-                                      color: c.secondaryLabel,
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _sidebarCollapsed = false,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Row(
-                                children: [
-                                  const Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.only(left: 4),
-                                      child: AppLogo(
-                                        size: 36,
-                                        showWordmark: true,
+                              20,
+                              collapsed ? 12 : 16,
+                              16,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: collapsed
+                                  ? CrossAxisAlignment.center
+                                  : CrossAxisAlignment.stretch,
+                              children: [
+                                // Header with Logo + Collapse Toggle (auto-collapsed on 600-1200px tablets)
+                                if (collapsed)
+                                  Column(
+                                    children: [
+                                      const AppLogo(size: 36),
+                                      if (!isTablet) ...[
+                                        const SizedBox(height: 12),
+                                        IconButton(
+                                          tooltip: 'Expand sidebar',
+                                          icon: Icon(
+                                            CupertinoIcons.sidebar_left,
+                                            size: 18,
+                                            color: c.secondaryLabel,
+                                          ),
+                                          onPressed: () => setState(
+                                            () => _sidebarCollapsed = false,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  )
+                                else
+                                  Row(
+                                    children: [
+                                      const Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.only(left: 4),
+                                          child: AppLogo(
+                                            size: 36,
+                                            showWordmark: true,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      IconButton(
+                                        tooltip: 'Collapse sidebar',
+                                        icon: Icon(
+                                          CupertinoIcons.sidebar_left,
+                                          size: 18,
+                                          color: c.secondaryLabel,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _sidebarCollapsed = true,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  IconButton(
-                                    tooltip: 'Collapse sidebar',
-                                    icon: Icon(
-                                      CupertinoIcons.sidebar_left,
-                                      size: 18,
-                                      color: c.secondaryLabel,
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _sidebarCollapsed = true,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            const SizedBox(height: 24),
-                            _SidebarItem(
-                              icon: CupertinoIcons.square_grid_2x2_fill,
-                              label: 'My Herd',
-                              collapsed: _sidebarCollapsed,
-                              selected: _tabIndex == 0,
-                              onTap: () => setState(() => _tabIndex = 0),
-                            ),
-                            const SizedBox(height: 6),
-                            _SidebarItem(
-                              icon: CupertinoIcons.viewfinder_circle_fill,
-                              label: 'Weigh Cattle',
-                              badgeCount: activeQueueTotal,
-                              collapsed: _sidebarCollapsed,
-                              selected: _tabIndex == 1,
-                              onTap: () => setState(() => _tabIndex = 1),
-                            ),
-                            const SizedBox(height: 6),
-                            _SidebarItem(
-                              icon: CupertinoIcons.circle_grid_hex_fill,
-                              label: 'Sticker Guide',
-                              collapsed: _sidebarCollapsed,
-                              selected: _tabIndex == 2,
-                              onTap: () => setState(() => _tabIndex = 2),
-                            ),
-                            const SizedBox(height: 6),
-                            _SidebarItem(
-                              icon: CupertinoIcons.info_circle_fill,
-                              label: 'About',
-                              collapsed: _sidebarCollapsed,
-                              selected: _tabIndex == 3,
-                              onTap: () => setState(() => _tabIndex = 3),
-                            ),
-                            const SizedBox(height: 6),
-                            _SidebarItem(
-                              icon: CupertinoIcons.slider_horizontal_3,
-                              label: 'Settings',
-                              collapsed: _sidebarCollapsed,
-                              selected: _tabIndex == 4,
-                              onTap: () => setState(() => _tabIndex = 4),
-                            ),
-                            const Spacer(),
-                            if (_sidebarCollapsed) ...[
+                                const SizedBox(height: 24),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.square_grid_2x2_fill,
+                                  label: 'My Herd',
+                                  collapsed: collapsed,
+                                  selected: _tabIndex == 0,
+                                  onTap: () => setState(() => _tabIndex = 0),
+                                ),
+                                const SizedBox(height: 6),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.viewfinder_circle_fill,
+                                  label: 'Weigh Cattle',
+                                  badgeCount: activeQueueTotal,
+                                  collapsed: collapsed,
+                                  selected: _tabIndex == 1,
+                                  onTap: () => setState(() => _tabIndex = 1),
+                                ),
+                                const SizedBox(height: 6),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.circle_grid_hex_fill,
+                                  label: 'Sticker Guide',
+                                  collapsed: collapsed,
+                                  selected: _tabIndex == 2,
+                                  onTap: () => setState(() => _tabIndex = 2),
+                                ),
+                                const SizedBox(height: 6),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.info_circle_fill,
+                                  label: 'About',
+                                  collapsed: collapsed,
+                                  selected: _tabIndex == 3,
+                                  onTap: () => setState(() => _tabIndex = 3),
+                                ),
+                                const SizedBox(height: 6),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.slider_horizontal_3,
+                                  label: 'Settings',
+                                  collapsed: collapsed,
+                                  selected: _tabIndex == 4,
+                                  onTap: () => setState(() => _tabIndex = 4),
+                                ),
+                                const Spacer(),
+                                if (collapsed) ...[
                               Tooltip(
                                 message: state.inferenceMode == 'real_models'
                                     ? 'AI Models Ready'
