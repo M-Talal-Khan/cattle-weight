@@ -653,44 +653,56 @@ class _FullCircleCanvasPainter extends CustomPainter {
     final sr = math.max(3.0, r * scale);
     final center = Offset(scx, scy);
 
-    // High-contrast dark shadow halo + crisp true geometric green circle
+    // Subtle translucent halo + hairline true geometric circle so the sticker
+    // rim underneath remains clearly visible for exact alignment
     canvas.drawCircle(
       center,
       sr,
       Paint()
-        ..color = Colors.black54
+        ..color = Colors.black.withValues(alpha: 0.22)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.2,
+        ..strokeWidth = 2.0,
     );
     final greenStroke = Paint()
-      ..color = const Color(0xFF22C55E)
+      ..color = const Color(0xFF22C55E).withValues(alpha: 0.62)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
+      ..strokeWidth = 1.25;
     canvas.drawCircle(center, sr, greenStroke);
 
-    // 4 opposite cardinal tick marks + center crosshair to align bent stickers
-    const tick = 5.0;
+    // Subtle outer cardinal tick marks (outside the rim so edges stay clear)
+    final tickPaint = Paint()
+      ..color = const Color(0xFF22C55E).withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    const tickStart = 2.5;
+    const tickEnd = 7.5;
     canvas.drawLine(
-      Offset(scx, scy - sr - tick),
-      Offset(scx, scy - sr + tick),
-      greenStroke,
+      Offset(scx, scy - sr - tickEnd),
+      Offset(scx, scy - sr - tickStart),
+      tickPaint,
     );
     canvas.drawLine(
-      Offset(scx, scy + sr - tick),
-      Offset(scx, scy + sr + tick),
-      greenStroke,
+      Offset(scx, scy + sr + tickStart),
+      Offset(scx, scy + sr + tickEnd),
+      tickPaint,
     );
     canvas.drawLine(
-      Offset(scx - sr - tick, scy),
-      Offset(scx - sr + tick, scy),
-      greenStroke,
+      Offset(scx - sr - tickEnd, scy),
+      Offset(scx - sr - tickStart, scy),
+      tickPaint,
     );
     canvas.drawLine(
-      Offset(scx + sr - tick, scy),
-      Offset(scx + sr + tick, scy),
-      greenStroke,
+      Offset(scx + sr + tickStart, scy),
+      Offset(scx + sr + tickEnd, scy),
+      tickPaint,
     );
-    canvas.drawCircle(center, 2.5, Paint()..color = const Color(0xFF22C55E));
+    // Fine translucent center crosshair with open center gap
+    const arm = 5.0;
+    const gap = 1.8;
+    canvas.drawLine(Offset(scx - arm, scy), Offset(scx - gap, scy), tickPaint);
+    canvas.drawLine(Offset(scx + gap, scy), Offset(scx + arm, scy), tickPaint);
+    canvas.drawLine(Offset(scx, scy - arm), Offset(scx, scy - gap), tickPaint);
+    canvas.drawLine(Offset(scx, scy + gap), Offset(scx, scy + arm), tickPaint);
   }
 
   @override
@@ -741,28 +753,46 @@ class _ZoomLoupePainter extends CustomPainter {
     final loupeCenter = Offset(size.width / 2, size.height / 2);
     final loupeRadius = (r / (padInfer * 2.0)) * size.width;
 
+    // Translucent hairline ring & fine crosshair so sticker pixels stay visible underneath
     canvas.drawCircle(
       loupeCenter,
       loupeRadius,
       Paint()
-        ..color = Colors.black54
+        ..color = Colors.black.withValues(alpha: 0.20)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0,
+        ..strokeWidth = 1.8,
     );
     final green = Paint()
-      ..color = const Color(0xFF22C55E)
+      ..color = const Color(0xFF22C55E).withValues(alpha: 0.60)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
+      ..strokeWidth = 1.15;
     canvas.drawCircle(loupeCenter, loupeRadius, green);
+
+    final crossPaint = Paint()
+      ..color = const Color(0xFF22C55E).withValues(alpha: 0.50)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    const arm = 5.0;
+    const gap = 1.8;
     canvas.drawLine(
-      Offset(loupeCenter.dx - 5, loupeCenter.dy),
-      Offset(loupeCenter.dx + 5, loupeCenter.dy),
-      green,
+      Offset(loupeCenter.dx - arm, loupeCenter.dy),
+      Offset(loupeCenter.dx - gap, loupeCenter.dy),
+      crossPaint,
     );
     canvas.drawLine(
-      Offset(loupeCenter.dx, loupeCenter.dy - 5),
-      Offset(loupeCenter.dx, loupeCenter.dy + 5),
-      green,
+      Offset(loupeCenter.dx + gap, loupeCenter.dy),
+      Offset(loupeCenter.dx + arm, loupeCenter.dy),
+      crossPaint,
+    );
+    canvas.drawLine(
+      Offset(loupeCenter.dx, loupeCenter.dy - arm),
+      Offset(loupeCenter.dx, loupeCenter.dy - gap),
+      crossPaint,
+    );
+    canvas.drawLine(
+      Offset(loupeCenter.dx, loupeCenter.dy + gap),
+      Offset(loupeCenter.dx, loupeCenter.dy + arm),
+      crossPaint,
     );
   }
 
@@ -791,9 +821,9 @@ class _MiniOppositePointsHintPainter extends CustomPainter {
       Offset.zero,
       rad,
       Paint()
-        ..color = const Color(0xFF22C55E)
+        ..color = const Color(0xFF22C55E).withValues(alpha: 0.78)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2,
+        ..strokeWidth = 1.5,
     );
     for (final pt in [const Offset(0, -rad), const Offset(0, rad)]) {
       canvas.drawCircle(pt, 3.6, Paint()..color = dotColor);
