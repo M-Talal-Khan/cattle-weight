@@ -11,7 +11,6 @@ import 'package:cattleweight/main.dart';
 import 'package:cattleweight/models/prediction.dart';
 import 'package:cattleweight/state/app_state.dart';
 import 'package:cattleweight/theme/apple_hig.dart';
-import 'package:cattleweight/widgets/app_logo.dart';
 import 'package:cattleweight/widgets/cattle_3d_stage.dart';
 import 'package:cattleweight/widgets/cow_scan_slider.dart';
 import 'package:cattleweight/widgets/weight_dialogs.dart';
@@ -137,7 +136,7 @@ void main() {
   );
 
   testWidgets(
-    'Unified Single-Page 3D Showcase -> Connect 9 Landmarks -> 3D Research Portal -> Auth flow',
+    'Antigravity Opening Hero -> 3D Mesh / 3D Dots / Photo Split -> Clickable 4-Step Stack -> Research -> Auth',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -155,60 +154,77 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 1. Sculptural 3D Bull Mesh Stage + Apple-Glass Connect 9 Landmarks & Photo Split
+      // 1. Plain, clean, classy Antigravity opening text fold
       expect(
-        find.text('Weigh Your Cattle From a Single Photo.'),
+        find.text('Weigh Your Cattle\nFrom a Single Photo.'),
         findsOneWidget,
       );
+      expect(find.text('Explore 3D Model'), findsOneWidget);
+
+      // Scroll down to 3D Cattle Stage via 'Explore 3D Model'
+      await tester.tap(find.text('Explore 3D Model'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+
       expect(find.byType(Cattle3DHeroStage), findsOneWidget);
-      expect(find.text('3D Surface Mesh'), findsOneWidget);
-      expect(find.text('Connect 9 Landmarks'), findsOneWidget);
+      expect(find.text('3D Mesh'), findsOneWidget);
+      expect(find.text('3D Dots'), findsOneWidget);
+      expect(find.text('Photo Split'), findsOneWidget);
+
+      // Switch to 3D Dots mode, toggle 9 Landmarks, then switch to Photo Split
+      await tester.ensureVisible(find.text('3D Dots'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('3D Dots'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.textContaining('1,696'), findsWidgets);
 
       await tester.ensureVisible(find.text('Connect 9 Landmarks'));
-      await tester.pump(const Duration(milliseconds: 120));
-      await tester.tap(find.text('Connect 9 Landmarks'));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      await tester.ensureVisible(find.text('Photo vs AI Split'));
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('Photo vs AI Split'));
+      await tester.tap(find.text('Connect 9 Landmarks'));
+      await tester.pump(const Duration(milliseconds: 280));
+
+      await tester.ensureVisible(find.text('Photo Split'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Photo Split'));
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(CowScanSlider), findsOneWidget);
 
-      // 2. Unified Single-Page "Why KiloMoo" section & 3D Bent-Sticker simulator exist right on Home
-      await tester.tap(find.text('Why KiloMoo').first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      // 2. Test HCI-clickable 4-step 3D stack & 3D Bent-Sticker simulator
+      await tester.ensureVisible(find.text('Body Silhouette'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Body Silhouette'));
+      await tester.pump(const Duration(milliseconds: 220));
       expect(
-        find.text('Why Weighing Cattle Is Hard on Most Farms'),
+        find.text('Snap one side photo — YOLOv8 isolates the body'),
         findsOneWidget,
       );
       expect(find.byType(CurvedSticker3DDemo), findsOneWidget);
 
-      // 3. Dive into separate Technical & Research Monograph via 3D Portal Transition and return
+      // 3. Zero-glitch transition to Technical & Research Monograph and return
       await tester.tap(find.text('Research').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Back to 3D Showcase'), findsOneWidget);
+      expect(find.byType(CurvedSticker3DDemo), findsOneWidget);
 
       await tester.tap(find.text('Back to 3D Showcase'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.text('Weigh Your Cattle From a Single Photo.'),
+        find.text('Weigh Your Cattle\nFrom a Single Photo.'),
         findsOneWidget,
       );
 
       // 4. Navigate to Create Account (Get Started)
       await tester.tap(find.text('Get Started').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byIcon(CupertinoIcons.eye), findsNWidgets(2));
     },
   );
 
   testWidgets(
-    'AdaptiveNavigationShell renders Sign Out, filterable Photo Queue, Weight Units, and Dark Mode',
+    'AdaptiveNavigationShell renders Home Page, Sign Out, Photo Queue, Weight Units, and Dark Mode',
     (tester) async {
       final state = AppState();
       await state.loadSettings(fetchRemote: false);
@@ -231,6 +247,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
+      // Explicit HCI-discoverable Home Page nav item + Sign Out
+      expect(find.text('Home Page'), findsOneWidget);
       expect(find.text('Sign Out'), findsOneWidget);
 
       // Verify My Herd management dashboard cards & HCI real-weight button
@@ -283,15 +301,16 @@ void main() {
       expect(find.text('On-Demand Load & Auto-Offload'), findsOneWidget);
       expect(find.text('Keep All Models Loaded'), findsOneWidget);
 
-      // Mobile viewport (< 860 px) reflows cleanly
+      // Mobile viewport (< 860 px) reflows cleanly with discoverable Home pill
       tester.view.physicalSize = const Size(390, 844);
       await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Home'), findsOneWidget);
       expect(find.text('Weigh'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'Signed-in user can tap KiloMoo logo to visit Home and return via Back to Dashboard',
+    'Signed-in user can tap Home Page in sidebar and return via floating bottom-right Back to Dashboard pill',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -315,27 +334,30 @@ void main() {
           child: const CattleWeightApp(),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 400));
 
-      // Starts inside authenticated dashboard (My Herd)
+      // Starts inside authenticated dashboard (My Herd) with explicit Home Page button
       expect(find.text('My Herd'), findsWidgets);
+      expect(find.text('Home Page'), findsOneWidget);
 
-      // Tapping KiloMoo logo in sidebar opens Home page while staying signed in
-      await tester.tap(find.byType(AppLogo).first);
+      // Tapping explicit Home Page button opens Home showcase while keeping Home buttons unmutated
+      await tester.tap(find.text('Home Page'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(
-        find.text('Weigh Your Cattle From a Single Photo.'),
+        find.text('Weigh Your Cattle\nFrom a Single Photo.'),
         findsOneWidget,
       );
-      expect(find.text('Back to Dashboard'), findsWidgets);
+      expect(find.text('Start Weighing Now'), findsWidgets);
+      // Exactly ONE floating bottom-right Back to Dashboard pill (not duplicated across Home page!)
+      expect(find.text('Back to Dashboard'), findsOneWidget);
       expect(state.isAuthenticated, isTrue);
 
-      // Tapping Back to Dashboard returns directly to My Herd
-      await tester.tap(find.text('Back to Dashboard').first);
+      // Tapping floating bottom-right Back to Dashboard returns directly to My Herd
+      await tester.tap(find.text('Back to Dashboard'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('Active Herd'), findsOneWidget);
       expect(state.showPublicPages, isFalse);

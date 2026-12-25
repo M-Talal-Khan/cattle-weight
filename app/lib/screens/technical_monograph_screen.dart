@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
+import '../widgets/cattle_3d_stage.dart';
 import '../widgets/hig_widgets.dart';
 
 class _MonographSectionMeta {
@@ -487,10 +488,17 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
       body: AuroraBackground(
         calmMode: true,
         scrollController: _scrollController,
-        child: Column(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            topResearchBar,
-            Expanded(child: contentColumn),
+            Column(
+              children: [
+                topResearchBar,
+                Expanded(child: contentColumn),
+              ],
+            ),
+            if (state.isAuthenticated && widget.onClose == null)
+              FloatingBackToDashboardPill(onPressed: state.openDashboard),
           ],
         ),
       ),
@@ -555,37 +563,45 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
               final anchorStack = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BentoTile(
-                    recessed: true,
-                    monoIndex: 'EMPIRICAL SCOPE',
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: _InlineStatReadout(
-                            value: '4,548',
-                            unit: 'FRAMES',
-                            caption: 'B3 + B4 calibrated corpus',
+                  Tilt3DCard(
+                    maxTiltDeg: 2.0,
+                    borderRadius: 16,
+                    child: BentoTile(
+                      recessed: true,
+                      monoIndex: 'EMPIRICAL SCOPE',
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: _InlineStatReadout(
+                              value: '4,548',
+                              unit: 'FRAMES',
+                              caption: 'B3 + B4 calibrated corpus',
+                            ),
                           ),
-                        ),
-                        Container(width: 1, height: 52, color: c.separator),
-                        const SizedBox(width: 20),
-                        const Expanded(
-                          child: _InlineStatReadout(
-                            value: '21.8',
-                            unit: 'KG MAE',
-                            caption: 'Cross-herd accuracy',
+                          Container(width: 1, height: 52, color: c.separator),
+                          const SizedBox(width: 20),
+                          const Expanded(
+                            child: _InlineStatReadout(
+                              value: '21.8',
+                              unit: 'KG MAE',
+                              caption: 'Cross-herd accuracy',
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const BentoTile(
-                    monoIndex: 'DESIGN PRINCIPLE',
-                    title: 'Human-Verified Scale, Automated 3D Compute',
-                    subtitle:
-                        'Operators confirm marker lock in ~0.4 s while heavy 3D point-cloud inference runs sequentially in a bounded FIFO queue.',
-                    child: SizedBox.shrink(),
+                  const Tilt3DCard(
+                    maxTiltDeg: 2.0,
+                    borderRadius: 16,
+                    child: BentoTile(
+                      monoIndex: 'DESIGN PRINCIPLE',
+                      title: 'Human-Verified Scale, Automated 3D Compute',
+                      subtitle:
+                          'Operators confirm marker lock in ~0.4 s while heavy 3D point-cloud inference runs sequentially in a bounded FIFO queue.',
+                      child: SizedBox.shrink(),
+                    ),
                   ),
                 ],
               );
@@ -807,11 +823,11 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
             if (!wide) {
               return const Column(
                 children: [
-                  p1,
+                  Tilt3DCard(maxTiltDeg: 1.8, borderRadius: 16, child: p1),
                   SizedBox(height: 22),
-                  p2,
+                  Tilt3DCard(maxTiltDeg: 1.8, borderRadius: 16, child: p2),
                   SizedBox(height: 22),
-                  p3,
+                  Tilt3DCard(maxTiltDeg: 1.8, borderRadius: 16, child: p3),
                 ],
               );
             }
@@ -819,11 +835,32 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(flex: 4, child: p1),
+                  Expanded(
+                    flex: 4,
+                    child: Tilt3DCard(
+                      maxTiltDeg: 1.8,
+                      borderRadius: 16,
+                      child: p1,
+                    ),
+                  ),
                   SizedBox(width: 24),
-                  Expanded(flex: 5, child: p2),
+                  Expanded(
+                    flex: 5,
+                    child: Tilt3DCard(
+                      maxTiltDeg: 1.8,
+                      borderRadius: 16,
+                      child: p2,
+                    ),
+                  ),
                   SizedBox(width: 24),
-                  Expanded(flex: 4, child: p3),
+                  Expanded(
+                    flex: 4,
+                    child: Tilt3DCard(
+                      maxTiltDeg: 1.8,
+                      borderRadius: 16,
+                      child: p3,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -899,15 +936,36 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
               );
               if (!side) {
                 return Column(
-                  children: [cardA, const SizedBox(height: 14), cardB],
+                  children: [
+                    cardA,
+                    const SizedBox(height: 14),
+                    cardB,
+                    const SizedBox(height: 18),
+                    const Tilt3DCard(
+                      maxTiltDeg: 1.8,
+                      borderRadius: 18,
+                      child: CurvedSticker3DDemo(),
+                    ),
+                  ],
                 );
               }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: cardA),
-                  const SizedBox(width: 18),
-                  Expanded(child: cardB),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: cardA),
+                      const SizedBox(width: 18),
+                      Expanded(child: cardB),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Tilt3DCard(
+                    maxTiltDeg: 1.8,
+                    borderRadius: 18,
+                    child: CurvedSticker3DDemo(),
+                  ),
                 ],
               );
             },
@@ -2062,7 +2120,7 @@ class _CubicDriftBar extends StatelessWidget {
   }
 }
 
-class _StageStepButton extends StatelessWidget {
+class _StageStepButton extends StatefulWidget {
   const _StageStepButton({
     required this.code,
     required this.label,
@@ -2078,25 +2136,66 @@ class _StageStepButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_StageStepButton> createState() => _StageStepButtonState();
+}
+
+class _StageStepButtonState extends State<_StageStepButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final liftY = widget.active ? -3.0 : (_hovered ? -2.0 : 0.0);
+    final mat = Matrix4.identity()
+      ..setEntry(3, 2, 0.0014)
+      ..translateByDouble(0.0, liftY, 0.0, 1.0)
+      ..rotateX(widget.active ? -0.05 : (_hovered ? -0.03 : 0.0));
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
+        onTap: widget.onTap,
+        child: TweenAnimationBuilder<Matrix4>(
+          tween: Matrix4Tween(begin: mat, end: mat),
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? c.accent : c.cardSolid,
-            borderRadius: BorderRadius.circular(11),
+          curve: HigMotion.easeOut,
+          builder: (context, m, child) => Transform(
+            alignment: Alignment.center,
+            transform: m,
+            child: child,
           ),
-          child: Text(
-            '$code · $label',
-            style: TextStyle(
-              color: active ? Colors.white : c.label,
-              fontSize: 13.6,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: widget.active ? c.accent : c.cardSolid,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: widget.active
+                    ? c.accent
+                    : (_hovered ? c.accent.withValues(alpha: 0.45) : c.separator),
+              ),
+              boxShadow: widget.active || _hovered
+                  ? [
+                      BoxShadow(
+                        color: c.accent.withValues(
+                          alpha: widget.active ? 0.22 : 0.10,
+                        ),
+                        blurRadius: widget.active ? 14 : 8,
+                        offset: const Offset(0, 5),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              '${widget.code} · ${widget.label}',
+              style: TextStyle(
+                color: widget.active ? Colors.white : c.label,
+                fontSize: 13.6,
+                fontWeight: widget.active ? FontWeight.w700 : FontWeight.w600,
+              ),
             ),
           ),
         ),

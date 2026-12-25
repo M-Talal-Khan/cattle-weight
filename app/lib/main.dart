@@ -50,35 +50,14 @@ class CattleWeightApp extends StatelessWidget {
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 380),
-              reverseDuration: const Duration(milliseconds: 320),
+              duration: const Duration(milliseconds: 210),
+              reverseDuration: const Duration(milliseconds: 170),
               switchInCurve: HigMotion.easeOut,
-              switchOutCurve: HigMotion.easeOut,
+              switchOutCurve: Curves.easeOut,
               transitionBuilder: (child, animation) {
-                if (MediaQuery.of(context).disableAnimations) {
-                  return FadeTransition(opacity: animation, child: child);
-                }
-                return AnimatedBuilder(
-                  animation: animation,
+                return FadeTransition(
+                  opacity: animation,
                   child: child,
-                  builder: (context, pageChild) {
-                    final v = animation.value.clamp(0.0, 1.0);
-                    final inv = 1.0 - v;
-                    final s = 0.955 + 0.045 * v;
-                    final matrix = Matrix4.identity()
-                      ..setEntry(3, 2, 0.0011)
-                      ..translateByDouble(0.0, inv * 18.0, -inv * 85.0, 1.0)
-                      ..rotateX(-inv * 0.042)
-                      ..scaleByDouble(s, s, s, 1.0);
-                    return Opacity(
-                      opacity: v,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: matrix,
-                        child: pageChild,
-                      ),
-                    );
-                  },
                 );
               },
               child: state.standaloneResearchView
@@ -336,6 +315,22 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   selected: _tabIndex == 4,
                                   onTap: () => setState(() => _tabIndex = 4),
                                 ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  child: Divider(
+                                    height: 1,
+                                    color: c.separator,
+                                  ),
+                                ),
+                                _SidebarItem(
+                                  icon: CupertinoIcons.house,
+                                  label: 'Home Page',
+                                  collapsed: collapsed,
+                                  selected: false,
+                                  onTap: state.openLanding,
+                                ),
                                 const Spacer(),
                                 if (collapsed) ...[
                               Tooltip(
@@ -538,12 +533,17 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                 ),
                 child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: state.openLanding,
-                      behavior: HitTestBehavior.opaque,
-                      child: const AppLogo(size: 28, showWordmark: true),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: GestureDetector(
+                          onTap: state.openLanding,
+                          behavior: HitTestBehavior.opaque,
+                          child: const AppLogo(size: 28, showWordmark: true),
+                        ),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,

@@ -8,10 +8,12 @@ class AppLogo extends StatelessWidget {
     super.key,
     this.size = 40,
     this.showWordmark = false,
+    this.showSubtitle = true,
   });
 
   final double size;
   final bool showWordmark;
+  final bool showSubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +34,7 @@ class AppLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         mark,
-        const SizedBox(width: 11),
+        SizedBox(width: showSubtitle ? 11 : 8),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,22 +46,23 @@ class AppLogo extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.label,
-                  fontSize: 19,
+                  fontSize: showSubtitle ? 19 : 17.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                   height: 1.1,
                 ),
               ),
-              Text(
-                'Smart Cattle Scale',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: c.secondaryLabel,
-                  fontSize: 11.8,
-                  fontWeight: FontWeight.w500,
+              if (showSubtitle)
+                Text(
+                  'Smart Cattle Scale',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 11.8,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

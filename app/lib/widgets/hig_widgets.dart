@@ -171,35 +171,44 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
   final HigColors colors;
   final bool calmMode;
 
-  void _drawCloudPlume({
+  void _drawSoftCloudCluster({
     required Canvas canvas,
     required Offset center,
-    required double rx,
-    required double ry,
-    required double angle,
-    required Color coreColor,
-    required Color midColor,
+    required double radius,
+    required Color tint,
     required double alpha,
+    required double phase,
   }) {
     if (alpha <= 0.002) return;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle);
-    canvas.scale(1.0, ry / math.max(1.0, rx));
-    final r = rx;
-    final rect = Rect.fromCircle(center: Offset.zero, radius: r);
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          coreColor.withValues(alpha: alpha),
-          midColor.withValues(alpha: alpha * 0.52),
-          midColor.withValues(alpha: alpha * 0.14),
-          midColor.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.38, 0.72, 1.0],
-      ).createShader(rect);
-    canvas.drawCircle(Offset.zero, r, paint);
-    canvas.restore();
+    // Multi-lobed soft cloud cluster (3 overlapping airy circular puffs — zero linear banding!)
+    final offsets = <Offset>[
+      Offset.zero,
+      Offset(radius * 0.28 * math.cos(phase), radius * 0.16 * math.sin(phase)),
+      Offset(-radius * 0.24 * math.sin(phase), radius * 0.18 * math.cos(phase)),
+    ];
+    final scales = <double>[1.0, 0.78, 0.72];
+    final weights = <double>[0.52, 0.30, 0.26];
+
+    for (var i = 0; i < 3; i++) {
+      final cPt = center + offsets[i];
+      final r = radius * scales[i];
+      final a = alpha * weights[i];
+      final rect = Rect.fromCircle(center: cPt, radius: r);
+      canvas.drawCircle(
+        cPt,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              tint.withValues(alpha: a),
+              tint.withValues(alpha: a * 0.56),
+              tint.withValues(alpha: a * 0.18),
+              tint.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.34, 0.68, 1.0],
+          ).createShader(rect),
+      );
+    }
   }
 
   @override
@@ -211,112 +220,56 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     final scroll = scrollProvider();
     final isMobile = w < 600;
     final ptr = isMobile ? null : pointerProvider();
-    final intensity = calmMode ? 0.42 : 1.0;
+    final intensity = calmMode ? 0.45 : 1.0;
 
     final maxDim = math.max(w, h);
     final pxShift = ptr != null ? (ptr.dx - w * 0.5) : 0.0;
     final pyShift = ptr != null ? (ptr.dy - h * 0.5) : 0.0;
 
-    // Subtle vertical sky-horizon atmospheric wash across the full viewport
-    final washRect = Offset.zero & size;
-    canvas.drawRect(
-      washRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: colors.isDark
-              ? [
-                  const Color(0xFF1A2540).withValues(alpha: 0.34 * intensity),
-                  Colors.transparent,
-                  const Color(0xFF172038).withValues(alpha: 0.24 * intensity),
-                ]
-              : [
-                  const Color(0xFFDCE8FF).withValues(alpha: 0.50 * intensity),
-                  Colors.transparent,
-                  const Color(0xFFE0ECFF).withValues(alpha: 0.36 * intensity),
-                ],
-          stops: const [0.0, 0.52, 1.0],
-        ).createShader(washRect),
-    );
-
-    // Parallax wrapping helper so cloud plumes glide infinitely through depth on long scrolls
     double wrapParallaxY(double baseFrac, double speed) {
-      final span = h * 1.45;
+      final span = h * 1.5;
       final raw = h * baseFrac - (scroll * speed);
-      return ((raw % span) + span) % span - h * 0.22;
+      return ((raw % span) + span) % span - h * 0.25;
     }
 
-    // Plane 1 (Deep Horizon Cloud — Royal Sapphire & Indigo Mist, slow parallax 0.06x)
-    final p1 = Offset(
-      w * (0.20 + 0.09 * math.sin(t * 0.19)) + pxShift * 0.035,
-      wrapParallaxY(0.18 + 0.06 * math.cos(t * 0.16), 0.06) + pyShift * 0.035,
-    );
-    _drawCloudPlume(
+    // Cloud 1 — Airy Sky-Sapphire Bloom (Upper-Left Periphery)
+    _drawSoftCloudCluster(
       canvas: canvas,
-      center: p1,
-      rx: maxDim * 0.56,
-      ry: maxDim * 0.36,
-      angle: -0.22 + 0.06 * math.sin(t * 0.14),
-      coreColor: colors.isDark
-          ? const Color(0xFF2563EB)
-          : const Color(0xFF3B82F6),
-      midColor: const Color(0xFF6366F1),
-      alpha: (colors.isDark ? 0.165 : 0.115) * intensity,
+      center: Offset(
+        w * (0.18 + 0.06 * math.sin(t * 0.16)) + pxShift * 0.03,
+        wrapParallaxY(0.16 + 0.04 * math.cos(t * 0.14), 0.05) + pyShift * 0.03,
+      ),
+      radius: maxDim * 0.46,
+      tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF60A5FA),
+      alpha: (colors.isDark ? 0.17 : 0.125) * intensity,
+      phase: t * 0.18,
     );
 
-    // Plane 2 (Mid-Altitude Cloud — Antigravity Sky Cerulean, medium parallax 0.11x)
-    final p2 = Offset(
-      w * (0.80 + 0.08 * math.cos(t * 0.21)) - pxShift * 0.05,
-      wrapParallaxY(0.36 + 0.07 * math.sin(t * 0.18), 0.11) - pyShift * 0.04,
-    );
-    _drawCloudPlume(
+    // Cloud 2 — Clean Luminous Cerulean-Ice Bloom (Upper-Right Periphery)
+    _drawSoftCloudCluster(
       canvas: canvas,
-      center: p2,
-      rx: maxDim * 0.50,
-      ry: maxDim * 0.33,
-      angle: 0.28 + 0.05 * math.cos(t * 0.17),
-      coreColor: colors.isDark
-          ? const Color(0xFF0EA5E9)
-          : const Color(0xFF38BDF8),
-      midColor: const Color(0xFF2563EB),
-      alpha: (colors.isDark ? 0.135 : 0.098) * intensity,
+      center: Offset(
+        w * (0.83 + 0.05 * math.cos(t * 0.18)) - pxShift * 0.04,
+        wrapParallaxY(0.24 + 0.05 * math.sin(t * 0.15), 0.08) - pyShift * 0.03,
+      ),
+      radius: maxDim * 0.42,
+      tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF38BDF8),
+      alpha: (colors.isDark ? 0.14 : 0.105) * intensity,
+      phase: t * 0.15 + 1.6,
     );
 
-    // Plane 3 (Foreground Depth Cloud — Periwinkle & Soft Violet-Blue, 0.16x parallax)
-    final p3 = Offset(
-      w * (0.46 + 0.11 * math.sin(t * 0.15 + 1.3)) + pxShift * 0.065,
-      wrapParallaxY(0.76 + 0.06 * math.cos(t * 0.20 + 0.8), 0.16) +
-          pyShift * 0.05,
-    );
-    _drawCloudPlume(
+    // Cloud 3 — Soft Periwinkle Horizon Mist (Lower Atmosphere)
+    _drawSoftCloudCluster(
       canvas: canvas,
-      center: p3,
-      rx: maxDim * 0.54,
-      ry: maxDim * 0.31,
-      angle: -0.14 + 0.05 * math.sin(t * 0.13),
-      coreColor: colors.isDark
-          ? const Color(0xFF4F46E5)
-          : const Color(0xFF60A5FA),
-      midColor: const Color(0xFF38BDF8),
-      alpha: (colors.isDark ? 0.120 : 0.088) * intensity,
+      center: Offset(
+        w * (0.52 + 0.08 * math.sin(t * 0.13 + 1.1)) + pxShift * 0.04,
+        wrapParallaxY(0.84 + 0.04 * math.cos(t * 0.17), 0.11) + pyShift * 0.04,
+      ),
+      radius: maxDim * 0.48,
+      tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFF818CF8),
+      alpha: (colors.isDark ? 0.12 : 0.088) * intensity,
+      phase: t * 0.14 + 3.1,
     );
-
-    // Plane 4 (Subtle Mouse-Tracked Atmospheric Light Veil on Desktop)
-    if (ptr != null && !calmMode) {
-      _drawCloudPlume(
-        canvas: canvas,
-        center: ptr,
-        rx: maxDim * 0.26,
-        ry: maxDim * 0.22,
-        angle: 0.0,
-        coreColor: colors.isDark
-            ? const Color(0xFF38BDF8)
-            : const Color(0xFF2563EB),
-        midColor: const Color(0xFF6366F1),
-        alpha: colors.isDark ? 0.075 : 0.052,
-      );
-    }
   }
 
   @override
@@ -480,6 +433,123 @@ class _AppleGlassCapsuleState extends State<AppleGlassCapsule> {
           duration: const Duration(milliseconds: 100),
           curve: HigMotion.easeOut,
           child: pill,
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating Bottom-Right "Back to Dashboard" Pill (`apple-design` + HCI wayfinding).
+/// Keeps the public Home and Technical Monograph layouts 100% clean and unmutated
+/// while giving signed-in users an unmistakable, persistent 1-tap return action.
+class FloatingBackToDashboardPill extends StatefulWidget {
+  const FloatingBackToDashboardPill({
+    super.key,
+    required this.onPressed,
+  });
+
+  final VoidCallback onPressed;
+
+  @override
+  State<FloatingBackToDashboardPill> createState() =>
+      _FloatingBackToDashboardPillState();
+}
+
+class _FloatingBackToDashboardPillState
+    extends State<FloatingBackToDashboardPill> {
+  bool _pressed = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 480;
+
+    return Positioned(
+      right: compact ? 14 : 22,
+      bottom: compact ? 14 : 22,
+      child: SafeArea(
+        top: false,
+        left: false,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (e) {
+            if (e.kind == PointerDeviceKind.mouse) {
+              setState(() => _hovered = true);
+            }
+          },
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              widget.onPressed();
+            },
+            child: AnimatedScale(
+              scale: _pressed ? 0.96 : (_hovered ? 1.02 : 1.0),
+              duration: const Duration(milliseconds: 120),
+              curve: HigMotion.easeOut,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    curve: HigMotion.easeOut,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 15 : 18,
+                      vertical: compact ? 11 : 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _hovered
+                          ? c.accent
+                          : const Color(0xEB0F172A),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.24),
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0F172A).withValues(alpha: 0.28),
+                          blurRadius: 22,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.square_grid_2x2_fill,
+                          size: 15,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Back to Dashboard',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.15,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          CupertinoIcons.arrow_right,
+                          size: 13.5,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

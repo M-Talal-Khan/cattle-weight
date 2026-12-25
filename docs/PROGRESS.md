@@ -1,9 +1,24 @@
 # Progress
-Last updated: 2026-12-25 06:15 PKT
-Current phase / day: Unified Single-Page 3D Mesh Website, Connected 9-Landmark Rig, Apple Glass & Scroll-Depth Ribbon Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
+Last updated: 2026-12-25 16:50 PKT
+Current phase / day: Antigravity Opening Hero, 4-Legged 3D Mesh + Dots Stage, Unobscured Scroll Ribbon, HCI Navigation Polish & Verified Android APK Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
 
 ## Done
-- **Unified Single-Page 3D Triangulated Mesh Website, Connected 9-Landmark Rig, Antigravity Cloud Hue, Apple Glass & 3D Scroll Ribbon (`/designkar` — Live):**
+- **Antigravity Plain-Text Opening Fold, 4-Legged 3D Mesh/Dots Stage, Clean Cloud Hue, Clickable 4-Step Stack & HCI Wayfinding Polish (Live):**
+  - **Antigravity First-Load Plain-Text Opening Fold (`landing_screen.dart`):** Redesigned the `100dvh` initial viewport so first load displays pure, monumental, classy typography (`Weigh Your Cattle / From a Single Photo.`), two calm actions (`Start Weighing Now` + `Explore 3D Model`), and a quiet scroll cue over a clean multi-lobed cloud-aurora hue — zero media-box clutter on load.
+  - **Separated 4-Legged 3D Cattle Anatomy, Exact On-Body 9 Landmarks & 3-Way `Mesh | Dots | Split` Switcher (`hero_bull_3d_data.dart`, `cattle_3d_stage.dart`):**
+    - Regenerated the 3D bull asset in a single unified pixel-to-3D coordinate frame using `retina_masks=True` high-resolution segmentation + inter-foreleg valley separation and natural near/far 3D limb Z-depth planes (`3,906` vertices, `7,874` watertight triangles, `1,696` uniform 3D dots) so both front legs and both hind legs separate cleanly in 3D and all **9 `YOLOv8s-pose` keypoints** lock 100% directly on the 3D bull body.
+    - Added a 3-way smoked Apple-glass switcher (**`3D Mesh`** | **`3D Dots`** | **`Photo Split`**) preserving live 3D orbit angle and **`Connect 9 Landmarks`** state across modes.
+  - **Zero-Glitch Transitions & Clean Soft Cloud-Aurora Hue (`main.dart`, `about_screen.dart`, `hig_widgets.dart`):**
+    - Removed full-screen `Matrix4` perspective warping over `BackdropFilter` layers that caused page-switch FBO glitches; replaced with silky `210ms` GPU-composited `FadeTransition`s.
+    - Removed the full-screen linear gradient wash that caused horizontal grey-blue banding; replaced with soft multi-lobed radial cloud clusters (`_drawSoftCloudCluster`) over a crisp canvas.
+  - **Unobscured 3D Zig-Zag Scroll-Progress Track (`cattle_3d_stage.dart`, `landing_screen.dart`):** Moved `CattleScrollDepthOverlay` **in front of** scrolling cards inside a dedicated right-margin architectural lane on desktop (`>= 1040px`) and a floating top wave pill on mobile so cards never block the 3D zig-zag measuring-tape & bull-contour progress indicator.
+  - **HCI-Clickable 4-Step 3D Vision Stack (`cattle_3d_stage.dart`):** Replaced overlapping buried rectangles with 4 separated, clearly interactive 3D perspective step cards featuring numbered badges, hover-slide 3D lift, `Inspect` / chevron signifiers, tactile press scale, and `Previous` / `Next Stage →` controls.
+  - **HCI Signed-In Navigation (`Home Page` Sidebar Item + Floating Bottom-Right `Back to Dashboard` Pill) & Restrained 3D on `/research` (`main.dart`, `hig_widgets.dart`, `landing_screen.dart`, `technical_monograph_screen.dart`):**
+    - Added an explicit **`Home Page`** navigation item (`Home` pill on `< 600px` mobile) inside the signed-in dashboard sidebar so reaching the public website never relies on guessing a hidden logo tap.
+    - Added `FloatingBackToDashboardPill` pinned cleanly at **bottom-right** on public pages whenever signed in (leaving the Home page's own hero/navbar buttons unmutated).
+    - Added restrained 3D touches (`Tilt3DCard` `1.8°–2.0°`, 3D stage selector lift, and embedded `CurvedSticker3DDemo`) to `TechnicalMonographScreen` (`/research`).
+    - Verified `flutter analyze` (`0` issues), `flutter test` (`4/4` passing), Playwright desktop (`1440×900`) & mobile (`390×844`) audits (`0` console errors), Vercel production deployment (`https://kilomoo.vercel.app`), and standalone Android Release APK (`app/build/app/outputs/flutter-apk/app-release.apk`, `57.3 MB`, `arm64-v8a` / `armeabi-v7a` / `x86_64` AOT binaries & assets verified).
+- **Unified Single-Page 3D Triangulated Mesh Website, Connected 9-Landmark Rig, Antigravity Cloud Hue, Apple Glass & 3D Scroll Ribbon (`80569fa`):**
   - **Bookmarked Previous Liked Version (`42c97c0`):** Tagged `v1-liked-3d-baseline` and branched `backup/v1-liked-3d-baseline` at `42c97c0` (plus preserved `LandingScreen(enable3DStage: ...)` flag) for 1-command recovery anytime.
   - **Watertight 4,290-Triangle 3D Cattle Surface Mesh & Connected 9-Landmark Rig (`hero_bull_3d_data.dart`, `cattle_3d_stage.dart`):**
     - Replaced loose floating dots with a closed `2,135`-vertex / `4,290`-triangle 3D mesh reconstructed from `YOLOv8s-seg` + `Apple Depth Pro` + elliptic anatomical silhouette inflation (with HSV sticker pixels cleanly inpainted from the base Brahman coat texture), rendered in a single GPU `Canvas.drawVertices` call with real-time per-vertex Gouraud + Fresnel rim lighting, subtle CAD wireframe overlay, and Apple momentum-spring orbit.

@@ -262,40 +262,16 @@ PageRoute<T> build3DDepthPortalRoute<T>({
   required WidgetBuilder builder,
 }) {
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 420),
-    reverseTransitionDuration: const Duration(milliseconds: 340),
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      if (MediaQuery.of(context).disableAnimations) {
-        return FadeTransition(opacity: animation, child: child);
-      }
       final curved = CurvedAnimation(
         parent: animation,
         curve: HigMotion.easeOut,
-        reverseCurve: HigMotion.easeOut,
+        reverseCurve: Curves.easeOut,
       );
-      return AnimatedBuilder(
-        animation: curved,
-        child: child,
-        builder: (context, pageChild) {
-          final t = curved.value;
-          final inv = 1.0 - t;
-          final s = 0.945 + 0.055 * t;
-          final matrix = Matrix4.identity()
-            ..setEntry(3, 2, 0.0012)
-            ..translateByDouble(0.0, inv * 24.0, -inv * 110.0, 1.0)
-            ..rotateX(-inv * 0.055)
-            ..scaleByDouble(s, s, s, 1.0);
-          return Opacity(
-            opacity: t.clamp(0.0, 1.0),
-            child: Transform(
-              alignment: Alignment.center,
-              transform: matrix,
-              child: pageChild,
-            ),
-          );
-        },
-      );
+      return FadeTransition(opacity: curved, child: child);
     },
   );
 }

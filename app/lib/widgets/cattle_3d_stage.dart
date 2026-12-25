@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
 import 'cow_scan_slider.dart';
@@ -15,12 +16,12 @@ class _StageRepaint extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-/// Flagship Sculptural 3D Triangulated Cattle Mesh & Anatomical Rig Stage.
-/// Renders the watertight 4,290-triangle / 2,135-vertex 3D bull surface mesh
-/// reconstructed from YOLOv8s-seg + Apple Depth Pro, with real-time per-vertex
-/// 3D surface-normal lighting, optional CAD wireframe topology, surface-conforming
-/// 20 cm reference sticker, 3D Heart-Girth loop, and connected 9-landmark
-/// anatomical skeleton — controlled by floating Apple translucent glass capsules.
+/// Flagship 4-Legged Sculptural 3D Cattle Stage with 3-Way View Switcher:
+/// - `3D Mesh` (Watertight 7,874-triangle Gouraud-lit 3D surface + wireframe)
+/// - `3D Dots` (Uniform 1,696-point volumetric 3D point cloud)
+/// - `Photo Split` (`CowScanSlider` before/after comparison)
+/// With all 9 canonical YOLOv8-pose anatomical landmarks locked directly on
+/// the 3D bull surface and connected via a 1-tap Apple-glass toggle.
 class Cattle3DHeroStage extends StatefulWidget {
   const Cattle3DHeroStage({super.key});
 
@@ -34,15 +35,14 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
   late final _StageRepaint _repaint;
   late final AnimationController _skeletonAnim;
 
-  int _mode = 0; // 0 = 3D Surface Mesh, 1 = Photo vs AI Split
+  int _mode = 0; // 0 = 3D Mesh, 1 = 3D Dots, 2 = Photo Split
   bool _connectLandmarks = true;
   bool _showGirth = true;
   bool _showSticker = true;
   bool _showWireframe = true;
 
-  // Apple spring-damped orbit angles & velocities
-  double _yaw = 0.34; // ~19.5 deg three-quarter sculptural angle
-  double _pitch = 0.115; // ~6.6 deg slight overhead studio camera
+  double _yaw = 0.34;
+  double _pitch = 0.11;
   double _velYaw = 0.0;
   double _velPitch = 0.0;
 
@@ -57,7 +57,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     _repaint = _StageRepaint();
     _skeletonAnim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 260),
       value: 1.0,
     )..addListener(_repaint.ping);
     _ticker = createTicker(_onTick);
@@ -82,11 +82,10 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     final nextTime = elapsed.inMicroseconds / 1000000.0;
     final dt = (nextTime - _time).clamp(0.0, 0.05);
     _time = nextTime;
-    if (_mode != 0) return;
+    if (_mode == 2) return;
 
     if (!_dragging) {
       if (_velYaw.abs() > 0.002 || _velPitch.abs() > 0.002) {
-        // Apple exponential momentum decay with soft rubber-band bounds
         _yaw += _velYaw * dt;
         _pitch += _velPitch * dt;
         if (_yaw > 0.92) {
@@ -101,10 +100,9 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
         _velYaw *= decay;
         _velPitch *= decay;
       } else if (_time - _lastInteractionTime > 2.5) {
-        // Smooth critically-damped sculptural sway between -21 deg and +26 deg
-        final targetYaw = 0.05 + 0.40 * math.sin(_time * 0.48);
-        final targetPitch = 0.115 + 0.05 * math.cos(_time * 0.36);
-        final springStep = (dt * 2.4).clamp(0.0, 1.0);
+        final targetYaw = 0.05 + 0.38 * math.sin(_time * 0.46);
+        final targetPitch = 0.11 + 0.048 * math.cos(_time * 0.35);
+        final springStep = (dt * 2.3).clamp(0.0, 1.0);
         _yaw += (targetYaw - _yaw) * springStep;
         _pitch += (targetPitch - _pitch) * springStep;
       }
@@ -125,7 +123,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     _velYaw = 0;
     _velPitch = 0;
     _yaw = 0.34;
-    _pitch = 0.115;
+    _pitch = 0.11;
     _lastInteractionTime = -10.0;
     _repaint.ping();
   }
@@ -143,7 +141,8 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     final c = HigColors.of(context);
     final viewportW = MediaQuery.sizeOf(context).width;
     final isDesktop = viewportW >= 860;
-    final compact = viewportW < 560;
+    final compact = viewportW < 580;
+    final is3D = _mode != 2;
 
     return Container(
       padding: EdgeInsets.all(isDesktop ? 12 : 8),
@@ -155,60 +154,79 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Main 4:3 Viewport with Floating Apple-Glass Chrome Overlaid Directly on the 3D Stage
           Stack(
             children: [
               IndexedStack(
-                index: _mode,
+                index: _mode == 2 ? 1 : 0,
                 children: [
                   _build3DMeshViewport(isDesktop: isDesktop, compact: compact),
                   const CowScanSlider(),
                 ],
               ),
 
-              // Top-Left Floating Smoked Apple-Glass View Switcher (Consistent across both modes!)
+              // Top-Left Smoked Apple-Glass 3-Way Mode Switcher (3D Mesh | 3D Dots | Photo Split)
               Positioned(
                 top: 12,
                 left: 12,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: const Color(0x9E0F172A),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.20),
+                right: compact ? 74 : null,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xA60F172A),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.22),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _GlassSegmentTab(
+                                icon: CupertinoIcons.cube_fill,
+                                label: compact ? 'Mesh' : '3D Mesh',
+                                active: _mode == 0,
+                                compact: compact,
+                                onTap: () {
+                                  setState(() => _mode = 0);
+                                  _repaint.ping();
+                                },
+                              ),
+                              _GlassSegmentTab(
+                                icon: CupertinoIcons.circle_grid_3x3_fill,
+                                label: compact ? 'Dots' : '3D Dots',
+                                active: _mode == 1,
+                                compact: compact,
+                                onTap: () {
+                                  setState(() => _mode = 1);
+                                  _repaint.ping();
+                                },
+                              ),
+                              _GlassSegmentTab(
+                                icon: CupertinoIcons.slider_horizontal_3,
+                                label: compact ? 'Split' : 'Photo Split',
+                                active: _mode == 2,
+                                compact: compact,
+                                onTap: () => setState(() => _mode = 2),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _GlassSegmentTab(
-                            icon: CupertinoIcons.cube_fill,
-                            label: compact ? '3D Mesh' : '3D Surface Mesh',
-                            active: _mode == 0,
-                            compact: compact,
-                            onTap: () => setState(() => _mode = 0),
-                          ),
-                          _GlassSegmentTab(
-                            icon: CupertinoIcons.slider_horizontal_3,
-                            label: compact ? 'Photo Split' : 'Photo vs AI Split',
-                            active: _mode == 1,
-                            compact: compact,
-                            onTap: () => setState(() => _mode = 1),
-                          ),
-                        ],
                       ),
                     ),
                   ),
                 ),
               ),
 
-              // Top-Right Floating Smoked Apple-Glass Reset Pill (in 3D mode)
-              if (_mode == 0)
+              // Top-Right Smoked Apple-Glass Reset Pill
+              if (is3D)
                 Positioned(
                   top: 12,
                   right: 12,
@@ -221,8 +239,8 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                   ),
                 ),
 
-              // Bottom Floating Apple-Glass Layer Control Dock (in 3D mode — zero rainbow AI pills!)
-              if (_mode == 0)
+              // Bottom Floating Smoked Apple-Glass Layer Dock
+              if (is3D)
                 Positioned(
                   left: 8,
                   right: 8,
@@ -267,18 +285,22 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                               _repaint.ping();
                             },
                           ),
-                          SizedBox(width: compact ? 4.5 : 6),
-                          AppleGlassCapsule(
-                            label: compact ? 'Grid' : 'Mesh Grid',
-                            showStatusDot: true,
-                            active: _showWireframe,
-                            darkSurface: true,
-                            compact: compact,
-                            onTap: () {
-                              setState(() => _showWireframe = !_showWireframe);
-                              _repaint.ping();
-                            },
-                          ),
+                          if (_mode == 0) ...[
+                            SizedBox(width: compact ? 4.5 : 6),
+                            AppleGlassCapsule(
+                              label: compact ? 'Grid' : 'Mesh Grid',
+                              showStatusDot: true,
+                              active: _showWireframe,
+                              darkSurface: true,
+                              compact: compact,
+                              onTap: () {
+                                setState(
+                                  () => _showWireframe = !_showWireframe,
+                                );
+                                _repaint.ping();
+                              },
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -289,7 +311,6 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
 
           const SizedBox(height: 11),
 
-          // Bottom Caption & Real Model Metrics
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             child: Wrap(
@@ -299,9 +320,11 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
               runSpacing: 6,
               children: [
                 Text(
-                  _mode == 0
-                      ? 'Drag anywhere to orbit the 3D Depth Pro bull mesh and connected 9-point skeletal rig.'
-                      : 'Drag the handle across the bull to compare original photo and automatic body + sticker lock.',
+                  _mode == 2
+                      ? 'Drag the handle across the bull to compare original photo and automatic body + sticker lock.'
+                      : (_mode == 1
+                            ? 'Drag anywhere to orbit the 1,696-point Depth Pro cloud and connected 9-landmark rig.'
+                            : 'Drag anywhere to orbit the 3D bull surface mesh and connected 9-point skeletal rig.'),
                   style: TextStyle(
                     color: c.secondaryLabel,
                     fontSize: 13.4,
@@ -311,7 +334,11 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _metricSpan(c, '4,290', '3D tris'),
+                    _metricSpan(
+                      c,
+                      _mode == 1 ? '1,696' : '7,874',
+                      _mode == 1 ? '3D dots' : '3D tris',
+                    ),
                     _dot(c),
                     _metricSpan(c, '4,548', 'photos'),
                     _dot(c),
@@ -349,7 +376,6 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
               _lastInteractionTime = _time;
             },
             onPanUpdate: (d) {
-              // Rubber-band resistance past +-0.90 rad (~52 deg)
               final yawGain = _yaw.abs() > 0.88 ? 0.0032 : 0.0072;
               _yaw = (_yaw + d.delta.dx * yawGain).clamp(-1.12, 1.12);
               _pitch = (_pitch + d.delta.dy * 0.0052).clamp(-0.34, 0.42);
@@ -358,7 +384,6 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
             },
             onPanEnd: (d) {
               _dragging = false;
-              // Hand off exact release velocity into momentum decay
               _velYaw = (d.velocity.pixelsPerSecond.dx * 0.0019).clamp(
                 -2.8,
                 2.8,
@@ -381,6 +406,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                   timeProvider: () => _time,
                   skeletonProgressProvider: () =>
                       HigMotion.easeOut.transform(_skeletonAnim.value),
+                  dotsMode: _mode == 1,
                   showGirth: _showGirth,
                   showSticker: _showSticker,
                   showWireframe: _showWireframe,
@@ -438,15 +464,18 @@ class _GlassSegmentTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: HigMotion.easeOut,
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 10 : 12.5,
-            vertical: compact ? 5.5 : 6.5,
+            horizontal: compact ? 8.5 : 11.5,
+            vertical: compact ? 5.2 : 6.2,
           ),
           decoration: BoxDecoration(
             color: active
@@ -459,19 +488,19 @@ class _GlassSegmentTab extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: compact ? 12.5 : 13.5,
+                size: compact ? 12.0 : 13.0,
                 color: active
                     ? Colors.white
                     : Colors.white.withValues(alpha: 0.68),
               ),
-              const SizedBox(width: 5.5),
+              const SizedBox(width: 5.0),
               Text(
                 label,
                 style: TextStyle(
                   color: active
                       ? Colors.white
-                      : Colors.white.withValues(alpha: 0.72),
-                  fontSize: compact ? 11.8 : 12.5,
+                      : Colors.white.withValues(alpha: 0.74),
+                  fontSize: compact ? 11.5 : 12.4,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: -0.1,
                 ),
@@ -490,6 +519,7 @@ class _Bull3DMeshPainter extends CustomPainter {
     required this.pitchProvider,
     required this.timeProvider,
     required this.skeletonProgressProvider,
+    required this.dotsMode,
     required this.showGirth,
     required this.showSticker,
     required this.showWireframe,
@@ -500,6 +530,7 @@ class _Bull3DMeshPainter extends CustomPainter {
   final double Function() pitchProvider;
   final double Function() timeProvider;
   final double Function() skeletonProgressProvider;
+  final bool dotsMode;
   final bool showGirth;
   final bool showSticker;
   final bool showWireframe;
@@ -521,7 +552,6 @@ class _Bull3DMeshPainter extends CustomPainter {
     final h = size.height;
     if (w <= 0 || h <= 0) return;
 
-    // 1. Deep Studio Optical Backdrop + Atmospheric Cloud Depth Glow behind Bull
     final bgRect = Offset.zero & size;
     canvas.drawRect(
       bgRect,
@@ -560,7 +590,7 @@ class _Bull3DMeshPainter extends CustomPainter {
     final cp = math.cos(pitch);
     final sp = math.sin(pitch);
 
-    final modelScale = math.min(w * 0.355, h * 0.435);
+    final modelScale = math.min(w * 0.365, h * 0.45);
     const camDist = 2.68;
 
     Offset project3D(double x, double y, double z) {
@@ -580,12 +610,12 @@ class _Bull3DMeshPainter extends CustomPainter {
       return y * sp + rz * cp;
     }
 
-    // 2. Subtle Perspective Studio Calibration Floor + Soft Contact Shadow under Hooves
-    const floorY = 0.755;
-    final shadowA = project3D(-0.72, floorY, 0.0);
-    final shadowB = project3D(0.82, floorY, 0.0);
+    // Studio calibration floor + soft contact shadow under all 4 separated hooves
+    const floorY = 0.695;
+    final shadowA = project3D(-0.68, floorY, 0.0);
+    final shadowB = project3D(0.84, floorY, 0.0);
     final shadowCenter = Offset.lerp(shadowA, shadowB, 0.5)!;
-    final shadowRx = (shadowB.dx - shadowA.dx).abs() * 0.65 + 40.0;
+    final shadowRx = (shadowB.dx - shadowA.dx).abs() * 0.64 + 38.0;
     canvas.save();
     canvas.translate(shadowCenter.dx, shadowCenter.dy);
     canvas.scale(1.0, 0.22);
@@ -594,10 +624,7 @@ class _Bull3DMeshPainter extends CustomPainter {
       shadowRx,
       Paint()
         ..shader = RadialGradient(
-          colors: [
-            Colors.black.withValues(alpha: 0.46),
-            Colors.transparent,
-          ],
+          colors: [Colors.black.withValues(alpha: 0.45), Colors.transparent],
         ).createShader(Rect.fromCircle(center: Offset.zero, radius: shadowRx)),
     );
     canvas.restore();
@@ -622,7 +649,7 @@ class _Bull3DMeshPainter extends CustomPainter {
       );
     }
 
-    // 3. Rear half of 3D Heart-Girth Ribbon BEFORE 3D mesh (true 3D barrel occlusion!)
+    // Rear half of 3D Heart-Girth Ribbon BEFORE bull body (true 3D occlusion!)
     if (showGirth) {
       _drawSurfaceGirthHalf(
         canvas: canvas,
@@ -632,7 +659,7 @@ class _Bull3DMeshPainter extends CustomPainter {
       );
     }
 
-    // 4. Transform & Light all 2,135 Mesh Vertices (Gouraud + Fresnel Optical Rim)
+    // Transform & Light all 3,906 Vertices
     const verts = HeroBull3DData.packedVertices;
     const lx = -0.34;
     const ly = -0.52;
@@ -655,7 +682,6 @@ class _Bull3DMeshPainter extends CustomPainter {
       _sy[i] = center.dy + ry * modelScale * persp;
       _rz[i] = rz2;
 
-      // Rotate vertex normal into camera space
       final nx = verts[base + 3] * 0.001;
       final ny = verts[base + 4] * 0.001;
       final nz = verts[base + 5] * 0.001;
@@ -668,7 +694,8 @@ class _Bull3DMeshPainter extends CustomPainter {
       final ndotl = math.max(0.0, rnx * lx + rny * ly + rnz2 * lz);
       final bounce = math.max(0.0, rny * 0.55 + 0.45) * 0.16;
       final viewZ = rnz2.clamp(0.0, 1.0);
-      final fresnel = (1.0 - viewZ) * (1.0 - viewZ);
+      final hoofFade = (1.0 - ((vy - 0.46) / 0.16)).clamp(0.10, 1.0);
+      final fresnel = (1.0 - viewZ) * (1.0 - viewZ) * hoofFade;
 
       final lit = 0.40 + 0.68 * ndotl + bounce;
       final rgb = verts[base + 6];
@@ -676,7 +703,6 @@ class _Bull3DMeshPainter extends CustomPainter {
       final bg = (rgb >> 8) & 255;
       final bb = rgb & 255;
 
-      // Subtle travelling optical depth-scan gleam
       var scanBoost = 0.0;
       final dScan = (vx - scanX).abs();
       if (dScan < 0.11) {
@@ -696,95 +722,118 @@ class _Bull3DMeshPainter extends CustomPainter {
       _vColor[i] = (0xFF << 24) | (cr << 16) | (cg << 8) | cb;
     }
 
-    // 5. Back-Face Cull & Depth-Sort Visible Triangles
-    const tris = HeroBull3DData.triangles;
-    var visCount = 0;
-    for (var ti = 0; ti < _tCount; ti++) {
-      final tb = ti * 3;
-      final i0 = tris[tb];
-      final i1 = tris[tb + 1];
-      final i2 = tris[tb + 2];
+    if (dotsMode) {
+      // Render Uniform 1,696-Point 3D Volumetric Point Cloud (`3D Dots` mode!)
+      const dotIdx = HeroBull3DData.dotIndices;
+      final sortedDots = List<int>.from(dotIdx)
+        ..sort((a, b) => _rz[a].compareTo(_rz[b]));
+      final ptPaint = Paint()..style = PaintingStyle.fill;
+      final frontBaseRad = isCompact ? 1.85 : 2.35;
+      final backBaseRad = isCompact ? 1.3 : 1.65;
 
-      final ax = _sx[i0];
-      final ay = _sy[i0];
-      final bx = _sx[i1];
-      final by = _sy[i1];
-      final cx = _sx[i2];
-      final cy2 = _sy[i2];
+      for (var k = 0; k < sortedDots.length; k++) {
+        final vi = sortedDots[k];
+        final isBack = vi >= HeroBull3DData.frontVertexCount;
+        final argb = _vColor[vi];
+        final cr = (argb >> 16) & 255;
+        final cg = (argb >> 8) & 255;
+        final cb = argb & 255;
 
-      final cross2d = (bx - ax) * (cy2 - ay) - (by - ay) * (cx - ax);
-      if (cross2d <= 0.0) continue;
+        // Luminous Depth-Pro cyan-sapphire optical blend for 3D Dots mode
+        final dr = ((cr * 0.46) + 46).round().clamp(0, 255);
+        final dg = ((cg * 0.46) + 122).round().clamp(0, 255);
+        final db = ((cb * 0.42) + 148).round().clamp(0, 255);
 
-      _triDepth[ti] = (_rz[i0] + _rz[i1] + _rz[i2]) * 0.3333333;
-      _visTriIdx[visCount++] = ti;
-    }
-
-    // Sort visible triangle indices back-to-front
-    final sortedTris = List<int>.generate(visCount, (k) => _visTriIdx[k])
-      ..sort((a, b) => _triDepth[a].compareTo(_triDepth[b]));
-
-    // Build GPU Vertices batch (single hardware draw call!)
-    final posCoords = Float32List(visCount * 6);
-    final vertCols = Int32List(visCount * 3);
-    for (var k = 0; k < visCount; k++) {
-      final ti = sortedTris[k];
-      final tb = ti * 3;
-      final i0 = tris[tb];
-      final i1 = tris[tb + 1];
-      final i2 = tris[tb + 2];
-
-      final pBase = k * 6;
-      posCoords[pBase] = _sx[i0];
-      posCoords[pBase + 1] = _sy[i0];
-      posCoords[pBase + 2] = _sx[i1];
-      posCoords[pBase + 3] = _sy[i1];
-      posCoords[pBase + 4] = _sx[i2];
-      posCoords[pBase + 5] = _sy[i2];
-
-      final cBase = k * 3;
-      vertCols[cBase] = _vColor[i0];
-      vertCols[cBase + 1] = _vColor[i1];
-      vertCols[cBase + 2] = _vColor[i2];
-    }
-
-    if (visCount > 0) {
-      final gpuVertices = ui.Vertices.raw(
-        ui.VertexMode.triangles,
-        posCoords,
-        colors: vertCols,
-      );
-      // Skia/CanvasKit: BlendMode.dst renders per-vertex interpolated colors directly!
-      canvas.drawVertices(gpuVertices, BlendMode.dst, Paint());
-    }
-
-    // 6. Delicate CAD/Photogrammetric Wireframe Mesh Overlay on Front-Facing Edges
-    if (showWireframe) {
-      const edges = HeroBull3DData.wireframeEdges;
-      final edgeCount = edges.length ~/ 2;
-      final wireCoords = Float32List(edgeCount * 4);
-      var wLen = 0;
-      for (var ei = 0; ei < edgeCount; ei++) {
-        final u = edges[ei * 2];
-        final v = edges[ei * 2 + 1];
-        if (_rnz[u] > 0.04 && _rnz[v] > 0.04) {
-          wireCoords[wLen++] = _sx[u];
-          wireCoords[wLen++] = _sy[u];
-          wireCoords[wLen++] = _sx[v];
-          wireCoords[wLen++] = _sy[v];
+        if (isBack) {
+          ptPaint.color = Color.fromARGB(115, dr ~/ 2, dg ~/ 2, (db * 3) ~/ 5);
+          canvas.drawCircle(Offset(_sx[vi], _sy[vi]), backBaseRad, ptPaint);
+        } else {
+          ptPaint.color = Color.fromARGB(242, dr, dg, db);
+          canvas.drawCircle(Offset(_sx[vi], _sy[vi]), frontBaseRad, ptPaint);
         }
       }
-      if (wLen > 0) {
-        canvas.drawRawPoints(
-          ui.PointMode.lines,
-          Float32List.sublistView(wireCoords, 0, wLen),
-          Paint()
-            ..color = const Color(0xFFBAE6FD).withValues(alpha: 0.16)
-            ..strokeWidth = 0.72,
+    } else {
+      // Render Watertight 7,874-Triangle Gouraud-Shaded 3D Mesh (`3D Mesh` mode!)
+      const tris = HeroBull3DData.triangles;
+      var visCount = 0;
+      for (var ti = 0; ti < _tCount; ti++) {
+        final tb = ti * 3;
+        final i0 = tris[tb];
+        final i1 = tris[tb + 1];
+        final i2 = tris[tb + 2];
+
+        final cross2d =
+            (_sx[i1] - _sx[i0]) * (_sy[i2] - _sy[i0]) -
+            (_sy[i1] - _sy[i0]) * (_sx[i2] - _sx[i0]);
+        if (cross2d <= 0.0) continue;
+
+        _triDepth[ti] = (_rz[i0] + _rz[i1] + _rz[i2]) * 0.3333333;
+        _visTriIdx[visCount++] = ti;
+      }
+
+      final sortedTris = List<int>.generate(visCount, (k) => _visTriIdx[k])
+        ..sort((a, b) => _triDepth[a].compareTo(_triDepth[b]));
+
+      final posCoords = Float32List(visCount * 6);
+      final vertCols = Int32List(visCount * 3);
+      for (var k = 0; k < visCount; k++) {
+        final ti = sortedTris[k];
+        final tb = ti * 3;
+        final i0 = tris[tb];
+        final i1 = tris[tb + 1];
+        final i2 = tris[tb + 2];
+
+        final pBase = k * 6;
+        posCoords[pBase] = _sx[i0];
+        posCoords[pBase + 1] = _sy[i0];
+        posCoords[pBase + 2] = _sx[i1];
+        posCoords[pBase + 3] = _sy[i1];
+        posCoords[pBase + 4] = _sx[i2];
+        posCoords[pBase + 5] = _sy[i2];
+
+        final cBase = k * 3;
+        vertCols[cBase] = _vColor[i0];
+        vertCols[cBase + 1] = _vColor[i1];
+        vertCols[cBase + 2] = _vColor[i2];
+      }
+
+      if (visCount > 0) {
+        final gpuVertices = ui.Vertices.raw(
+          ui.VertexMode.triangles,
+          posCoords,
+          colors: vertCols,
         );
+        canvas.drawVertices(gpuVertices, BlendMode.dst, Paint());
+      }
+
+      if (showWireframe) {
+        const edges = HeroBull3DData.wireframeEdges;
+        final edgeCount = edges.length ~/ 2;
+        final wireCoords = Float32List(edgeCount * 4);
+        var wLen = 0;
+        for (var ei = 0; ei < edgeCount; ei++) {
+          final u = edges[ei * 2];
+          final v = edges[ei * 2 + 1];
+          if (_rnz[u] > 0.06 && _rnz[v] > 0.06) {
+            wireCoords[wLen++] = _sx[u];
+            wireCoords[wLen++] = _sy[u];
+            wireCoords[wLen++] = _sx[v];
+            wireCoords[wLen++] = _sy[v];
+          }
+        }
+        if (wLen > 0) {
+          canvas.drawRawPoints(
+            ui.PointMode.lines,
+            Float32List.sublistView(wireCoords, 0, wLen),
+            Paint()
+              ..color = const Color(0xFFBAE6FD).withValues(alpha: 0.14)
+              ..strokeWidth = 0.65,
+          );
+        }
       }
     }
 
-    // 7. Front Half of Surface-Hugging 3D Heart-Girth Loop
+    // Front Half of Surface-Hugging 3D Heart-Girth Loop
     final kps = HeroBull3DData.keypoints;
     if (showGirth) {
       _drawSurfaceGirthHalf(
@@ -795,7 +844,7 @@ class _Bull3DMeshPainter extends CustomPainter {
       );
     }
 
-    // 8. Surface-Conforming 3D 20 cm Yellow Reference Sticker Disc & Surface Normal
+    // Surface-Conforming 3D 20 cm Yellow Reference Sticker Disc & Normal
     Offset? stickerCenter2D;
     if (showSticker) {
       const disc = HeroBull3DData.stickerDiscXYZ;
@@ -813,35 +862,35 @@ class _Bull3DMeshPainter extends CustomPainter {
       canvas.drawPath(
         discPath,
         Paint()
-          ..color = const Color(0xFFFACC15).withValues(alpha: 0.88)
+          ..color = const Color(0xFFFACC15).withValues(alpha: 0.90)
           ..style = PaintingStyle.fill,
       );
       canvas.drawPath(
         discPath,
         Paint()
-          ..color = Colors.white.withValues(alpha: 0.85)
+          ..color = Colors.white.withValues(alpha: 0.86)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.6,
       );
       const sc = HeroBull3DData.stickerCenter;
       final pCenter = project3D(sc[0], sc[1], sc[2] + 0.004);
-      final pNormal = project3D(sc[0], sc[1], sc[2] + 0.105);
+      final pNormal = project3D(sc[0], sc[1], sc[2] + 0.10);
       canvas.drawLine(
         pCenter,
         pNormal,
         Paint()
-          ..color = Colors.white.withValues(alpha: 0.75)
+          ..color = Colors.white.withValues(alpha: 0.78)
           ..strokeWidth = 1.4,
       );
-      canvas.drawCircle(pNormal, 2.5, Paint()..color = Colors.white);
+      canvas.drawCircle(pNormal, 2.4, Paint()..color = Colors.white);
       stickerCenter2D = pCenter;
     }
 
-    // 9. Connected 9-Landmark 3D Anatomical Skeleton & Biometric Truss
+    // Connected 9-Landmark 3D Anatomical Skeleton (100% locked ON the 3D bull surface!)
     final projectedKps = <String, Offset>{};
     for (final entry in kps.entries) {
       final v = entry.value;
-      projectedKps[entry.key] = project3D(v[0], v[1], v[2] + 0.008);
+      projectedKps[entry.key] = project3D(v[0], v[1], v[2] + 0.006);
     }
 
     if (skelProg > 0.005) {
@@ -851,21 +900,18 @@ class _Bull3DMeshPainter extends CustomPainter {
         if (pA == null || pB == null) continue;
         final pEnd = Offset.lerp(pA, pB, skelProg)!;
 
-        // Tier 2: primary biometric spans (Shoulder->Pin, Heart Girth, Rear Girth, Height)
-        // Tier 1: dorsal spine & forequarter link
-        // Tier 0: subtle ventral truss support
-        final strokeW = tier == 2 ? 2.2 : (tier == 1 ? 1.6 : 1.15);
+        final strokeW = tier == 2 ? 2.2 : (tier == 1 ? 1.65 : 1.15);
         final lineCol = tier == 2
-            ? const Color(0xFF93C5FD).withValues(alpha: 0.92)
+            ? const Color(0xFF93C5FD).withValues(alpha: 0.94)
             : (tier == 1
-                  ? Colors.white.withValues(alpha: 0.74)
-                  : Colors.white.withValues(alpha: 0.36));
+                  ? Colors.white.withValues(alpha: 0.78)
+                  : Colors.white.withValues(alpha: 0.38));
 
         canvas.drawLine(
           pA,
           pEnd,
           Paint()
-            ..color = Colors.black.withValues(alpha: 0.42 * skelProg)
+            ..color = Colors.black.withValues(alpha: 0.44 * skelProg)
             ..strokeWidth = strokeW + 1.8
             ..strokeCap = StrokeCap.round,
         );
@@ -879,7 +925,6 @@ class _Bull3DMeshPainter extends CustomPainter {
         );
       }
     } else if (showGirth) {
-      // Even when 9-landmark rig is toggled off, show clean Shoulder -> Pin Body-Length axis if Girth & Length is active
       final pSh = projectedKps['shoulder_bone'];
       final pPn = projectedKps['pin_bone'];
       if (pSh != null && pPn != null) {
@@ -887,14 +932,13 @@ class _Bull3DMeshPainter extends CustomPainter {
           pSh,
           pPn,
           Paint()
-            ..color = const Color(0xFF93C5FD).withValues(alpha: 0.85)
+            ..color = const Color(0xFF93C5FD).withValues(alpha: 0.86)
             ..strokeWidth = 2.1
             ..strokeCap = StrokeCap.round,
         );
       }
     }
 
-    // Draw all 9 anatomical landmark nodes with crisp glass-rim rings
     for (final pt in projectedKps.values) {
       canvas.drawCircle(pt, 5.2, Paint()..color = const Color(0x880F172A));
       canvas.drawCircle(pt, 3.6, Paint()..color = const Color(0xFF7DD3FC));
@@ -908,7 +952,6 @@ class _Bull3DMeshPainter extends CustomPainter {
       );
     }
 
-    // 10. Smoked Apple-Glass Floating Callout Tags (Zero colored paint blobs!)
     Offset clampHud(Offset p) => Offset(
       p.dx.clamp(58.0, w - 58.0),
       p.dy.clamp(58.0, h - 56.0),
@@ -920,7 +963,7 @@ class _Bull3DMeshPainter extends CustomPainter {
         _drawSmokedGlassTag(
           canvas,
           '3D Heart Girth',
-          clampHud(pTop + const Offset(0, -20)),
+          clampHud(pTop + const Offset(0, -22)),
           anchor: pTop,
           accentDot: const Color(0xFFFBBF24),
         );
@@ -969,7 +1012,7 @@ class _Bull3DMeshPainter extends CustomPainter {
         : 0.0;
     final gy = fgTop != null && fgBot != null
         ? 0.5 * (fgTop[1] + fgBot[1])
-        : -0.3;
+        : -0.2;
     final centerDepth = projectDepth(gx, gy, 0.0);
 
     final solidPaint = Paint()
@@ -1014,12 +1057,11 @@ class _Bull3DMeshPainter extends CustomPainter {
     required Offset anchor,
     required Color accentDot,
   }) {
-    // Thin leader hairline connecting tag to 3D point
     canvas.drawLine(
       anchor,
       pos,
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.24)
+        ..color = Colors.white.withValues(alpha: 0.26)
         ..strokeWidth = 1.0,
     );
 
@@ -1043,8 +1085,7 @@ class _Bull3DMeshPainter extends CustomPainter {
       const Radius.circular(99),
     );
 
-    // Smoked Apple optical glass fill + specular rim
-    canvas.drawRRect(rect, Paint()..color = const Color(0xB80F172A));
+    canvas.drawRRect(rect, Paint()..color = const Color(0xBD0F172A));
     canvas.drawRRect(
       rect,
       Paint()
@@ -1057,18 +1098,25 @@ class _Bull3DMeshPainter extends CustomPainter {
       2.6,
       Paint()..color = accentDot,
     );
-    tp.paint(canvas, Offset(pos.dx - tagW * 0.5 + 16.0, pos.dy - tp.height / 2));
+    tp.paint(
+      canvas,
+      Offset(pos.dx - tagW * 0.5 + 16.0, pos.dy - tp.height / 2),
+    );
   }
 
   @override
   bool shouldRepaint(covariant _Bull3DMeshPainter oldDelegate) =>
+      oldDelegate.dotsMode != dotsMode ||
       oldDelegate.showGirth != showGirth ||
       oldDelegate.showSticker != showSticker ||
       oldDelegate.showWireframe != showWireframe;
 }
 
-/// Frosted Apple-Glass 3D Isometric Vision Pipeline Stack.
-/// Zero banned eyebrow kickers above headings (`craft-floor.md` compliant).
+/// HCI-Compliant 4-Step Interactive 3D Vision Stack (`design kar` + Norman Signifiers).
+/// Replaces buried overlapping tilted cards with 4 clearly separated, unmistakably
+/// clickable 3D perspective step cards featuring numbered badges, hover-slide
+/// 3D elevation, chevron/active signifiers, tactile press scale, and Prev/Next
+/// sequential controls.
 class Pipeline3DLayerStack extends StatefulWidget {
   const Pipeline3DLayerStack({super.key});
 
@@ -1078,12 +1126,14 @@ class Pipeline3DLayerStack extends StatefulWidget {
 
 class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
   int _activeLayer = 0;
-  Offset _hoverTilt = Offset.zero;
+  int? _hoveredLayer;
+  int? _pressedLayer;
 
   static const _layers = [
     (
-      shortTab: '1. Sticker Scale',
-      mobileTab: '1. Sticker',
+      stepNum: '1',
+      shortTab: 'Sticker Scale',
+      summaryCue: '20 cm metric pixels-per-cm anchor',
       title: 'Place a flat 20 cm yellow sticker on the flank',
       body:
           'A matte, rigid golden-yellow circle sets exact pixels-per-centimeter on the animal’s mid-side so camera distance never distorts the weight reading.',
@@ -1091,8 +1141,9 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
       icon: CupertinoIcons.smallcircle_circle,
     ),
     (
-      shortTab: '2. Body Outline',
-      mobileTab: '2. Mask',
+      stepNum: '2',
+      shortTab: 'Body Silhouette',
+      summaryCue: 'YOLOv8s-seg isolates clean contour',
       title: 'Snap one side photo — YOLOv8 isolates the body',
       body:
           'Stand 3–5 meters straight to the side in open shade. KiloMoo segments the clean cattle silhouette and locks onto the yellow disc in under a second.',
@@ -1100,8 +1151,9 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
       icon: CupertinoIcons.camera_viewfinder,
     ),
     (
-      shortTab: '3. 9 Landmarks',
-      mobileTab: '3. 9 Points',
+      stepNum: '3',
+      shortTab: '9 Connected Landmarks',
+      summaryCue: 'YOLOv8s-pose tracks skeletal frame',
       title: 'Connect 9 skeletal points across shoulder, spine & chest',
       body:
           'Nine anatomical landmarks form a connected biometric rig measuring true metric body length, withers height, and thoracic heart-girth depth.',
@@ -1109,8 +1161,9 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
       icon: CupertinoIcons.circle_grid_hex,
     ),
     (
-      shortTab: '4. 3D Volume',
-      mobileTab: '4. 3D Mesh',
+      stepNum: '4',
+      shortTab: '3D Barrel Volume',
+      summaryCue: 'Depth Pro + LASSO outputs live kg',
       title: 'Reconstruct 3D ribcage volume and estimate weight',
       body:
           'Apple Depth Pro lifts the silhouette into a 3D metric surface to measure barrel roundness, outputting live weight in kg, lb, or Maunds — even if your phone locks.',
@@ -1140,57 +1193,32 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Select any 3D glass vision plate to inspect scale calibration, body segmentation, connected landmarks, and 3D barrel volume.',
+          'Click any of the four 3D vision stages below to inspect how KiloMoo measures scale, silhouette, landmarks, and barrel volume.',
           textAlign: TextAlign.center,
           style: TextStyle(color: c.secondaryLabel, fontSize: 15.2),
         ),
-        const SizedBox(height: 18),
-
-        // Restrained Frosted-Glass Horizontal Step Switcher
-        Center(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < _layers.length; i++) ...[
-                  AppleGlassCapsule(
-                    label: isDesktop
-                        ? _layers[i].shortTab
-                        : _layers[i].mobileTab,
-                    icon: _layers[i].icon,
-                    active: _activeLayer == i,
-                    compact: !isDesktop,
-                    onTap: () => setState(() => _activeLayer = i),
-                  ),
-                  if (i < _layers.length - 1) const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
 
         Container(
-          padding: EdgeInsets.all(isDesktop ? 28 : 18),
+          padding: EdgeInsets.all(isDesktop ? 26 : 16),
           decoration: BoxDecoration(
             color: c.card,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: c.cardShadow,
           ),
           child: isDesktop
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(flex: 6, child: _buildIsometricGlassStack(c)),
-                    const SizedBox(width: 32),
+                    Expanded(flex: 6, child: _buildClickable3DStack(c)),
+                    const SizedBox(width: 28),
                     Expanded(flex: 6, child: _buildActiveDetail(c)),
                   ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildIsometricGlassStack(c),
+                    _buildClickable3DStack(c),
                     const SizedBox(height: 20),
                     _buildActiveDetail(c),
                   ],
@@ -1200,197 +1228,206 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
     );
   }
 
-  Widget _buildIsometricGlassStack(HigColors c) {
-    return MouseRegion(
-      onHover: (e) {
-        if (e.kind != ui.PointerDeviceKind.mouse) return;
-        final box = context.findRenderObject();
-        if (box is RenderBox && box.hasSize) {
-          final nx = ((e.localPosition.dx / box.size.width) * 2 - 1).clamp(
-            -1.0,
-            1.0,
-          );
-          final ny = ((e.localPosition.dy / box.size.height) * 2 - 1).clamp(
-            -1.0,
-            1.0,
-          );
-          setState(() => _hoverTilt = Offset(nx, ny));
-        }
-      },
-      onExit: (_) => setState(() => _hoverTilt = Offset.zero),
-      child: Container(
-        height: 330,
-        clipBehavior: Clip.hardEdge,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: c.isDark
-                ? [const Color(0xFF0E1422), const Color(0xFF172238)]
-                : [const Color(0xFFEAF1FC), const Color(0xFFDCE7FA)],
-          ),
-        ),
-        child: TweenAnimationBuilder<Offset>(
-          tween: Tween<Offset>(begin: Offset.zero, end: _hoverTilt),
-          duration: const Duration(milliseconds: 180),
-          curve: HigMotion.easeOut,
-          builder: (context, tilt, _) {
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                // Subtle ambient optical glow inside glass chamber
-                Positioned(
-                  top: 56,
-                  left: 60,
-                  child: Container(
-                    width: 170,
-                    height: 170,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          c.accent.withValues(alpha: c.isDark ? 0.24 : 0.16),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                for (var idx = _layers.length - 1; idx >= 0; idx--)
-                  _buildSingleGlassPlate(c, idx, tilt),
-              ],
-            );
-          },
-        ),
+  Widget _buildClickable3DStack(HigColors c) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: c.isDark ? const Color(0xFF101521) : const Color(0xFFF3F6FC),
+      ),
+      child: Column(
+        children: [
+          for (var idx = 0; idx < _layers.length; idx++) ...[
+            _buildInteractive3DStepCard(c, idx),
+            if (idx < _layers.length - 1) const SizedBox(height: 10),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildSingleGlassPlate(HigColors c, int idx, Offset tilt) {
-    final isSelected = idx == _activeLayer;
+  Widget _buildInteractive3DStepCard(HigColors c, int idx) {
     final layer = _layers[idx];
+    final isSelected = _activeLayer == idx;
+    final isHovered = _hoveredLayer == idx;
+    final isPressed = _pressedLayer == idx;
 
-    final baseY = (idx - 1.5) * 44.0;
-    final popY = isSelected ? -9.0 : 0.0;
-    final popScale = isSelected ? 1.035 : 0.955;
+    // Tactile 3D spatial elevation & perspective tilt toward viewer on hover/active!
+    final shiftX = isSelected ? 6.0 : (isHovered ? 4.0 : 0.0);
+    final rotY = isSelected ? 0.0 : (isHovered ? -0.02 : -0.045);
+    final scale = isPressed ? 0.98 : (isSelected ? 1.012 : 1.0);
 
     final matrix = Matrix4.identity()
-      ..setEntry(3, 2, 0.0014)
-      ..rotateX(0.50 - tilt.dy * 0.07)
-      ..rotateZ(-0.24 + tilt.dx * 0.06);
+      ..setEntry(3, 2, 0.0013)
+      ..translateByDouble(shiftX, 0.0, isSelected ? 10.0 : 0.0, 1.0)
+      ..rotateY(rotY);
 
-    return AnimatedPositioned(
-      duration: const Duration(milliseconds: 220),
-      curve: HigMotion.easeOut,
-      top: 114 + baseY + popY,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (e) {
+        if (e.kind == ui.PointerDeviceKind.mouse) {
+          setState(() => _hoveredLayer = idx);
+        }
+      },
+      onExit: (_) => setState(() {
+        if (_hoveredLayer == idx) _hoveredLayer = null;
+      }),
       child: GestureDetector(
-        onTap: () => setState(() => _activeLayer = idx),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: AnimatedScale(
-            scale: popScale,
-            duration: const Duration(milliseconds: 220),
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressedLayer = idx),
+        onTapUp: (_) => setState(() => _pressedLayer = null),
+        onTapCancel: () => setState(() => _pressedLayer = null),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _activeLayer = idx);
+        },
+        child: AnimatedScale(
+          scale: scale,
+          duration: const Duration(milliseconds: 130),
+          curve: HigMotion.easeOut,
+          child: TweenAnimationBuilder<Matrix4>(
+            tween: Matrix4Tween(begin: matrix, end: matrix),
+            duration: const Duration(milliseconds: 160),
             curve: HigMotion.easeOut,
-            child: Transform(
-              alignment: Alignment.center,
-              transform: matrix,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: HigMotion.easeOut,
-                    width: 276,
-                    height: 108,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
+            builder: (context, mat, child) => Transform(
+              alignment: Alignment.centerLeft,
+              transform: mat,
+              child: child,
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: HigMotion.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? (c.isDark ? const Color(0xFF1C2538) : Colors.white)
+                    : (isHovered
                           ? (c.isDark
-                                ? Colors.white.withValues(alpha: 0.16)
-                                : Colors.white.withValues(alpha: 0.88))
+                                ? const Color(0xFF171F30)
+                                : Colors.white.withValues(alpha: 0.94))
                           : (c.isDark
-                                ? Colors.white.withValues(alpha: 0.07)
-                                : Colors.white.withValues(alpha: 0.54)),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isSelected
-                            ? (c.isDark
-                                  ? Colors.white.withValues(alpha: 0.48)
-                                  : c.accent.withValues(alpha: 0.45))
-                            : Colors.white.withValues(
-                                alpha: c.isDark ? 0.14 : 0.72,
-                              ),
-                        width: isSelected ? 1.6 : 1.0,
-                      ),
-                      boxShadow: [
+                                ? const Color(0xFF141A27)
+                                : Colors.white.withValues(alpha: 0.76))),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected
+                      ? c.accent
+                      : (isHovered
+                            ? c.accent.withValues(alpha: 0.45)
+                            : c.separator),
+                  width: isSelected ? 1.8 : 1.0,
+                ),
+                boxShadow: isSelected || isHovered
+                    ? [
                         BoxShadow(
-                          color: isSelected
-                              ? c.accent.withValues(
-                                  alpha: c.isDark ? 0.28 : 0.16,
-                                )
-                              : Colors.black.withValues(alpha: 0.07),
-                          blurRadius: isSelected ? 22 : 10,
-                          offset: const Offset(0, 10),
+                          color: c.accent.withValues(
+                            alpha: isSelected ? 0.16 : 0.08,
+                          ),
+                          blurRadius: isSelected ? 18 : 10,
+                          offset: const Offset(0, 6),
                         ),
-                      ],
+                      ]
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  // Step Number Signifier Badge
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: isSelected ? c.accent : c.surfaceWell,
+                      borderRadius: BorderRadius.circular(9),
                     ),
-                    child: Row(
+                    child: Center(
+                      child: Text(
+                        layer.stepNum,
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : c.secondaryLabel,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? c.accent.withValues(alpha: 0.14)
-                                : (c.isDark
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : c.surfaceWell.withValues(alpha: 0.7)),
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: Icon(
-                            layer.icon,
-                            size: 19,
-                            color: isSelected ? c.accent : c.secondaryLabel,
+                        Text(
+                          layer.shortTab,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.label,
+                            fontSize: 14.8,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w700,
+                            letterSpacing: -0.2,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            layer.shortTab,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: c.label,
-                              fontSize: 15.2,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ),
-                        // Mini optical diagram etched onto right side of 3D glass plate
-                        SizedBox(
-                          width: 48,
-                          height: 36,
-                          child: CustomPaint(
-                            painter: _PlateMiniDiagramPainter(
-                              stageIndex: idx,
-                              active: isSelected,
-                              accent: c.accent,
-                              muted: c.secondaryLabel,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          layer.summaryCue,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 12.4,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  // Mini 3D vector diagram
+                  SizedBox(
+                    width: 44,
+                    height: 32,
+                    child: CustomPaint(
+                      painter: _PlateMiniDiagramPainter(
+                        stageIndex: idx,
+                        active: isSelected || isHovered,
+                        accent: c.accent,
+                        muted: c.secondaryLabel,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Explicit HCI Interactive Affordance Signifier (Active dot vs Hover 'View' vs Chevron)
+                  if (isSelected)
+                    Icon(
+                      CupertinoIcons.checkmark_circle_fill,
+                      size: 18,
+                      color: c.accent,
+                    )
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isHovered)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 3),
+                            child: Text(
+                              'Inspect',
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 11.8,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 15,
+                          color: isHovered ? c.accent : c.tertiaryLabel,
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
           ),
@@ -1401,60 +1438,132 @@ class _Pipeline3DLayerStackState extends State<Pipeline3DLayerStack> {
 
   Widget _buildActiveDetail(HigColors c) {
     final step = _layers[_activeLayer];
-    // Zero eyebrow badge above heading (`craft-floor.md` compliant!)
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      switchInCurve: HigMotion.easeOut,
-      switchOutCurve: HigMotion.easeOut,
-      child: Column(
-        key: ValueKey(step.shortTab),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            step.title,
-            style: TextStyle(
-              color: c.label,
-              fontSize: 22.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.45,
-              height: 1.22,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            step.body,
-            style: TextStyle(
-              color: c.secondaryLabel,
-              fontSize: 15.2,
-              height: 1.58,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-            decoration: BoxDecoration(
-              color: c.surfaceWell,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.info_circle, size: 16, color: c.accent),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    step.note,
-                    style: TextStyle(
-                      color: c.label,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: HigMotion.easeOut,
+          switchOutCurve: Curves.easeOut,
+          child: Column(
+            key: ValueKey(step.shortTab),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.accentSubtle,
+                      borderRadius: BorderRadius.circular(11),
                     ),
+                    child: Icon(step.icon, size: 20, color: c.accent),
                   ),
+                  const Spacer(),
+                  // Interactive step dots
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _layers.length; i++)
+                        GestureDetector(
+                          onTap: () => setState(() => _activeLayer = i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              width: i == _activeLayer ? 18 : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: i == _activeLayer
+                                    ? c.accent
+                                    : c.tertiaryLabel.withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                step.title,
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 22.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.45,
+                  height: 1.22,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                step.body,
+                style: TextStyle(
+                  color: c.secondaryLabel,
+                  fontSize: 15.2,
+                  height: 1.58,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: c.surfaceWell,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(CupertinoIcons.info_circle, size: 16, color: c.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        step.note,
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 20),
+        // Direct Previous / Next Stepper Buttons for effortless sequential exploration
+        Row(
+          children: [
+            AppleGlassCapsule(
+              label: 'Previous',
+              icon: CupertinoIcons.chevron_left,
+              compact: true,
+              onTap: _activeLayer > 0
+                  ? () => setState(() => _activeLayer--)
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            AppleGlassCapsule(
+              label: _activeLayer < _layers.length - 1
+                  ? 'Next Stage →'
+                  : 'Restart Step 1',
+              active: true,
+              compact: true,
+              onTap: () => setState(
+                () => _activeLayer = (_activeLayer + 1) % _layers.length,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -1485,40 +1594,40 @@ class _PlateMiniDiagramPainter extends CustomPainter {
     final cy = size.height * 0.5;
 
     if (stageIndex == 0) {
-      // 20 cm reference disc + two-opposite-point locks
       canvas.drawCircle(
         Offset(cx, cy),
-        10.5,
-        Paint()..color = const Color(0xFFFACC15).withValues(alpha: active ? 0.8 : 0.4),
+        9.5,
+        Paint()
+          ..color = const Color(
+            0xFFFACC15,
+          ).withValues(alpha: active ? 0.85 : 0.4),
       );
-      canvas.drawCircle(Offset(cx, cy), 10.5, stroke);
-      canvas.drawCircle(Offset(cx, cy - 10.5), 2.2, Paint()..color = col);
-      canvas.drawCircle(Offset(cx, cy + 10.5), 2.2, Paint()..color = col);
+      canvas.drawCircle(Offset(cx, cy), 9.5, stroke);
+      canvas.drawCircle(Offset(cx, cy - 9.5), 2.0, Paint()..color = col);
+      canvas.drawCircle(Offset(cx, cy + 9.5), 2.0, Paint()..color = col);
     } else if (stageIndex == 1) {
-      // Segmented bovine silhouette contour
       final p = Path()
-        ..moveTo(6, cy + 2)
-        ..quadraticBezierTo(13, cy - 11, 22, cy - 8)
-        ..lineTo(40, cy - 8)
-        ..quadraticBezierTo(43, cy, 40, cy + 10)
-        ..lineTo(36, cy + 10)
-        ..lineTo(35, cy + 3)
-        ..lineTo(18, cy + 3)
-        ..lineTo(16, cy + 10)
-        ..lineTo(12, cy + 10)
+        ..moveTo(5, cy + 2)
+        ..quadraticBezierTo(12, cy - 10, 20, cy - 7)
+        ..lineTo(38, cy - 7)
+        ..quadraticBezierTo(41, cy, 38, cy + 9)
+        ..lineTo(34, cy + 9)
+        ..lineTo(33, cy + 3)
+        ..lineTo(17, cy + 3)
+        ..lineTo(15, cy + 9)
+        ..lineTo(11, cy + 9)
         ..close();
       canvas.drawPath(p, Paint()..color = col.withValues(alpha: 0.16));
       canvas.drawPath(p, stroke);
     } else if (stageIndex == 2) {
-      // Connected 9-landmark truss
       final pts = [
-        Offset(9, cy - 5),
-        Offset(19, cy - 7),
-        Offset(30, cy - 7),
-        Offset(40, cy - 5),
-        Offset(11, cy + 4),
-        Offset(19, cy + 6),
-        Offset(30, cy + 5),
+        Offset(8, cy - 5),
+        Offset(18, cy - 7),
+        Offset(28, cy - 7),
+        Offset(38, cy - 5),
+        Offset(10, cy + 4),
+        Offset(18, cy + 6),
+        Offset(28, cy + 5),
       ];
       canvas.drawLine(pts[0], pts[1], stroke);
       canvas.drawLine(pts[1], pts[2], stroke);
@@ -1527,18 +1636,17 @@ class _PlateMiniDiagramPainter extends CustomPainter {
       canvas.drawLine(pts[1], pts[5], stroke);
       canvas.drawLine(pts[2], pts[6], stroke);
       for (final p in pts) {
-        canvas.drawCircle(p, 2.0, Paint()..color = col);
+        canvas.drawCircle(p, 1.9, Paint()..color = col);
       }
     } else {
-      // 3D barrel mesh cross-section ribs
       for (var k = -1; k <= 1; k++) {
-        final ox = cx + k * 9.0;
+        final ox = cx + k * 8.5;
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(ox, cy), width: 9, height: 21),
+          Rect.fromCenter(center: Offset(ox, cy), width: 8.5, height: 19),
           stroke,
         );
       }
-      canvas.drawLine(Offset(cx - 14, cy), Offset(cx + 14, cy), stroke);
+      canvas.drawLine(Offset(cx - 13, cy), Offset(cx + 13, cy), stroke);
     }
   }
 
@@ -1548,10 +1656,6 @@ class _PlateMiniDiagramPainter extends CustomPainter {
 }
 
 /// Interactive 3D Curved-Flank Bent-Sticker Foreshortening Simulator.
-/// Visually proves Muhammad Talal Khan's Two-Opposite-Point 1:1 True-Circle Rule:
-/// as a cow's ribcage curves away from the camera, a 20 cm sticker foreshortens
-/// along one axis into an ellipse, while a 1:1 true circle touching the two
-/// opposite un-foreshortened points recovers the exact 20.0 cm physical diameter!
 class CurvedSticker3DDemo extends StatefulWidget {
   const CurvedSticker3DDemo({super.key});
 
@@ -1560,7 +1664,7 @@ class CurvedSticker3DDemo extends StatefulWidget {
 }
 
 class _CurvedSticker3DDemoState extends State<CurvedSticker3DDemo> {
-  double _flankAngleDeg = 34.0; // Default shows clear 34-deg curved flank effect!
+  double _flankAngleDeg = 34.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1568,7 +1672,6 @@ class _CurvedSticker3DDemoState extends State<CurvedSticker3DDemo> {
     final rad = _flankAngleDeg * math.pi / 180.0;
     final cosA = math.cos(rad);
     final naiveCm = 20.0 * cosA;
-    // Since volume scales as s^3, naive width error inflates cubic weight error!
     final weightErrorPct = ((1.0 / math.pow(cosA, 1.8)) - 1.0) * 100.0;
 
     return Container(
@@ -1738,7 +1841,6 @@ class _CurvedFlank3DPainter extends CustomPainter {
     final cosA = math.cos(rad);
     final sinA = math.sin(rad);
 
-    // Draw 3D cylindrical ribcage grid lines curving away with angleDeg
     final gridPaint = Paint()
       ..color = const Color(0xFF93C5FD).withValues(alpha: 0.17)
       ..style = PaintingStyle.stroke
@@ -1771,11 +1873,9 @@ class _CurvedFlank3DPainter extends CustomPainter {
       );
     }
 
-    // True un-foreshortened radius R = 48 px
     const trueR = 46.0;
     final foreshortenedRx = trueR * cosA;
 
-    // 1. Foreshortened yellow sticker ellipse on tilted 3D flank
     final stickerRect = Rect.fromCenter(
       center: Offset(cx, cy),
       width: foreshortenedRx * 2,
@@ -1786,7 +1886,6 @@ class _CurvedFlank3DPainter extends CustomPainter {
       Paint()..color = const Color(0xFFFACC15).withValues(alpha: 0.85),
     );
 
-    // 2. Translucent 1:1 True Geometric Circle touching Top & Bottom opposite points!
     canvas.drawCircle(
       Offset(cx, cy),
       trueR,
@@ -1803,7 +1902,6 @@ class _CurvedFlank3DPainter extends CustomPainter {
         ..strokeWidth = 2.0,
     );
 
-    // 3. Highlight the TWO OPPOSITE TANGENT POINTS recovering true 20.0 cm diameter!
     final topPt = Offset(cx, cy - trueR);
     final botPt = Offset(cx, cy + trueR);
     canvas.drawLine(
@@ -1825,7 +1923,6 @@ class _CurvedFlank3DPainter extends CustomPainter {
       );
     }
 
-    // Compact smoked-glass legend inside canvas
     final tp = TextPainter(
       text: const TextSpan(
         text: 'Green dots: 2 opposite tangent points = true 20.0 cm',
@@ -1850,10 +1947,10 @@ class _CurvedFlank3DPainter extends CustomPainter {
       oldDelegate.angleDeg != angleDeg;
 }
 
-/// 3D Cattle-Themed Zig-Zag Scroll-Depth Biometric Measuring-Tape Ribbon
-/// + Floating Apple-Glass Bull-Topline Progress Rail.
-/// Shows how far down the single-page 3D showcase you have explored without
-/// triggering a single widget-tree `setState` on scroll!
+/// 100% Unobscured, Always-Visible 3D Zig-Zag Biometric Scroll-Progress Track!
+/// Rendered IN FRONT of page cards inside a dedicated right-margin architectural
+/// channel (`>= 1024px`) — or as a sleek top floating wave bar on mobile — so cards
+/// NEVER cover or block the 3D zig-zag scroll progress!
 class CattleScrollDepthOverlay extends StatelessWidget {
   const CattleScrollDepthOverlay({
     super.key,
@@ -1877,45 +1974,86 @@ class CattleScrollDepthOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final viewportW = MediaQuery.sizeOf(context).width;
-    final showDesktopRail = viewportW >= 1240;
+    final showRight3DTrack = viewportW >= 1040;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // 1. Background 3D Perspective Zig-Zag Biometric Measuring-Tape Ribbon
-        IgnorePointer(
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: _ZigZagBiometricRibbonPainter(
-                progressProvider: _progress,
-                scrollOffsetProvider: () =>
-                    scrollController.hasClients ? scrollController.offset : 0.0,
-                colors: c,
-                repaint: scrollController,
-              ),
-            ),
-          ),
-        ),
-
-        // 2. Top Subtle Luminous Progress Hairline on Mobile/Tablet (< 1240px)
-        if (!showDesktopRail)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 3,
-            child: IgnorePointer(
+    if (!showRight3DTrack) {
+      // Mobile & Tablet: Sleek floating top zig-zag progress strip (always visible in front of cards!)
+      return Positioned(
+        top: 66,
+        left: 14,
+        right: 14,
+        child: IgnorePointer(
+          child: SafeArea(
+            bottom: false,
+            child: Center(
               child: AnimatedBuilder(
                 animation: scrollController,
                 builder: (context, _) {
                   final p = _progress();
-                  return FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: p.clamp(0.02, 1.0),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [c.accent, const Color(0xFF38BDF8)],
+                  // Keep opening plain-text hero completely quiet until scrolling starts!
+                  final visible = p > 0.015;
+                  return AnimatedOpacity(
+                    opacity: visible ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 180),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                        child: Container(
+                          height: 22,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: c.isDark
+                                ? const Color(0xCC141923)
+                                : Colors.white.withValues(alpha: 0.84),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: c.isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : c.separator,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                height: 15,
+                                child: CustomPaint(
+                                  painter: _BullContourProgressPainter(
+                                    progress: p,
+                                    accent: c.accent,
+                                    track: c.tertiaryLabel.withValues(
+                                      alpha: 0.32,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 12,
+                                  child: CustomPaint(
+                                    painter: _HorizontalZigZagTapePainter(
+                                      progress: p,
+                                      colors: c,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${(p * 100).round()}%',
+                                style: TextStyle(
+                                  color: c.label,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    ui.FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1924,202 +2062,202 @@ class CattleScrollDepthOverlay extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      );
+    }
 
-        // 3. Desktop Floating Apple-Glass Bull-Topline Contour Depth Rail (>= 1240px)
-        if (showDesktopRail)
-          Positioned(
-            right: 16,
-            top: 0,
-            bottom: 0,
-            child: Center(
+    // Desktop (`>= 1040px`): Dedicated Unobscured Right-Margin 3D Zig-Zag Cattle Ribbon!
+    // Quiet at 0% on the plain-text Antigravity opening fold, then glides alive as you scroll!
+    return Positioned(
+      right: 14,
+      top: 96,
+      bottom: 88,
+      width: 62,
+      child: AnimatedBuilder(
+        animation: scrollController,
+        builder: (context, _) {
+          final p = _progress();
+          final activeSec = ((p * (sectionTitles.length - 1)).round()).clamp(
+            0,
+            sectionTitles.length - 1,
+          );
+          // 100% pure plain Antigravity opening fold at 0% scroll -> glides alive once scrolling!
+          final showRail = p >= 0.015;
+          final railOpacity = showRail ? 1.0 : 0.0;
+
+          return IgnorePointer(
+            ignoring: !showRail,
+            child: AnimatedOpacity(
+              opacity: railOpacity,
+              duration: const Duration(milliseconds: 220),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(32),
                 child: BackdropFilter(
                   filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                   child: Container(
-                    width: 48,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 6,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
                       color: c.isDark
-                          ? Colors.white.withValues(alpha: 0.07)
-                          : Colors.white.withValues(alpha: 0.68),
-                      borderRadius: BorderRadius.circular(99),
+                          ? const Color(0xB8141A26)
+                          : Colors.white.withValues(alpha: 0.76),
+                      borderRadius: BorderRadius.circular(32),
                       border: Border.all(
                         color: c.isDark
                             ? Colors.white.withValues(alpha: 0.16)
-                            : Colors.white.withValues(alpha: 0.88),
+                            : Colors.white.withValues(alpha: 0.94),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.06),
-                          blurRadius: 16,
+                          color: const Color(0xFF0F172A).withValues(
+                            alpha: 0.07,
+                          ),
+                          blurRadius: 18,
                           offset: const Offset(0, 6),
                         ),
                       ],
                     ),
-                    child: AnimatedBuilder(
-                      animation: scrollController,
-                      builder: (context, _) {
-                        final p = _progress();
-                        final activeSec =
-                            ((p * (sectionTitles.length - 1)).round()).clamp(
-                              0,
-                              sectionTitles.length - 1,
-                            );
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Minimalist 1-Line Bull Silhouette Profile lighting up 0% -> 100%
-                            Tooltip(
-                              message:
-                                  'Viewed ${(p * 100).round()}% of KiloMoo 3D Showcase',
-                              child: SizedBox(
+                    child: Column(
+                      children: [
+                        // Top Bull Contour Icon + % Readout
+                        Tooltip(
+                          message:
+                              'Viewed ${(p * 100).round()}% · Click track to jump',
+                          child: Column(
+                            children: [
+                              SizedBox(
                                 width: 32,
-                                height: 24,
+                                height: 22,
                                 child: CustomPaint(
                                   painter: _BullContourProgressPainter(
                                     progress: p,
                                     accent: c.accent,
                                     track: c.tertiaryLabel.withValues(
-                                      alpha: 0.30,
+                                      alpha: 0.34,
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${(p * 100).round()}%',
-                              style: TextStyle(
-                                color: c.label,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: const [
-                                  ui.FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            for (var i = 0; i < sectionTitles.length; i++) ...[
-                              Tooltip(
-                                message: sectionTitles[i],
-                                child: GestureDetector(
-                                  onTap: () => onJumpToSection(i),
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 4.5,
-                                      ),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 160,
-                                        ),
-                                        curve: HigMotion.easeOut,
-                                        width: i == activeSec ? 8.5 : 6.0,
-                                        height: i == activeSec ? 16.0 : 6.0,
-                                        decoration: BoxDecoration(
-                                          color: i <= activeSec
-                                              ? c.accent
-                                              : c.tertiaryLabel.withValues(
-                                                  alpha: 0.32,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            99,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${(p * 100).round()}%',
+                                style: TextStyle(
+                                  color: c.label,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    ui.FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ],
-                          ],
-                        );
-                      },
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // Main Vertical 3D Zig-Zag Biometric Measuring-Tape Track (Clickable!)
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (ctx, cns) {
+                              return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (d) {
+                                  final frac = (d.localPosition.dy /
+                                          math.max(1.0, cns.maxHeight))
+                                      .clamp(0.0, 1.0);
+                                  final targetIdx =
+                                      (frac * (sectionTitles.length - 1))
+                                          .round();
+                                  HapticFeedback.selectionClick();
+                                  onJumpToSection(targetIdx);
+                                },
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: CustomPaint(
+                                    size: Size(62, cns.maxHeight),
+                                    painter: _Vertical3DZigZagTrackPainter(
+                                      progress: p,
+                                      sectionCount: sectionTitles.length,
+                                      activeSection: activeSec,
+                                      colors: c,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+          );
+        },
+      ),
     );
   }
 }
 
-class _ZigZagBiometricRibbonPainter extends CustomPainter {
-  _ZigZagBiometricRibbonPainter({
-    required this.progressProvider,
-    required this.scrollOffsetProvider,
+class _Vertical3DZigZagTrackPainter extends CustomPainter {
+  const _Vertical3DZigZagTrackPainter({
+    required this.progress,
+    required this.sectionCount,
+    required this.activeSection,
     required this.colors,
-    required Listenable repaint,
-  }) : super(repaint: repaint);
+  });
 
-  final double Function() progressProvider;
-  final double Function() scrollOffsetProvider;
+  final double progress;
+  final int sectionCount;
+  final int activeSection;
   final HigColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
     final w = size.width;
     final h = size.height;
-    final prog = progressProvider();
-    final scrollPx = scrollOffsetProvider();
+    if (w <= 0 || h <= 16) return;
 
-    // Build a smooth 3D S-curve / zig-zag measuring-tape trajectory across the viewport
-    // weaving gracefully between the left & right architectural margins with Z-depth foreshortening!
-    const samples = 96;
+    const padY = 10.0;
+    final usableH = h - padY * 2;
+    const samples = 84;
     final pts = List<Offset>.filled(samples + 1, Offset.zero);
     final zVals = Float64List(samples + 1);
 
-    final swingAmp = w >= 900 ? w * 0.42 : w * 0.44;
-    final phaseShift = scrollPx * 0.0022;
+    // 3.5 full 3D S-wave zig-zag oscillations down the dedicated track!
+    const waves = 3.5 * math.pi * 2;
+    final ampX = w * 0.25;
 
     for (var i = 0; i <= samples; i++) {
-      final u = i / samples; // 0.0 (top of screen) -> 1.0 (bottom of screen)
-      final y = u * h;
-      final waveAngle = u * math.pi * 2.15 + phaseShift;
-      // Smooth S-zig-zag X + Z depth orbit
-      final x = w * 0.5 + math.sin(waveAngle) * swingAmp;
-      final z = math.cos(waveAngle); // -1 (deep behind) .. +1 (near foreground)
+      final u = i / samples;
+      final y = padY + u * usableH;
+      final theta = u * waves;
+      final x = w * 0.5 + math.sin(theta) * ampX;
+      final z = math.cos(theta); // -1..+1 3D depth foreshortening
       pts[i] = Offset(x, y);
       zVals[i] = z;
     }
 
-    // Active illuminated front along viewport: starts gracefully below the hero headline (0.31)
-    // in the open margin and reaches the bottom (0.98) at 100% scroll!
-    final activeFront = (0.31 + prog * 0.67).clamp(0.0, 0.99);
-    final activeIdx = (activeFront * samples).round().clamp(1, samples);
+    final activeIdx = (progress.clamp(0.0, 1.0) * samples).round().clamp(
+      0,
+      samples,
+    );
 
-    double topClearanceMask(double y) {
-      // Keep top navbar & hero headline 100% clean when near top of page
-      final heroMask = ((y - 195.0) / 140.0).clamp(0.0, 1.0);
-      final scrolledIn = (scrollPx / 240.0).clamp(0.0, 1.0);
-      return math.max(heroMask, scrolledIn * ((y - 75.0) / 70.0).clamp(0.0, 1.0));
-    }
-
-    // 1. Unvisited Frosted Track Ahead (ultra-subtle)
+    // 1. Unvisited 3D Zig-Zag Track Ahead
     final trackPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     for (var i = activeIdx; i < samples; i++) {
-      final mask = topClearanceMask(pts[i].dy);
-      if (mask <= 0.01) continue;
-      final depthScale = 0.55 + 0.45 * ((zVals[i] + 1.0) * 0.5);
+      final depthT = ((zVals[i] + 1.0) * 0.5).clamp(0.0, 1.0);
       trackPaint
-        ..strokeWidth = 2.0 + 3.2 * depthScale
-        ..color = colors.accent.withValues(
-          alpha: (colors.isDark ? 0.065 : 0.045) * depthScale * mask,
+        ..strokeWidth = 1.8 + 2.0 * depthT
+        ..color = colors.tertiaryLabel.withValues(
+          alpha: (colors.isDark ? 0.28 : 0.22) * (0.55 + 0.45 * depthT),
         );
       canvas.drawLine(pts[i], pts[i + 1], trackPaint);
     }
 
-    // 2. Active Illuminated 3D Biometric Measuring-Tape Ribbon (with Z-foreshortened thickness + cm ticks!)
+    // 2. Active Illuminated 3D Zig-Zag Measuring-Tape Ribbon + Scale Ticks
     final glowPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -2131,87 +2269,144 @@ class _ZigZagBiometricRibbonPainter extends CustomPainter {
       ..strokeWidth = 1.1;
 
     for (var i = 0; i < activeIdx; i++) {
-      final mask = topClearanceMask(pts[i].dy);
-      if (mask <= 0.01) continue;
       final depthT = ((zVals[i] + 1.0) * 0.5).clamp(0.0, 1.0);
-      final ribbonW = 2.8 + 5.8 * depthT;
-      final segT = i / math.max(1, activeIdx);
-
+      final ribbonW = 2.6 + 3.4 * depthT;
       final col = Color.lerp(
         colors.accent,
-        const Color(0xFF38BDF8),
-        0.35 + 0.55 * segT,
+        const Color(0xFF0EA5E9),
+        i / math.max(1, samples),
       )!;
 
       glowPaint
-        ..strokeWidth = ribbonW * 2.4
-        ..color = col.withValues(
-          alpha: (colors.isDark ? 0.09 : 0.065) * (0.5 + 0.5 * depthT) * mask,
-        );
+        ..strokeWidth = ribbonW * 2.1
+        ..color = col.withValues(alpha: 0.18 * (0.5 + 0.5 * depthT));
       canvas.drawLine(pts[i], pts[i + 1], glowPaint);
 
       corePaint
         ..strokeWidth = ribbonW
-        ..color = col.withValues(
-          alpha: (colors.isDark ? 0.24 : 0.17) * (0.45 + 0.55 * depthT) * mask,
-        );
+        ..color = col.withValues(alpha: 0.72 + 0.28 * depthT);
       canvas.drawLine(pts[i], pts[i + 1], corePaint);
 
-      // Photogrammetric 20 cm measuring-tape calibration ticks perpendicular to the 3D ribbon!
-      if (i % 4 == 0 && i > 0) {
-        final tangent = pts[i + 1] - pts[i - 1];
-        final len = tangent.distance;
-        if (len > 0.5) {
-          final nx = -tangent.dy / len;
-          final ny = tangent.dx / len;
-          final halfTick = ribbonW * (i % 12 == 0 ? 1.15 : 0.68);
-          tickPaint.color = (colors.isDark ? Colors.white : colors.accent)
-              .withValues(alpha: (colors.isDark ? 0.26 : 0.20) * depthT * mask);
+      if (i % 3 == 0 && i > 0) {
+        final tan = pts[i + 1] - pts[i - 1];
+        final len = tan.distance;
+        if (len > 0.2) {
+          final nx = -tan.dy / len;
+          final ny = tan.dx / len;
+          final halfT = ribbonW * 0.85;
+          tickPaint.color = Colors.white.withValues(alpha: 0.65 * depthT);
           canvas.drawLine(
-            Offset(pts[i].dx - nx * halfTick, pts[i].dy - ny * halfTick),
-            Offset(pts[i].dx + nx * halfTick, pts[i].dy + ny * halfTick),
+            Offset(pts[i].dx - nx * halfT, pts[i].dy - ny * halfT),
+            Offset(pts[i].dx + nx * halfT, pts[i].dy + ny * halfT),
             tickPaint,
           );
         }
       }
     }
 
-    // 3. Leading 3D Optical Calibration Bead at Exact Current Reading Depth
-    final headPt = pts[activeIdx];
-    final headMask = topClearanceMask(headPt.dy);
-    if (headMask > 0.02) {
-      final headDepth = ((zVals[activeIdx] + 1.0) * 0.5).clamp(0.0, 1.0);
-      final headRad = 4.0 + 3.0 * headDepth;
+    // 3. Section Milestone Nodes along the 3D Zig-Zag Curve
+    for (var s = 0; s < sectionCount; s++) {
+      final u = sectionCount <= 1 ? 0.0 : s / (sectionCount - 1);
+      final idx = (u * samples).round().clamp(0, samples);
+      final pt = pts[idx];
+      final reached = idx <= activeIdx;
+      final isCurrent = s == activeSection;
       canvas.drawCircle(
-        headPt,
-        headRad * 2.5,
+        pt,
+        isCurrent ? 4.4 : 2.8,
         Paint()
-          ..color = const Color(0xFF38BDF8).withValues(
-            alpha: (colors.isDark ? 0.22 : 0.15) * headMask,
-          ),
+          ..color = reached
+              ? colors.accent
+              : colors.tertiaryLabel.withValues(alpha: 0.4),
       );
-      canvas.drawCircle(
-        headPt,
-        headRad,
-        Paint()
-          ..color = const Color(0xFFFACC15).withValues(
-            alpha: (colors.isDark ? 0.72 : 0.62) * headMask,
-          ),
-      );
-      canvas.drawCircle(
-        headPt,
-        headRad,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.75 * headMask)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3,
-      );
+      if (isCurrent) {
+        canvas.drawCircle(
+          pt,
+          4.4,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+      }
     }
+
+    // 4. Leading 3D Golden Calibration Marker Bead
+    final headPt = pts[activeIdx];
+    canvas.drawCircle(
+      headPt,
+      10.0,
+      Paint()..color = colors.accent.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      headPt,
+      5.4,
+      Paint()..color = const Color(0xFFFACC15),
+    );
+    canvas.drawCircle(
+      headPt,
+      5.4,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _ZigZagBiometricRibbonPainter oldDelegate) =>
+  bool shouldRepaint(covariant _Vertical3DZigZagTrackPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.activeSection != activeSection ||
       oldDelegate.colors.isDark != colors.isDark;
+}
+
+class _HorizontalZigZagTapePainter extends CustomPainter {
+  const _HorizontalZigZagTapePainter({
+    required this.progress,
+    required this.colors,
+  });
+
+  final double progress;
+  final HigColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 4) return;
+    const samples = 44;
+    final pts = List<Offset>.generate(samples + 1, (i) {
+      final u = i / samples;
+      return Offset(u * w, h * 0.5 + math.sin(u * math.pi * 8) * (h * 0.30));
+    });
+    final activeIdx = (progress.clamp(0.0, 1.0) * samples).round();
+
+    final trackPaint = Paint()
+      ..color = colors.tertiaryLabel.withValues(alpha: 0.28)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    for (var i = activeIdx; i < samples; i++) {
+      canvas.drawLine(pts[i], pts[i + 1], trackPaint);
+    }
+
+    final activePaint = Paint()
+      ..color = colors.accent
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < activeIdx; i++) {
+      canvas.drawLine(pts[i], pts[i + 1], activePaint);
+    }
+
+    canvas.drawCircle(
+      pts[activeIdx],
+      3.8,
+      Paint()..color = const Color(0xFFFACC15),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HorizontalZigZagTapePainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _BullContourProgressPainter extends CustomPainter {
@@ -2229,17 +2424,16 @@ class _BullContourProgressPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    // Sleek 1-line minimalist bull topline & silhouette contour
     final bullPath = Path()
-      ..moveTo(w * 0.08, h * 0.48) // muzzle
-      ..quadraticBezierTo(w * 0.18, h * 0.18, w * 0.27, h * 0.28) // head/horn
-      ..quadraticBezierTo(w * 0.38, h * 0.10, w * 0.48, h * 0.26) // Brahman hump
-      ..lineTo(w * 0.84, h * 0.25) // dorsal topline
-      ..quadraticBezierTo(w * 0.94, h * 0.28, w * 0.90, h * 0.86) // pin bone -> hind leg
+      ..moveTo(w * 0.08, h * 0.48)
+      ..quadraticBezierTo(w * 0.18, h * 0.18, w * 0.27, h * 0.28)
+      ..quadraticBezierTo(w * 0.38, h * 0.10, w * 0.48, h * 0.26)
+      ..lineTo(w * 0.84, h * 0.25)
+      ..quadraticBezierTo(w * 0.94, h * 0.28, w * 0.90, h * 0.86)
       ..moveTo(w * 0.12, h * 0.52)
-      ..quadraticBezierTo(w * 0.26, h * 0.68, w * 0.36, h * 0.86) // dewlap -> foreleg
+      ..quadraticBezierTo(w * 0.26, h * 0.68, w * 0.36, h * 0.86)
       ..moveTo(w * 0.40, h * 0.62)
-      ..lineTo(w * 0.82, h * 0.60); // barrel underline
+      ..lineTo(w * 0.82, h * 0.60);
 
     canvas.drawPath(
       bullPath,
@@ -2250,15 +2444,14 @@ class _BullContourProgressPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
-    // Clip left-to-right by scroll progress so the bull fills from head to tail!
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, w * progress.clamp(0.06, 1.0), h));
+    canvas.clipRect(Rect.fromLTWH(0, 0, w * progress.clamp(0.08, 1.0), h));
     canvas.drawPath(
       bullPath,
       Paint()
         ..color = accent
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.9
+        ..strokeWidth = 1.95
         ..strokeCap = StrokeCap.round,
     );
     canvas.restore();

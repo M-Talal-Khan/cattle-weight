@@ -12,16 +12,18 @@ import '../widgets/cattle_3d_stage.dart';
 import '../widgets/cow_scan_slider.dart';
 import '../widgets/hig_widgets.dart';
 
-/// Unified Single-Page 3D Spatial Website (`design kar` architecture).
-/// Combines the interactive 4,290-triangle 3D Depth Pro cattle mesh & connected
-/// 9-landmark rig, merged "Why KiloMoo" farm motivation & audience sections,
-/// 4-plate frosted Apple-glass 3D pipeline stack, interactive 3D bent-sticker
-/// calibration simulator, 3-method weighing comparison + live unit switcher,
-/// real 226 kg heavy-cow model proof, 3D zig-zag biometric scroll-depth ribbon,
-/// and a 3D Research Monograph Portal launching `/research`.
-///
-/// Reversibility switch: set `enable3DStage = false` (or checkout git tag
-/// `v1-liked-3d-baseline`) to revert to the baseline layout anytime.
+/// Unified Single-Page 3D Website (`design kar` + Antigravity architectural opening).
+/// - **First Load (`100dvh` Opening Fold):** Pure, plain, classy display typography
+///   and two minimal actions floating over a clean cloud-aurora hue — zero boxes
+///   or clutter on first load, just like Google Antigravity.
+/// - **Below the Opening Fold:** 4-legged 3D Cattle Stage (`3D Mesh` | `3D Dots` | `Photo Split`)
+///   with 9 on-body connected landmarks, merged "Why KiloMoo" farm story, HCI-clickable
+///   4-step 3D vision stack, interactive 3D bent-sticker simulator, 3-way method
+///   comparison + live unit switcher, real 226 kg cow proof, and 3D Research Portal.
+/// - **Always-Visible 3D Zig-Zag Scroll Track:** Dedicated unobscured right-margin
+///   3D measuring-tape & bull-contour track (never covered by cards).
+/// - **Signed-In Return:** Dedicated `FloatingBackToDashboardPill` pinned cleanly
+///   at bottom-right without mutating the Home page's own buttons.
 class LandingScreen extends StatefulWidget {
   const LandingScreen({
     super.key,
@@ -38,6 +40,7 @@ class LandingScreen extends StatefulWidget {
 
 class _LandingScreenState extends State<LandingScreen> {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _stage3DKey = GlobalKey();
   late final List<GlobalKey> _sectionKeys = List.generate(
     _sectionLabels.length,
     (_) => GlobalKey(),
@@ -45,11 +48,11 @@ class _LandingScreenState extends State<LandingScreen> {
 
   static const List<String> _sectionLabels = [
     'Overview',
+    '3D Model',
     'Why KiloMoo',
     '3D Pipeline',
     'Calibration',
     'Methods & Units',
-    'Field Proof',
     'Research',
   ];
 
@@ -106,7 +109,9 @@ class _LandingScreenState extends State<LandingScreen> {
     super.initState();
     if (widget.initialSection > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollToSection(widget.initialSection);
+        // Section 1 in legacy routes maps to 'Why KiloMoo' (index 2)
+        final target = widget.initialSection == 1 ? 2 : widget.initialSection;
+        _scrollToSection(target);
       });
     }
   }
@@ -122,7 +127,7 @@ class _LandingScreenState extends State<LandingScreen> {
     if (index == 0 && _scrollController.hasClients) {
       _scrollController.animateTo(
         0,
-        duration: const Duration(milliseconds: 380),
+        duration: const Duration(milliseconds: 360),
         curve: HigMotion.easeOut,
       );
       return;
@@ -131,14 +136,14 @@ class _LandingScreenState extends State<LandingScreen> {
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
-        duration: const Duration(milliseconds: 420),
+        duration: const Duration(milliseconds: 400),
         curve: HigMotion.easeOut,
         alignment: 0.08,
       );
     }
   }
 
-  Widget _wrapTilt(Widget child, {double radius = 18, double maxDeg = 3.2}) {
+  Widget _wrapTilt(Widget child, {double radius = 18, double maxDeg = 2.8}) {
     if (!widget.enable3DStage) return child;
     return Tilt3DCard(
       borderRadius: radius,
@@ -151,10 +156,20 @@ class _LandingScreenState extends State<LandingScreen> {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
-    final viewportW = MediaQuery.sizeOf(context).width;
+    final viewportSize = MediaQuery.sizeOf(context);
+    final viewportW = viewportSize.width;
+    final viewportH = viewportSize.height;
     final isDesktop = viewportW >= 920;
+    final hasRight3DTrack = viewportW >= 1040 && widget.enable3DStage;
     final hPad = (viewportW * 0.04).clamp(16.0, 56.0);
     final authed = state.isAuthenticated;
+
+    // Opening viewport height: fills 100% of the initial screen with pure, classy
+    // Antigravity-style typography & calm space so no dark media box intrudes on load!
+    final openingHeroHeight = (viewportH - (isDesktop ? 104.0 : 90.0)).clamp(
+      480.0,
+      920.0,
+    );
 
     return Scaffold(
       body: AuroraBackground(
@@ -162,158 +177,227 @@ class _LandingScreenState extends State<LandingScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 3D Zig-Zag Biometric Measuring-Tape Scroll Ribbon (behind content, above cloud hues)
-            if (widget.enable3DStage)
-              CattleScrollDepthOverlay(
-                scrollController: _scrollController,
-                sectionTitles: _sectionLabels,
-                onJumpToSection: _scrollToSection,
-              ),
-
-            // 2. Main Single-Page 8-Section Narrative Scroll
+            // 1. Main Single-Page Scroll (Reserves right lane on desktop so cards NEVER cover the 3D scroll track!)
             SingleChildScrollView(
               controller: _scrollController,
               padding: EdgeInsets.fromLTRB(
                 hPad,
-                isDesktop ? 92 : 82,
-                viewportW >= 1240 ? hPad + 36 : hPad,
-                68,
+                isDesktop ? 76 : 68,
+                hasRight3DTrack ? hPad + 68 : hPad,
+                authed ? 96 : 68,
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1320),
+                  constraints: const BoxConstraints(maxWidth: 1280),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // =====================================================
-                      // SECTION 1 — HERO & SCULPTURAL 3D TRIANGULATED MESH
+                      // SECTION 0 — ANTIGRAVITY PLAIN-TEXT OPENING VIEWPORT
+                      // (100% plain, clean, classy typography & space on load!)
                       // =====================================================
                       KeyedSubtree(
                         key: _sectionKeys[0],
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            ChoreographedEntrance(
-                              delayMs: 0,
-                              durationMs: 420,
-                              offsetY: 12,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 920,
-                                ),
-                                child: Text(
-                                  'Weigh Your Cattle From a Single Photo.',
-                                  textAlign: TextAlign.center,
-                                  style: HigTypography.display(
-                                    color: c.label,
-                                    fontSize: isDesktop ? 48 : 33,
-                                    letterSpacing: isDesktop ? -1.6 : -1.0,
-                                    height: 1.07,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            ChoreographedEntrance(
-                              delayMs: 65,
-                              durationMs: 390,
-                              offsetY: 8,
-                              child: Column(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: openingHeroHeight,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 24),
+
+                              // Centerpiece Architectural Typography Block
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 620,
-                                    ),
-                                    child: Text(
-                                      'Stick a flat 20 cm yellow circle on the animal’s flank, take one side photo in shade, and get 3D-calibrated weight in kg, lb, or Maunds.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: c.secondaryLabel,
-                                        fontSize: isDesktop ? 17.2 : 15.2,
-                                        height: 1.54,
+                                  ChoreographedEntrance(
+                                    delayMs: 0,
+                                    durationMs: 420,
+                                    offsetY: 14,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 960,
+                                      ),
+                                      child: Text(
+                                        'Weigh Your Cattle\nFrom a Single Photo.',
+                                        textAlign: TextAlign.center,
+                                        style: HigTypography.display(
+                                          color: c.label,
+                                          fontSize: isDesktop ? 66 : 38,
+                                          letterSpacing: isDesktop
+                                              ? -2.4
+                                              : -1.25,
+                                          height: 1.04,
+                                        ),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: 20),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 12,
-                                    runSpacing: 10,
-                                    children: [
-                                      HigButton(
-                                        label: authed
-                                            ? 'Back to Dashboard'
-                                            : 'Start Weighing Now',
-                                        icon: authed
-                                            ? CupertinoIcons
-                                                  .square_grid_2x2_fill
-                                            : null,
-                                        trailingIcon: authed
-                                            ? null
-                                            : CupertinoIcons.arrow_right,
-                                        expand: false,
-                                        height: 46,
-                                        onPressed: authed
-                                            ? state.openDashboard
-                                            : () => state.openAuth(
-                                                register: false,
-                                              ),
+                                  ChoreographedEntrance(
+                                    delayMs: 70,
+                                    durationMs: 400,
+                                    offsetY: 9,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 570,
                                       ),
-                                      HigButton(
-                                        label: 'Why Contactless Weighing?',
-                                        secondary: true,
-                                        expand: false,
-                                        height: 46,
-                                        onPressed: () => _scrollToSection(1),
+                                      child: Text(
+                                        'Place a flat 20 cm yellow circle on the animal’s flank, take one side photo in shade, and read 3D-calibrated weight in kg, lb, or Maunds.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: isDesktop ? 18.2 : 15.6,
+                                          height: 1.56,
+                                          fontWeight: FontWeight.w400,
+                                        ),
                                       ),
-                                    ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 30),
+                                  ChoreographedEntrance(
+                                    delayMs: 120,
+                                    durationMs: 380,
+                                    offsetY: 8,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      spacing: 12,
+                                      runSpacing: 10,
+                                      children: [
+                                        HigButton(
+                                          label: 'Start Weighing Now',
+                                          trailingIcon:
+                                              CupertinoIcons.arrow_right,
+                                          expand: false,
+                                          height: 48,
+                                          onPressed: authed
+                                              ? state.openDashboard
+                                              : () => state.openAuth(
+                                                  register: false,
+                                                ),
+                                        ),
+                                        HigButton(
+                                          label: 'Explore 3D Model',
+                                          secondary: true,
+                                          trailingIcon:
+                                              CupertinoIcons.arrow_down,
+                                          expand: false,
+                                          height: 48,
+                                          onPressed: () => _scrollToSection(1),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
+
+                              // Whisper-Quiet Minimal Scroll Cue at Foot of First Viewport
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: GestureDetector(
+                                  onTap: () => _scrollToSection(1),
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Scroll to inspect 3D anatomy',
+                                          style: TextStyle(
+                                            color: c.tertiaryLabel,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            letterSpacing: -0.1,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          CupertinoIcons.chevron_down,
+                                          size: 13,
+                                          color: c.tertiaryLabel,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: isDesktop ? 36 : 24),
+
+                      // =====================================================
+                      // SECTION 1 — INTERACTIVE 4-LEGGED 3D CATTLE STAGE
+                      // (3D Mesh | 3D Dots | Photo Split + 9 Connected Points)
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[1],
+                        child: Column(
+                          key: _stage3DKey,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Interactive 3D Cattle Anatomy & Scale Lock',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: c.label,
+                                fontSize: isDesktop ? 31 : 23,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.7,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 640),
+                              child: Text(
+                                'Switch between the sculpted 3D surface mesh, the 1,696-point Depth Pro cloud, and the original photo split — or toggle the connected 9-point skeletal rig.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: c.secondaryLabel,
+                                  fontSize: 15.2,
+                                  height: 1.52,
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 22),
-                            ChoreographedEntrance(
-                              delayMs: 115,
-                              durationMs: 440,
-                              offsetY: 14,
-                              initialScale: 0.975,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: isDesktop ? 740 : 960,
-                                ),
-                                child: widget.enable3DStage
-                                    ? const Cattle3DHeroStage()
-                                    : _buildClassic2DSliderCard(
-                                        c,
-                                        isDesktop: isDesktop,
-                                      ),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: isDesktop ? 860 : 960,
                               ),
+                              child: widget.enable3DStage
+                                  ? const Cattle3DHeroStage()
+                                  : _buildClassic2DSliderCard(
+                                      c,
+                                      isDesktop: isDesktop,
+                                    ),
                             ),
                           ],
                         ),
                       ),
 
-                      SizedBox(height: isDesktop ? 84 : 54),
+                      SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
                       // SECTION 2 — WHY WEIGHING CATTLE IS HARD + WHO IT HELPS
-                      // (Merged from About page into cohesive 3D depth cards)
                       // =====================================================
                       KeyedSubtree(
-                        key: _sectionKeys[1],
+                        key: _sectionKeys[2],
                         child: _buildWhyAndAudienceSection(
                           c,
                           isDesktop: isDesktop,
                         ),
                       ),
 
-                      SizedBox(height: isDesktop ? 84 : 54),
+                      SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
-                      // SECTION 3 — FROSTED 3D GLASS VISION PIPELINE STACK
+                      // SECTION 3 — HCI-CLICKABLE 4-STEP 3D VISION STACK
                       // =====================================================
                       KeyedSubtree(
-                        key: _sectionKeys[2],
+                        key: _sectionKeys[3],
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1180),
@@ -327,42 +411,34 @@ class _LandingScreenState extends State<LandingScreen> {
                         ),
                       ),
 
-                      SizedBox(height: isDesktop ? 84 : 54),
+                      SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
-                      // SECTION 4 — ORIGINAL CALIBRATION INNOVATIONS + 3D DEMO
+                      // SECTION 4 — ORIGINAL CALIBRATION + 3D BENT-STICKER SIM
                       // =====================================================
                       KeyedSubtree(
-                        key: _sectionKeys[3],
+                        key: _sectionKeys[4],
                         child: _buildCalibrationInnovationsSection(
                           c,
                           isDesktop: isDesktop,
                         ),
                       ),
 
-                      SizedBox(height: isDesktop ? 84 : 54),
+                      SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
-                      // SECTION 5 — THREE WAYS TO WEIGH + LIVE UNIT SWITCHER
-                      // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[4],
-                        child: _buildMethodsAndUnitsSection(
-                          c,
-                          isDesktop: isDesktop,
-                        ),
-                      ),
-
-                      SizedBox(height: isDesktop ? 84 : 54),
-
-                      // =====================================================
-                      // SECTION 6 — REAL 226 KG COW GEOMETRY + YARD HABITS + FAQ
+                      // SECTION 5 — THREE WAYS TO WEIGH + UNITS + FIELD PROOF
                       // =====================================================
                       KeyedSubtree(
                         key: _sectionKeys[5],
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            _buildMethodsAndUnitsSection(
+                              c,
+                              isDesktop: isDesktop,
+                            ),
+                            SizedBox(height: isDesktop ? 76 : 52),
                             _wrapTilt(
                               _buildAnatomicalShowcase(
                                 c,
@@ -370,7 +446,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                 isDesktop: isDesktop,
                               ),
                               radius: 18,
-                              maxDeg: 2.2,
+                              maxDeg: 2.0,
                             ),
                             SizedBox(height: isDesktop ? 68 : 46),
                             _buildPhotoTipsStrip(c, isDesktop: isDesktop),
@@ -380,10 +456,10 @@ class _LandingScreenState extends State<LandingScreen> {
                         ),
                       ),
 
-                      SizedBox(height: isDesktop ? 84 : 54),
+                      SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
-                      // SECTION 7 — 3D TECHNICAL RESEARCH PORTAL + AUTHOR & CTA
+                      // SECTION 6 — 3D TECHNICAL RESEARCH PORTAL + FINAL CTA
                       // =====================================================
                       KeyedSubtree(
                         key: _sectionKeys[6],
@@ -405,7 +481,15 @@ class _LandingScreenState extends State<LandingScreen> {
               ),
             ),
 
-            // 3. FLOATING APPLE-GLASS TOP PILL NAVBAR
+            // 2. ALWAYS-VISIBLE 3D ZIG-ZAG CATTLE SCROLL-PROGRESS TRACK (IN FRONT OF CARDS!)
+            if (widget.enable3DStage)
+              CattleScrollDepthOverlay(
+                scrollController: _scrollController,
+                sectionTitles: _sectionLabels,
+                onJumpToSection: _scrollToSection,
+              ),
+
+            // 3. FLOATING MINIMAL GLASS NAVBAR (Unmutated when signed in!)
             Positioned(
               top: 0,
               left: 0,
@@ -419,13 +503,14 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1320),
+                      constraints: const BoxConstraints(maxWidth: 1280),
                       child: PublicTopBar(
                         activeTab: 'overview',
                         floatingPill: true,
                         onOverview: () => _scrollToSection(0),
-                        onAbout: () => _scrollToSection(1),
-                        onPipeline: () => _scrollToSection(2),
+                        onModel3D: () => _scrollToSection(1),
+                        onAbout: () => _scrollToSection(2),
+                        onPipeline: () => _scrollToSection(3),
                         onResearch: state.openResearchMonograph,
                         onSignIn: () => state.openAuth(register: false),
                         onGetStarted: () => state.openAuth(register: true),
@@ -435,6 +520,10 @@ class _LandingScreenState extends State<LandingScreen> {
                 ),
               ),
             ),
+
+            // 4. DEDICATED FLOATING BOTTOM-RIGHT "BACK TO DASHBOARD" PILL WHEN SIGNED IN
+            if (authed)
+              FloatingBackToDashboardPill(onPressed: state.openDashboard),
           ],
         ),
       ),
@@ -526,7 +615,7 @@ class _LandingScreenState extends State<LandingScreen> {
                 ),
               ),
               radius: 18,
-              maxDeg: 2.6,
+              maxDeg: 2.4,
             );
 
             final audienceCard = _wrapTilt(
@@ -585,7 +674,7 @@ class _LandingScreenState extends State<LandingScreen> {
                 ),
               ),
               radius: 18,
-              maxDeg: 2.6,
+              maxDeg: 2.4,
             );
 
             if (!wide) {
@@ -629,59 +718,53 @@ class _LandingScreenState extends State<LandingScreen> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'What Makes KiloMoo’s Calibration Different',
-                  style: TextStyle(
-                    color: c.label,
-                    fontSize: isDesktop ? 24 : 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Because 3D volume scales with the cube of pixel-to-centimeter ratio, tiny sticker errors ruin single-shot pipelines. KiloMoo adds two practical safeguards:',
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 14.8,
-                    height: 1.54,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _ProblemPoint(
-                  icon: CupertinoIcons.checkmark_shield_fill,
-                  tint: c.accent,
-                  title: 'Two-stage sticker preview before 3D inference',
-                  detail:
-                      'Displays a zoomed circular lock in under a second so bad detections never silently corrupt a 3D weight run.',
-                ),
-                const SizedBox(height: 12),
-                _ProblemPoint(
-                  icon: CupertinoIcons.smallcircle_circle,
-                  tint: c.amber,
-                  title: 'Optional 1:1 true-circle hand calibration',
-                  detail:
-                      'If a sticker bends on a curved ribcage, align the translucent 1:1 circle so it touches at minimum two opposite points to recover the true un-foreshortened diameter.',
-                ),
-              ],
+            Text(
+              'What Makes KiloMoo’s Calibration Different',
+              style: TextStyle(
+                color: c.label,
+                fontSize: isDesktop ? 24 : 20,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Because 3D volume scales with the cube of pixel-to-centimeter ratio, tiny sticker errors ruin single-shot pipelines. KiloMoo adds two practical safeguards:',
+              style: TextStyle(
+                color: c.secondaryLabel,
+                fontSize: 14.8,
+                height: 1.54,
+              ),
+            ),
+            const SizedBox(height: 18),
+            _ProblemPoint(
+              icon: CupertinoIcons.checkmark_shield_fill,
+              tint: c.accent,
+              title: 'Two-stage sticker preview before 3D inference',
+              detail:
+                  'Displays a zoomed circular lock in under a second so bad detections never silently corrupt a 3D weight run.',
+            ),
+            const SizedBox(height: 12),
+            _ProblemPoint(
+              icon: CupertinoIcons.smallcircle_circle,
+              tint: c.amber,
+              title: 'Optional 1:1 true-circle hand calibration',
+              detail:
+                  'If a sticker bends on a curved ribcage, align the translucent 1:1 circle so it touches at minimum two opposite points to recover the true un-foreshortened diameter.',
             ),
           ],
         ),
       ),
       radius: 18,
-      maxDeg: 2.5,
+      maxDeg: 2.3,
     );
 
     final rightSim = _wrapTilt(
       const CurvedSticker3DDemo(),
       radius: 18,
-      maxDeg: 2.5,
+      maxDeg: 2.3,
     );
 
     return LayoutBuilder(
@@ -774,7 +857,7 @@ class _LandingScreenState extends State<LandingScreen> {
         ),
       ),
       radius: 18,
-      maxDeg: 2.2,
+      maxDeg: 2.0,
     );
 
     return Column(
@@ -788,7 +871,7 @@ class _LandingScreenState extends State<LandingScreen> {
             final converter = _wrapTilt(
               _buildLiveUnitCard(c),
               radius: 18,
-              maxDeg: 3.0,
+              maxDeg: 2.6,
             );
             final grid = _buildFeatureGrid(c, twoCol: wide);
 
@@ -820,7 +903,6 @@ class _LandingScreenState extends State<LandingScreen> {
 
   Widget _buildLiveUnitCard(HigColors c) {
     final converted = _previewUnit.fromKg(_sampleBullKg);
-    // Zero eyebrow above number (`craft-floor.md` compliant!)
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -1186,7 +1268,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
                   radius: 16,
-                  maxDeg: 3.4,
+                  maxDeg: 3.0,
                 );
 
             if (cols == 4) {
@@ -1347,8 +1429,6 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  /// Dedicated 3D Spatial Portal Card launching the Separate Technical & Research Monograph (`/research`)
-  /// + Muhammad Talal Khan creator attribution & final CTA!
   Widget _buildResearchPortalAndCta(
     BuildContext context,
     HigColors c,
@@ -1492,7 +1572,7 @@ class _LandingScreenState extends State<LandingScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Created by Muhammad Talal Khan. Dive into the separate interactive engineering monograph covering CIE LAB coat subtraction, YOLOv8 segmentation & 9-keypoint pose, Apple Depth Pro point-cloud Otsu cleaning, 102 shape descriptors, and ablation benchmarks.',
+                              'Created by Muhammad Talal Khan. Open the separate engineering monograph covering CIE LAB coat subtraction, YOLOv8 segmentation & 9-keypoint pose, Apple Depth Pro point-cloud Otsu cleaning, 102 shape descriptors, and ablation benchmarks.',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.78),
                                 fontSize: 14.8,
@@ -1505,7 +1585,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               runSpacing: 10,
                               children: [
                                 AppleGlassCapsule(
-                                  label: 'Enter 3D Research Monograph →',
+                                  label: 'Read Technical Monograph →',
                                   icon: CupertinoIcons.book_fill,
                                   active: true,
                                   darkSurface: true,
@@ -1555,7 +1635,7 @@ class _LandingScreenState extends State<LandingScreen> {
                         runSpacing: 8,
                         children: [
                           AppleGlassCapsule(
-                            label: 'Enter 3D Research Monograph →',
+                            label: 'Read Technical Monograph →',
                             icon: CupertinoIcons.book_fill,
                             active: true,
                             darkSurface: true,
@@ -1575,7 +1655,7 @@ class _LandingScreenState extends State<LandingScreen> {
         ),
       ),
       radius: 20,
-      maxDeg: 2.2,
+      maxDeg: 2.0,
     );
 
     final actionCard = _wrapTilt(
@@ -1601,9 +1681,7 @@ class _LandingScreenState extends State<LandingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    authed
-                        ? 'Your herd workspace is ready'
-                        : 'Ready to weigh your cattle?',
+                    'Ready to weigh your cattle?',
                     style: TextStyle(
                       color: c.label,
                       fontSize: 23,
@@ -1613,9 +1691,7 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    authed
-                        ? 'Return straight to your active weighing queue, cattle ear-tag profiles, and growth timelines.'
-                        : 'Try 50 built-in cattle photos immediately or upload from your phone or computer.',
+                    'Try 50 built-in cattle photos immediately or upload from your phone or computer.',
                     style: TextStyle(
                       color: c.secondaryLabel,
                       fontSize: 14.8,
@@ -1626,9 +1702,8 @@ class _LandingScreenState extends State<LandingScreen> {
               ),
             ),
             HigButton(
-              label: authed ? 'Back to Dashboard' : 'Start Weighing Now',
-              icon: authed ? CupertinoIcons.square_grid_2x2_fill : null,
-              trailingIcon: authed ? null : CupertinoIcons.arrow_right,
+              label: 'Start Weighing Now',
+              trailingIcon: CupertinoIcons.arrow_right,
               expand: false,
               height: 46,
               onPressed: authed
@@ -1639,7 +1714,7 @@ class _LandingScreenState extends State<LandingScreen> {
         ),
       ),
       radius: 18,
-      maxDeg: 2.0,
+      maxDeg: 1.8,
     );
 
     return Column(
@@ -1754,20 +1829,8 @@ class _LandingScreenState extends State<LandingScreen> {
             spacing: 14,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (state.isAuthenticated)
-                TextButton(
-                  onPressed: state.openDashboard,
-                  child: Text(
-                    'Back to Dashboard',
-                    style: TextStyle(
-                      color: c.accent,
-                      fontSize: 13.8,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
               TextButton(
-                onPressed: () => _scrollToSection(1),
+                onPressed: () => _scrollToSection(2),
                 child: Text(
                   'Why KiloMoo',
                   style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
@@ -2035,9 +2098,8 @@ class _MethodCompareRow extends StatelessWidget {
 }
 
 /// Restrained Frosted Apple-Glass Public Navbar.
-/// Supports in-page single-page anchor jumps (`Overview`, `Why KiloMoo`, `Pipeline`)
-/// plus `Research` (3D Depth-Portal transition to `/research`) and `Back to Dashboard`
-/// when signed in.
+/// Note: When signed in, `Back to Dashboard` is NOT crammed into this navbar —
+/// instead `FloatingBackToDashboardPill` floats cleanly at bottom-right!
 class PublicTopBar extends StatelessWidget {
   const PublicTopBar({
     super.key,
@@ -2046,6 +2108,7 @@ class PublicTopBar extends StatelessWidget {
     required this.onAbout,
     required this.onSignIn,
     required this.onGetStarted,
+    this.onModel3D,
     this.onPipeline,
     this.onResearch,
     this.floatingPill = false,
@@ -2056,6 +2119,7 @@ class PublicTopBar extends StatelessWidget {
   final VoidCallback onAbout;
   final VoidCallback onSignIn;
   final VoidCallback onGetStarted;
+  final VoidCallback? onModel3D;
   final VoidCallback? onPipeline;
   final VoidCallback? onResearch;
   final bool floatingPill;
@@ -2066,7 +2130,7 @@ class PublicTopBar extends StatelessWidget {
     final state = context.watch<AppState>();
     final authed = state.isAuthenticated;
     final viewportW = MediaQuery.sizeOf(context).width;
-    final compact = viewportW < 760;
+    final compact = viewportW < 820;
     final veryNarrow = viewportW < 410;
     final horizontalPad = (viewportW * 0.045).clamp(18.0, 56.0);
 
@@ -2077,8 +2141,9 @@ class PublicTopBar extends StatelessWidget {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: AppLogo(
-              size: compact ? 28 : 34,
-              showWordmark: !veryNarrow || viewportW >= 355,
+              size: compact ? 27 : 34,
+              showWordmark: !veryNarrow || viewportW >= 340,
+              showSubtitle: viewportW >= 460,
             ),
           ),
         ),
@@ -2091,11 +2156,11 @@ class PublicTopBar extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!veryNarrow)
+                  if (!compact && onModel3D != null)
                     _NavTabLink(
-                      label: 'Overview',
-                      active: activeTab == 'overview',
-                      onTap: onOverview,
+                      label: '3D Model',
+                      active: false,
+                      onTap: onModel3D!,
                     ),
                   _NavTabLink(
                     label: compact ? 'Why' : 'Why KiloMoo',
@@ -2113,55 +2178,48 @@ class PublicTopBar extends StatelessWidget {
                     active: activeTab == 'research',
                     onTap: onResearch ?? state.openResearchMonograph,
                   ),
-                  if (!compact) ...[
+                  if (!compact)
                     _NavTabLink(
                       label: 'Credits',
                       active: false,
                       onTap: () => CreditsModal.show(context),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(width: 1, height: 18, color: c.separator),
-                    const SizedBox(width: 6),
-                    if (!authed)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                        ),
-                        onPressed: onSignIn,
-                        child: Text(
-                          'Sign In',
-                          style: TextStyle(
-                            color: c.label,
-                            fontSize: 14.2,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                  ],
-                  SizedBox(width: compact ? 4 : 8),
-                  if (authed)
-                    HigButton(
-                      label: compact ? 'Dashboard' : 'Back to Dashboard',
-                      icon: CupertinoIcons.square_grid_2x2_fill,
-                      expand: false,
-                      height: compact ? 34 : 38,
-                      onPressed: state.openDashboard,
-                    )
-                  else
-                    HigButton(
-                      label: compact ? 'Sign In' : 'Get Started',
-                      expand: false,
-                      height: compact ? 34 : 38,
-                      onPressed: compact ? onSignIn : onGetStarted,
                     ),
                 ],
               ),
             ),
           ),
         ),
+        if (!authed) ...[
+          if (!compact) ...[
+            const SizedBox(width: 6),
+            Container(width: 1, height: 18, color: c.separator),
+            const SizedBox(width: 6),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+              ),
+              onPressed: onSignIn,
+              child: Text(
+                'Sign In',
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 14.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          SizedBox(width: compact ? 4 : 8),
+          HigButton(
+            label: compact ? 'Sign In' : 'Get Started',
+            expand: false,
+            height: compact ? 34 : 38,
+            onPressed: compact ? onSignIn : onGetStarted,
+          ),
+        ],
       ],
     );
 
@@ -2178,13 +2236,13 @@ class PublicTopBar extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: c.isDark
-                  ? const Color(0xFF141923).withValues(alpha: 0.76)
-                  : Colors.white.withValues(alpha: 0.74),
+                  ? const Color(0xFF141923).withValues(alpha: 0.78)
+                  : Colors.white.withValues(alpha: 0.78),
               borderRadius: pillRadius,
               border: Border.all(
                 color: c.isDark
                     ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.white.withValues(alpha: 0.92),
+                    : Colors.white.withValues(alpha: 0.94),
               ),
               boxShadow: c.cardShadow,
             ),
@@ -2239,11 +2297,13 @@ class _NavTabLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final narrow = MediaQuery.sizeOf(context).width < 760;
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width < 820;
+    final phoneCompact = width < 440;
     return TextButton(
       style: TextButton.styleFrom(
         padding: EdgeInsets.symmetric(
-          horizontal: narrow ? 6.5 : 10,
+          horizontal: phoneCompact ? 6 : (narrow ? 8 : 10),
           vertical: 6,
         ),
         minimumSize: Size.zero,
@@ -2256,7 +2316,7 @@ class _NavTabLink extends StatelessWidget {
             label,
             style: TextStyle(
               color: active ? c.label : c.secondaryLabel,
-              fontSize: narrow ? 13.4 : 14.2,
+              fontSize: phoneCompact ? 13.0 : (narrow ? 13.4 : 14.2),
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
