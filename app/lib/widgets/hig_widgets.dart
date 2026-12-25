@@ -233,17 +233,17 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     }
 
     // Soft, clean Antigravity-style atmospheric cloud aurora around the periphery
-    // so the center behind typography stays pure, crisp, and luminous.
+    // with a subtly deepened blue hue that reads clearly without getting dark.
     // Cloud 1 — Airy Sky-Azure (Upper-Left)
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.12 + 0.05 * math.sin(t * 0.14)) + pxShift * 0.03,
+        w * (0.14 + 0.05 * math.sin(t * 0.14)) + pxShift * 0.03,
         wrapParallaxY(0.14 + 0.04 * math.cos(t * 0.12), 0.045) + pyShift * 0.03,
       ),
-      radius: maxDim * 0.44,
-      tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF38BDF8),
-      alpha: (colors.isDark ? 0.22 : 0.20) * intensity,
+      radius: maxDim * 0.46,
+      tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF2B9FF8),
+      alpha: (colors.isDark ? 0.28 : 0.29) * intensity,
       phase: t * 0.16,
     );
 
@@ -251,12 +251,12 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.88 + 0.04 * math.cos(t * 0.15)) - pxShift * 0.035,
+        w * (0.87 + 0.04 * math.cos(t * 0.15)) - pxShift * 0.035,
         wrapParallaxY(0.22 + 0.04 * math.sin(t * 0.13), 0.07) - pyShift * 0.03,
       ),
-      radius: maxDim * 0.42,
-      tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF60A5FA),
-      alpha: (colors.isDark ? 0.18 : 0.19) * intensity,
+      radius: maxDim * 0.44,
+      tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF3B82F6),
+      alpha: (colors.isDark ? 0.24 : 0.27) * intensity,
       phase: t * 0.14 + 1.5,
     );
 
@@ -264,41 +264,41 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.24 + 0.06 * math.sin(t * 0.11 + 1.2)) + pxShift * 0.035,
+        w * (0.23 + 0.06 * math.sin(t * 0.11 + 1.2)) + pxShift * 0.035,
         wrapParallaxY(0.84 + 0.04 * math.cos(t * 0.14), 0.095) + pyShift * 0.035,
       ),
-      radius: maxDim * 0.45,
-      tint: colors.isDark ? const Color(0xFF6366F1) : const Color(0xFFA5B4FC),
-      alpha: (colors.isDark ? 0.16 : 0.18) * intensity,
+      radius: maxDim * 0.46,
+      tint: colors.isDark ? const Color(0xFF6366F1) : const Color(0xFF818CF8),
+      alpha: (colors.isDark ? 0.21 : 0.24) * intensity,
       phase: t * 0.13 + 2.8,
     );
 
-    // Cloud 4 — Warm Airy Rose-Pearl Accent (Lower-Right Drift — gives true Antigravity depth without mud!)
+    // Cloud 4 — Warm Airy Rose-Pearl Accent (Lower-Right Drift)
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.84 + 0.05 * math.cos(t * 0.12 + 0.9)) - pxShift * 0.03,
+        w * (0.85 + 0.05 * math.cos(t * 0.12 + 0.9)) - pxShift * 0.03,
         wrapParallaxY(0.78 + 0.05 * math.sin(t * 0.14 + 0.7), 0.085) -
             pyShift * 0.03,
       ),
       radius: maxDim * 0.36,
-      tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFFE0C3FC),
-      alpha: (colors.isDark ? 0.11 : 0.14) * intensity,
+      tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFFD8B4FE),
+      alpha: (colors.isDark ? 0.14 : 0.16) * intensity,
       phase: t * 0.12 + 4.1,
     );
 
-    // Center Luminance Veil (Light Mode): keeps text area radiant & whisper-clean
+    // Center Luminance Veil (Light Mode): keeps text crisp while letting deepened blue clouds breathe
     if (!colors.isDark && !calmMode) {
       final veilCenter = Offset(w * 0.5, h * 0.46);
-      final veilR = math.min(w, h) * 0.62;
+      final veilR = math.min(w, h) * 0.54;
       canvas.drawCircle(
         veilCenter,
         veilR,
         Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.white.withValues(alpha: 0.68),
-              Colors.white.withValues(alpha: 0.28),
+              Colors.white.withValues(alpha: 0.42),
+              Colors.white.withValues(alpha: 0.14),
               Colors.white.withValues(alpha: 0.0),
             ],
             stops: const [0.0, 0.55, 1.0],

@@ -353,7 +353,7 @@ class _LandingScreenState extends State<LandingScreen> {
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 640),
                               child: Text(
-                                'Switch between the full 360° 3D cattle mesh, the uniform 1,531-point 3D cloud, and the original photo split — or toggle the connected 9-point skeletal rig.',
+                                'Switch between the full 360° 3D bull mesh, the uniform 1,468-point 3D cloud, and the original photo split — or toggle the connected 9-point skeletal rig.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: c.secondaryLabel,
@@ -1844,13 +1844,6 @@ class _LandingScreenState extends State<LandingScreen> {
             spacing: 14,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TextButton(
-                onPressed: () => _scrollToSection(2),
-                child: Text(
-                  'Why KiloMoo',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
-                ),
-              ),
               TextButton(
                 onPressed: state.openResearchMonograph,
                 child: Text(

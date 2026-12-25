@@ -176,7 +176,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('3D Dots'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('1,531'), findsWidgets);
+      expect(find.textContaining('1,468'), findsWidgets);
 
       await tester.ensureVisible(find.text('Connect 9 Landmarks'));
       await tester.pump(const Duration(milliseconds: 100));

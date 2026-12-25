@@ -348,8 +348,8 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                   _mode == 2
                       ? 'Drag the handle across the bull to compare original photo and automatic body + sticker lock.'
                       : (_mode == 1
-                            ? 'Drag to spin the 3D point cloud a full 360° with the connected 9-landmark rig.'
-                            : 'Drag to spin the 3D cattle mesh a full 360° with the connected 9-point rig.'),
+                            ? 'Drag to spin the 3D bull point cloud a full 360° with the connected 9-landmark rig.'
+                            : 'Drag to spin the 3D bull mesh a full 360° with the connected 9-point rig.'),
                   style: TextStyle(
                     color: c.secondaryLabel,
                     fontSize: 13.4,
@@ -774,7 +774,7 @@ class _Bull3DMeshPainter extends CustomPainter {
     }
 
     if (dotsMode) {
-      // Render Uniform 1,696-Point 3D Volumetric Point Cloud (`3D Dots` mode!)
+      // Render Uniform 3D Volumetric Point Cloud (`3D Dots` mode)
       const dotIdx = HeroBull3DData.dotIndices;
       final sortedDots = List<int>.from(dotIdx)
         ..sort((a, b) => _rz[a].compareTo(_rz[b]));

@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
@@ -56,7 +55,6 @@ class AboutScreen extends StatelessWidget {
     }
 
     final c = HigColors.of(context);
-    final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
     final isMobile = viewportW < 600;
     final hPad = isMobile ? 16.0 : (viewportW * 0.04).clamp(24.0, 52.0);
@@ -74,14 +72,6 @@ class AboutScreen extends StatelessWidget {
                   title: 'About KiloMoo',
                   subtitle:
                       'Contactless cattle weight estimation and ear-tag growth tracking — built so farms, markets, and researchers can weigh safely from a single photo.',
-                  trailing: HigButton(
-                    label: 'Open 3D Home Showcase',
-                    icon: CupertinoIcons.cube_fill,
-                    secondary: true,
-                    expand: false,
-                    height: isMobile ? 40 : 44,
-                    onPressed: state.openLanding,
-                  ),
                 ),
 
                 LayoutBuilder(

@@ -119,16 +119,47 @@ class AdaptiveNavigationShell extends StatefulWidget {
       _AdaptiveNavigationShellState();
 }
 
-class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
+class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell>
+    with SingleTickerProviderStateMixin {
   int _tabIndex = 0;
   int? _preselectedAnimalId;
   bool _sidebarCollapsed = false;
+  late final AnimationController _tabFade;
+  late final Animation<double> _tabOpacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabFade = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 145),
+      value: 1.0,
+    );
+    _tabOpacity = Tween<double>(
+      begin: 0.86,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _tabFade, curve: HigMotion.easeOut));
+  }
+
+  @override
+  void dispose() {
+    _tabFade.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int idx, {int? preselectedAnimalId}) {
+    if (idx == _tabIndex && preselectedAnimalId == _preselectedAnimalId) return;
+    setState(() {
+      _tabIndex = idx;
+      if (preselectedAnimalId != null) {
+        _preselectedAnimalId = preselectedAnimalId;
+      }
+    });
+    _tabFade.forward(from: 0.0);
+  }
 
   void _openWeighTab({int? preselectedAnimalId}) {
-    setState(() {
-      _preselectedAnimalId = preselectedAnimalId;
-      _tabIndex = 1;
-    });
+    _selectTab(1, preselectedAnimalId: preselectedAnimalId);
   }
 
   @override
@@ -147,22 +178,25 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
       CaptureScreen(
         key: const ValueKey('page-weigh'),
         preselectedAnimalId: _preselectedAnimalId,
-        onOpenStickerGuide: () => setState(() => _tabIndex = 2),
+        onOpenStickerGuide: () => _selectTab(2),
       ),
       const StickerGuideScreen(key: ValueKey('page-sticker')),
       const AboutScreen(key: ValueKey('page-about')),
       const SettingsScreen(key: ValueKey('page-settings')),
     ];
 
+    // Keep all 5 dashboard tabs mounted in IndexedStack (zero remounts, zero flicker,
+    // preserves scroll & queue state) with a silky 145ms container fade on tab switch.
     final pageSwitcher = SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1440),
-          child: AnimatedSwitcher(
-            duration: HigMotion.quick,
-            switchInCurve: HigMotion.easeOut,
-            switchOutCurve: HigMotion.easeOut,
-            child: pages[_tabIndex],
+          child: FadeTransition(
+            opacity: _tabOpacity,
+            child: IndexedStack(
+              index: _tabIndex,
+              children: pages,
+            ),
           ),
         ),
       ),
@@ -280,7 +314,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   label: 'My Herd',
                                   collapsed: collapsed,
                                   selected: _tabIndex == 0,
-                                  onTap: () => setState(() => _tabIndex = 0),
+                                  onTap: () => _selectTab(0),
                                 ),
                                 const SizedBox(height: 6),
                                 _SidebarItem(
@@ -289,7 +323,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   badgeCount: activeQueueTotal,
                                   collapsed: collapsed,
                                   selected: _tabIndex == 1,
-                                  onTap: () => setState(() => _tabIndex = 1),
+                                  onTap: () => _selectTab(1),
                                 ),
                                 const SizedBox(height: 6),
                                 _SidebarItem(
@@ -297,7 +331,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   label: 'Sticker Guide',
                                   collapsed: collapsed,
                                   selected: _tabIndex == 2,
-                                  onTap: () => setState(() => _tabIndex = 2),
+                                  onTap: () => _selectTab(2),
                                 ),
                                 const SizedBox(height: 6),
                                 _SidebarItem(
@@ -305,7 +339,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   label: 'About',
                                   collapsed: collapsed,
                                   selected: _tabIndex == 3,
-                                  onTap: () => setState(() => _tabIndex = 3),
+                                  onTap: () => _selectTab(3),
                                 ),
                                 const SizedBox(height: 6),
                                 _SidebarItem(
@@ -313,7 +347,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   label: 'Settings',
                                   collapsed: collapsed,
                                   selected: _tabIndex == 4,
-                                  onTap: () => setState(() => _tabIndex = 4),
+                                  onTap: () => _selectTab(4),
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -589,7 +623,7 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
             ),
             child: BottomNavigationBar(
               currentIndex: _tabIndex,
-              onTap: (idx) => setState(() => _tabIndex = idx),
+              onTap: (idx) => _selectTab(idx),
               type: BottomNavigationBarType.fixed,
               backgroundColor: Colors.transparent,
               elevation: 0,
