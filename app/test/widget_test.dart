@@ -137,7 +137,7 @@ void main() {
   );
 
   testWidgets(
-    'Friendly KiloMoo Landing (CowScanSlider) -> About KiloMoo -> AuthScreen flow',
+    'Unified Single-Page 3D Showcase -> Connect 9 Landmarks -> 3D Research Portal -> Auth flow',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -155,30 +155,51 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 1. 3D Spatial Homepage with real Depth Pro cloud & toggleable Photo vs AI Split
+      // 1. Sculptural 3D Bull Mesh Stage + Apple-Glass Connect 9 Landmarks & Photo Split
       expect(
         find.text('Weigh Your Cattle From a Single Photo.'),
         findsOneWidget,
       );
       expect(find.byType(Cattle3DHeroStage), findsOneWidget);
-      expect(find.text('3D Depth Cloud'), findsOneWidget);
+      expect(find.text('3D Surface Mesh'), findsOneWidget);
+      expect(find.text('Connect 9 Landmarks'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Connect 9 Landmarks'));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.text('Connect 9 Landmarks'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.ensureVisible(find.text('Photo vs AI Split'));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('Photo vs AI Split'));
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(CowScanSlider), findsOneWidget);
 
-      // 2. Navigate to Layman About KiloMoo & verify subtle Technical Details button
-      await tester.tap(find.text('About').first);
+      // 2. Unified Single-Page "Why KiloMoo" section & 3D Bent-Sticker simulator exist right on Home
+      await tester.tap(find.text('Why KiloMoo').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('About KiloMoo'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 450));
       expect(
         find.text('Why Weighing Cattle Is Hard on Most Farms'),
         findsOneWidget,
       );
-      expect(find.text('Muhammad Talal Khan'), findsOneWidget);
-      expect(find.text('Technical & Research Details →'), findsOneWidget);
+      expect(find.byType(CurvedSticker3DDemo), findsOneWidget);
 
-      // 3. Navigate to Create Account (Get Started)
+      // 3. Dive into separate Technical & Research Monograph via 3D Portal Transition and return
+      await tester.tap(find.text('Research').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('Back to 3D Showcase'), findsOneWidget);
+
+      await tester.tap(find.text('Back to 3D Showcase'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(
+        find.text('Weigh Your Cattle From a Single Photo.'),
+        findsOneWidget,
+      );
+
+      // 4. Navigate to Create Account (Get Started)
       await tester.tap(find.text('Get Started').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

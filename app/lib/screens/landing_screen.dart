@@ -12,27 +12,47 @@ import '../widgets/cattle_3d_stage.dart';
 import '../widgets/cow_scan_slider.dart';
 import '../widgets/hig_widgets.dart';
 
-/// KiloMoo 3D Spatial Showcase Homepage (`design kar` 3D architecture).
-/// Features a choreographed hero wave, real 1,691-point Apple Depth Pro 3D cattle
-/// orbit viewer + Before/After split toggle, interactive 4-plane isometric 3D
-/// pipeline stack, fine-pointer 3D tilt bento cards, smooth animated unit counter,
-/// and seamless `Back to Dashboard` navigation for signed-in users.
+/// Unified Single-Page 3D Spatial Website (`design kar` architecture).
+/// Combines the interactive 4,290-triangle 3D Depth Pro cattle mesh & connected
+/// 9-landmark rig, merged "Why KiloMoo" farm motivation & audience sections,
+/// 4-plate frosted Apple-glass 3D pipeline stack, interactive 3D bent-sticker
+/// calibration simulator, 3-method weighing comparison + live unit switcher,
+/// real 226 kg heavy-cow model proof, 3D zig-zag biometric scroll-depth ribbon,
+/// and a 3D Research Monograph Portal launching `/research`.
 ///
-/// Reversibility switch: set `enable3DStage = false` to drop back to the classic
-/// 2D slider + 3-step switcher while keeping all navigation and motion upgrades.
+/// Reversibility switch: set `enable3DStage = false` (or checkout git tag
+/// `v1-liked-3d-baseline`) to revert to the baseline layout anytime.
 class LandingScreen extends StatefulWidget {
   const LandingScreen({
     super.key,
     this.enable3DStage = true,
+    this.initialSection = 0,
   });
 
   final bool enable3DStage;
+  final int initialSection;
 
   @override
   State<LandingScreen> createState() => _LandingScreenState();
 }
 
 class _LandingScreenState extends State<LandingScreen> {
+  final ScrollController _scrollController = ScrollController();
+  late final List<GlobalKey> _sectionKeys = List.generate(
+    _sectionLabels.length,
+    (_) => GlobalKey(),
+  );
+
+  static const List<String> _sectionLabels = [
+    'Overview',
+    'Why KiloMoo',
+    '3D Pipeline',
+    'Calibration',
+    'Methods & Units',
+    'Field Proof',
+    'Research',
+  ];
+
   int _activeStep = 0;
   int? _openFaqIndex = 0;
   WeightUnit _previewUnit = WeightUnit.kg;
@@ -63,7 +83,6 @@ class _LandingScreenState extends State<LandingScreen> {
       title: 'Stick a flat 20 cm yellow circle on the animal’s flank',
       body:
           'Use a matte, rigid golden-yellow round sticker held flat against the middle of the animal’s side facing the camera. It sets real-world scale so camera distance never distorts the weight reading.',
-      tip: 'Tip: Avoid glossy tape or curled edges in harsh sunlight.',
       icon: CupertinoIcons.smallcircle_circle,
     ),
     (
@@ -71,7 +90,6 @@ class _LandingScreenState extends State<LandingScreen> {
       title: 'Take one straight side photo 3–5 meters away',
       body:
           'Stand level with the animal’s mid-body in open shade against a clean contrasting wall. Make sure the full back, chest, belly, and legs fit inside the frame with no other cattle behind.',
-      tip: 'Tip: One clean side shot beats ten rushed angled photos.',
       icon: CupertinoIcons.camera_viewfinder,
     ),
     (
@@ -79,12 +97,48 @@ class _LandingScreenState extends State<LandingScreen> {
       title: 'Verify the sticker ring — results finish in the background',
       body:
           'KiloMoo detects the yellow circle in under a second so you can tap Confirm (or nudge the translucent 1:1 circle by hand for curved flanks). Heavy 3D weight estimates keep running even if you lock your phone.',
-      tip: 'Tip: Upload 10+ photos at once and confirm each in a tap.',
       icon: CupertinoIcons.checkmark_seal_fill,
     ),
   ];
 
-  Widget _wrapTilt(Widget child, {double radius = 20, double maxDeg = 3.8}) {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialSection > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToSection(widget.initialSection);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToSection(int index) {
+    if (index < 0 || index >= _sectionKeys.length) return;
+    if (index == 0 && _scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 380),
+        curve: HigMotion.easeOut,
+      );
+      return;
+    }
+    final ctx = _sectionKeys[index].currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 420),
+        curve: HigMotion.easeOut,
+        alignment: 0.08,
+      );
+    }
+  }
+
+  Widget _wrapTilt(Widget child, {double radius = 18, double maxDeg = 3.2}) {
     if (!widget.enable3DStage) return child;
     return Tilt3DCard(
       borderRadius: radius,
@@ -99,31 +153,44 @@ class _LandingScreenState extends State<LandingScreen> {
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
     final isDesktop = viewportW >= 920;
-    final hPad = (viewportW * 0.04).clamp(16.0, 52.0);
+    final hPad = (viewportW * 0.04).clamp(16.0, 56.0);
     final authed = state.isAuthenticated;
 
     return Scaffold(
       body: AuroraBackground(
+        scrollController: _scrollController,
         child: Stack(
+          fit: StackFit.expand,
           children: [
-            ListView(
+            // 1. 3D Zig-Zag Biometric Measuring-Tape Scroll Ribbon (behind content, above cloud hues)
+            if (widget.enable3DStage)
+              CattleScrollDepthOverlay(
+                scrollController: _scrollController,
+                sectionTitles: _sectionLabels,
+                onJumpToSection: _scrollToSection,
+              ),
+
+            // 2. Main Single-Page 8-Section Narrative Scroll
+            SingleChildScrollView(
+              controller: _scrollController,
               padding: EdgeInsets.fromLTRB(
                 hPad,
-                isDesktop ? 88 : 80,
-                hPad,
-                64,
+                isDesktop ? 92 : 82,
+                viewportW >= 1240 ? hPad + 36 : hPad,
+                68,
               ),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1360),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // =================================================
-                        // 1. CHOREOGRAPHED SPATIAL HERO
-                        // =================================================
-                        Column(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1320),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // =====================================================
+                      // SECTION 1 — HERO & SCULPTURAL 3D TRIANGULATED MESH
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[0],
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             ChoreographedEntrance(
@@ -132,16 +199,16 @@ class _LandingScreenState extends State<LandingScreen> {
                               offsetY: 12,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
-                                  maxWidth: 940,
+                                  maxWidth: 920,
                                 ),
                                 child: Text(
                                   'Weigh Your Cattle From a Single Photo.',
                                   textAlign: TextAlign.center,
                                   style: HigTypography.display(
                                     color: c.label,
-                                    fontSize: isDesktop ? 48 : 34,
+                                    fontSize: isDesktop ? 48 : 33,
                                     letterSpacing: isDesktop ? -1.6 : -1.0,
-                                    height: 1.08,
+                                    height: 1.07,
                                   ),
                                 ),
                               ),
@@ -155,10 +222,10 @@ class _LandingScreenState extends State<LandingScreen> {
                                 children: [
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      maxWidth: 610,
+                                      maxWidth: 620,
                                     ),
                                     child: Text(
-                                      'Place a flat 20 cm yellow sticker on the cow’s side, snap a photo in shade, and read live 3D-calibrated weight in kg, lb, or Maunds.',
+                                      'Stick a flat 20 cm yellow circle on the animal’s flank, take one side photo in shade, and get 3D-calibrated weight in kg, lb, or Maunds.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: c.secondaryLabel,
@@ -193,51 +260,61 @@ class _LandingScreenState extends State<LandingScreen> {
                                               ),
                                       ),
                                       HigButton(
-                                        label: 'Learn More',
+                                        label: 'Why Contactless Weighing?',
                                         secondary: true,
                                         expand: false,
                                         height: 46,
-                                        onPressed: state.openPublicAbout,
+                                        onPressed: () => _scrollToSection(1),
                                       ),
                                     ],
                                   ),
                                 ],
                               ),
                             ),
+                            const SizedBox(height: 22),
+                            ChoreographedEntrance(
+                              delayMs: 115,
+                              durationMs: 440,
+                              offsetY: 14,
+                              initialScale: 0.975,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: isDesktop ? 740 : 960,
+                                ),
+                                child: widget.enable3DStage
+                                    ? const Cattle3DHeroStage()
+                                    : _buildClassic2DSliderCard(
+                                        c,
+                                        isDesktop: isDesktop,
+                                      ),
+                              ),
+                            ),
                           ],
                         ),
+                      ),
 
-                        const SizedBox(height: 24),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        // =================================================
-                        // 2. INTERACTIVE 3D CATTLE DEPTH STAGE (OR 2D SLIDER)
-                        // =================================================
-                        ChoreographedEntrance(
-                          delayMs: 115,
-                          durationMs: 440,
-                          offsetY: 14,
-                          initialScale: 0.975,
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: isDesktop ? 760 : 960,
-                              ),
-                              child: widget.enable3DStage
-                                  ? const Cattle3DHeroStage()
-                                  : _buildClassic2DSliderCard(
-                                      c,
-                                      isDesktop: isDesktop,
-                                    ),
-                            ),
-                          ),
+                      // =====================================================
+                      // SECTION 2 — WHY WEIGHING CATTLE IS HARD + WHO IT HELPS
+                      // (Merged from About page into cohesive 3D depth cards)
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[1],
+                        child: _buildWhyAndAudienceSection(
+                          c,
+                          isDesktop: isDesktop,
                         ),
+                      ),
 
-                        SizedBox(height: isDesktop ? 78 : 50),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        // =================================================
-                        // 3. 3D ISOMETRIC EXPLODED PIPELINE STACK
-                        // =================================================
-                        Center(
+                      // =====================================================
+                      // SECTION 3 — FROSTED 3D GLASS VISION PIPELINE STACK
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[2],
+                        child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1180),
                             child: widget.enable3DStage
@@ -248,184 +325,87 @@ class _LandingScreenState extends State<LandingScreen> {
                                   ),
                           ),
                         ),
+                      ),
 
-                        SizedBox(height: isDesktop ? 78 : 50),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        // =================================================
-                        // 4. 3D TILT LIVE UNIT CONVERTER + 2x2 FEATURE GRID
-                        // =================================================
-                        LayoutBuilder(
-                          builder: (ctx, cns) {
-                            final wide = cns.maxWidth >= 880;
-                            final converter = _wrapTilt(
-                              _buildLiveUnitCard(c),
-                              radius: 22,
-                              maxDeg: 3.6,
-                            );
-                            final grid = _buildFeatureGrid(
-                              c,
-                              twoCol: wide,
-                            );
-
-                            if (!wide) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  converter,
-                                  const SizedBox(height: 20),
-                                  grid,
-                                ],
-                              );
-                            }
-
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 5, child: converter),
-                                const SizedBox(width: 24),
-                                Expanded(flex: 7, child: grid),
-                              ],
-                            );
-                          },
+                      // =====================================================
+                      // SECTION 4 — ORIGINAL CALIBRATION INNOVATIONS + 3D DEMO
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[3],
+                        child: _buildCalibrationInnovationsSection(
+                          c,
+                          isDesktop: isDesktop,
                         ),
+                      ),
 
-                        SizedBox(height: isDesktop ? 78 : 50),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        // =================================================
-                        // 5. REAL ANNOTATED HEAVY COW (226 KG) 3D SHOWCASE
-                        // =================================================
-                        _wrapTilt(
-                          _buildAnatomicalShowcase(
-                            c,
-                            state,
-                            isDesktop: isDesktop,
-                          ),
-                          radius: 22,
-                          maxDeg: 2.4,
+                      // =====================================================
+                      // SECTION 5 — THREE WAYS TO WEIGH + LIVE UNIT SWITCHER
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[4],
+                        child: _buildMethodsAndUnitsSection(
+                          c,
+                          isDesktop: isDesktop,
                         ),
+                      ),
 
-                        SizedBox(height: isDesktop ? 78 : 50),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        // =================================================
-                        // 6. QUICK YARD PHOTO HABITS (3D TILT CARDS)
-                        // =================================================
-                        _buildPhotoTipsStrip(c, isDesktop: isDesktop),
-
-                        SizedBox(height: isDesktop ? 78 : 50),
-
-                        // =================================================
-                        // 7. SMOOTH ANIMATED FAQ ACCORDION
-                        // =================================================
-                        _buildFaqSection(c, isDesktop: isDesktop),
-
-                        SizedBox(height: isDesktop ? 64 : 42),
-
-                        // =================================================
-                        // 8. CENTERED CALL-TO-ACTION BANNER
-                        // =================================================
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1180),
-                            child: _wrapTilt(
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: isDesktop ? 36 : 22,
-                                  vertical: isDesktop ? 32 : 24,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.card,
-                                  borderRadius: BorderRadius.circular(22),
-                                  boxShadow: c.cardShadow,
-                                ),
-                                child: Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 24,
-                                  runSpacing: 16,
-                                  children: [
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 520,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            authed
-                                                ? 'Your herd workspace is ready'
-                                                : 'Ready to try KiloMoo?',
-                                            style: TextStyle(
-                                              color: c.label,
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.5,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 5),
-                                          Text(
-                                            authed
-                                                ? 'Jump straight back into your weighing queue, cattle profiles, and growth charts.'
-                                                : 'Test 50 built-in cattle photos or upload directly from your phone.',
-                                            style: TextStyle(
-                                              color: c.secondaryLabel,
-                                              fontSize: 15,
-                                              height: 1.48,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Wrap(
-                                      spacing: 10,
-                                      runSpacing: 8,
-                                      children: [
-                                        HigButton(
-                                          label: 'About KiloMoo',
-                                          secondary: true,
-                                          expand: false,
-                                          onPressed: state.openPublicAbout,
-                                        ),
-                                        HigButton(
-                                          label: authed
-                                              ? 'Back to Dashboard'
-                                              : 'Start Weighing Now',
-                                          icon: authed
-                                              ? CupertinoIcons
-                                                    .square_grid_2x2_fill
-                                              : null,
-                                          trailingIcon: authed
-                                              ? null
-                                              : CupertinoIcons.arrow_right,
-                                          expand: false,
-                                          onPressed: authed
-                                              ? state.openDashboard
-                                              : () => state.openAuth(
-                                                  register: false,
-                                                ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                      // =====================================================
+                      // SECTION 6 — REAL 226 KG COW GEOMETRY + YARD HABITS + FAQ
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[5],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _wrapTilt(
+                              _buildAnatomicalShowcase(
+                                c,
+                                state,
+                                isDesktop: isDesktop,
                               ),
-                              radius: 22,
+                              radius: 18,
                               maxDeg: 2.2,
                             ),
-                          ),
+                            SizedBox(height: isDesktop ? 68 : 46),
+                            _buildPhotoTipsStrip(c, isDesktop: isDesktop),
+                            SizedBox(height: isDesktop ? 68 : 46),
+                            _buildFaqSection(c, isDesktop: isDesktop),
+                          ],
                         ),
+                      ),
 
-                        const SizedBox(height: 38),
+                      SizedBox(height: isDesktop ? 84 : 54),
 
-                        _buildFooter(context, c, state),
-                      ],
-                    ),
+                      // =====================================================
+                      // SECTION 7 — 3D TECHNICAL RESEARCH PORTAL + AUTHOR & CTA
+                      // =====================================================
+                      KeyedSubtree(
+                        key: _sectionKeys[6],
+                        child: _buildResearchPortalAndCta(
+                          context,
+                          c,
+                          state,
+                          isDesktop: isDesktop,
+                          authed: authed,
+                        ),
+                      ),
+
+                      const SizedBox(height: 36),
+
+                      _buildFooter(context, c, state),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
 
-            // FLOATING GLASS PILL NAVBAR
+            // 3. FLOATING APPLE-GLASS TOP PILL NAVBAR
             Positioned(
               top: 0,
               left: 0,
@@ -443,8 +423,10 @@ class _LandingScreenState extends State<LandingScreen> {
                       child: PublicTopBar(
                         activeTab: 'overview',
                         floatingPill: true,
-                        onOverview: () {},
-                        onAbout: state.openPublicAbout,
+                        onOverview: () => _scrollToSection(0),
+                        onAbout: () => _scrollToSection(1),
+                        onPipeline: () => _scrollToSection(2),
+                        onResearch: state.openResearchMonograph,
                         onSignIn: () => state.openAuth(register: false),
                         onGetStarted: () => state.openAuth(register: true),
                       ),
@@ -459,145 +441,378 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildClassic2DSliderCard(HigColors c, {required bool isDesktop}) {
-    return Container(
-      padding: EdgeInsets.all(isDesktop ? 12 : 10),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(isDesktop ? 24 : 18),
-        boxShadow: c.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const CowScanSlider(),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 8,
-              children: [
-                Text(
-                  'Drag the handle across the bull to compare original photo and body + sticker lock.',
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _inlineMetric(c, '4,548', 'photos'),
-                    _dotSep(c),
-                    _inlineMetric(c, '98%', 'lock rate'),
-                    _dotSep(c),
-                    _inlineMetric(c, '5', 'units'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildClassic3StepSwitcher(HigColors c, {required bool isDesktop}) {
-    final step = _classicSteps[_activeStep];
+  Widget _buildWhyAndAudienceSection(
+    HigColors c, {
+    required bool isDesktop,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'How it works in three quick steps',
+          'Why Weighing Cattle Is Hard on Most Farms',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: c.label,
-            fontSize: isDesktop ? 30 : 24,
+            fontSize: isDesktop ? 31 : 24,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.7,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
         Center(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: c.surfaceWell,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < _classicSteps.length; i++)
-                    _StepTabPill(
-                      label: _classicSteps[i].tab,
-                      active: _activeStep == i,
-                      onTap: () => setState(() => _activeStep = i),
-                    ),
-                ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Text(
+              'Live weight drives fair market pricing, feed rations, and medicine dosing — yet steel scales stay out of reach for everyday pasture and market work.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.secondaryLabel,
+                fontSize: 15.2,
+                height: 1.54,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 20),
-        Container(
-          padding: EdgeInsets.all(isDesktop ? 32 : 22),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: c.cardShadow,
-          ),
-          child: AnimatedSwitcher(
-            duration: HigMotion.panel,
-            switchInCurve: HigMotion.easeOut,
-            switchOutCurve: HigMotion.easeOut,
-            child: Row(
-              key: ValueKey(step.tab),
+        const SizedBox(height: 24),
+        LayoutBuilder(
+          builder: (ctx, cns) {
+            final wide = cns.maxWidth >= 880;
+
+            final problemsCard = _wrapTilt(
+              Container(
+                padding: EdgeInsets.all(isDesktop ? 26 : 20),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: c.cardShadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'What blocks regular weigh-ins',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _ProblemPoint(
+                      icon: CupertinoIcons.money_dollar_circle,
+                      tint: c.amber,
+                      title: 'Steel weighbridges cost thousands',
+                      detail:
+                          'Walk-on scales need flat concrete foundations and cannot travel to open pastures or seasonal cattle markets.',
+                    ),
+                    const SizedBox(height: 12),
+                    _ProblemPoint(
+                      icon: CupertinoIcons.heart_slash,
+                      tint: c.red,
+                      title: 'Metal chutes stress and bruise animals',
+                      detail:
+                          'Forcing heavy bulls or pregnant cows onto narrow steel ramps causes panic, slipping, weight shrink, and handler injury risk.',
+                    ),
+                    const SizedBox(height: 12),
+                    _ProblemPoint(
+                      icon: CupertinoIcons.stopwatch,
+                      tint: c.indigo,
+                      title: 'Chest tapes require physical restraint',
+                      detail:
+                          'Wrapping a cloth tape around a restless animal takes minutes per head and slows routine herd checkups.',
+                    ),
+                  ],
+                ),
+              ),
+              radius: 18,
+              maxDeg: 2.6,
+            );
+
+            final audienceCard = _wrapTilt(
+              Container(
+                padding: EdgeInsets.all(isDesktop ? 26 : 20),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: c.cardShadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Who KiloMoo is built for',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _AudienceRow(
+                      icon: CupertinoIcons.house_fill,
+                      tint: c.accent,
+                      title: 'Dairy & beef farms',
+                      detail:
+                          'Spot stalled growth early and track average daily gain by ear tag.',
+                    ),
+                    const SizedBox(height: 14),
+                    _AudienceRow(
+                      icon: CupertinoIcons.cart_fill,
+                      tint: c.cyan,
+                      title: 'Market buyers & traders',
+                      detail:
+                          'Check weight in kg, Maunds (40 kg), lb, or Quintals before agreeing a price.',
+                    ),
+                    const SizedBox(height: 14),
+                    _AudienceRow(
+                      icon: CupertinoIcons.bandage_fill,
+                      tint: c.amber,
+                      title: 'Vets & feed advisors',
+                      detail:
+                          'Dose dewormers and antibiotics accurately without restraining every animal.',
+                    ),
+                    const SizedBox(height: 14),
+                    _AudienceRow(
+                      icon: CupertinoIcons.book_fill,
+                      tint: c.indigo,
+                      title: 'Students & researchers',
+                      detail:
+                          'Inspect every DIP/ML stage, export herd CSVs, or attach your own free Modal GPU.',
+                    ),
+                  ],
+                ),
+              ),
+              radius: 18,
+              maxDeg: 2.6,
+            );
+
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  problemsCard,
+                  const SizedBox(height: 18),
+                  audienceCard,
+                ],
+              );
+            }
+
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 6, child: problemsCard),
+                  const SizedBox(width: 22),
+                  Expanded(flex: 5, child: audienceCard),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalibrationInnovationsSection(
+    HigColors c, {
+    required bool isDesktop,
+  }) {
+    final leftStory = _wrapTilt(
+      Container(
+        padding: EdgeInsets.all(isDesktop ? 26 : 20),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: c.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: c.accentSubtle,
-                    borderRadius: BorderRadius.circular(14),
+                Text(
+                  'What Makes KiloMoo’s Calibration Different',
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: isDesktop ? 24 : 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    height: 1.2,
                   ),
-                  child: Icon(step.icon, size: 22, color: c.accent),
                 ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        step.title,
-                        style: TextStyle(
-                          color: c.label,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        step.body,
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 15,
-                          height: 1.56,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 8),
+                Text(
+                  'Because 3D volume scales with the cube of pixel-to-centimeter ratio, tiny sticker errors ruin single-shot pipelines. KiloMoo adds two practical safeguards:',
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 14.8,
+                    height: 1.54,
                   ),
+                ),
+                const SizedBox(height: 18),
+                _ProblemPoint(
+                  icon: CupertinoIcons.checkmark_shield_fill,
+                  tint: c.accent,
+                  title: 'Two-stage sticker preview before 3D inference',
+                  detail:
+                      'Displays a zoomed circular lock in under a second so bad detections never silently corrupt a 3D weight run.',
+                ),
+                const SizedBox(height: 12),
+                _ProblemPoint(
+                  icon: CupertinoIcons.smallcircle_circle,
+                  tint: c.amber,
+                  title: 'Optional 1:1 true-circle hand calibration',
+                  detail:
+                      'If a sticker bends on a curved ribcage, align the translucent 1:1 circle so it touches at minimum two opposite points to recover the true un-foreshortened diameter.',
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+      radius: 18,
+      maxDeg: 2.5,
+    );
+
+    final rightSim = _wrapTilt(
+      const CurvedSticker3DDemo(),
+      radius: 18,
+      maxDeg: 2.5,
+    );
+
+    return LayoutBuilder(
+      builder: (ctx, cns) {
+        if (cns.maxWidth < 900) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              leftStory,
+              const SizedBox(height: 18),
+              rightSim,
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 6, child: leftStory),
+              const SizedBox(width: 22),
+              Expanded(flex: 6, child: rightSim),
+            ],
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMethodsAndUnitsSection(
+    HigColors c, {
+    required bool isDesktop,
+  }) {
+    final comparisonCard = _wrapTilt(
+      Container(
+        padding: EdgeInsets.all(isDesktop ? 26 : 20),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: c.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Three Ways to Weigh in One Tracker',
+              style: TextStyle(
+                color: c.label,
+                fontSize: isDesktop ? 24 : 20,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Combine contactless photo estimates, cloth chest-tape measurements, and physical scale checkups under a single ear-tag timeline.',
+              style: TextStyle(
+                color: c.secondaryLabel,
+                fontSize: 14.8,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 18),
+            _MethodCompareRow(
+              method: 'KiloMoo Photo Scale',
+              gear: 'Phone + 20 cm yellow sticker',
+              stress: 'Zero stress (3–5 m away)',
+              speed: '~10 sec / head',
+              highlight: true,
+              isDesktop: isDesktop,
+            ),
+            const SizedBox(height: 10),
+            _MethodCompareRow(
+              method: 'Schaeffer Chest Tape (built in)',
+              gear: 'Cloth measuring tape',
+              stress: 'Moderate (restraint needed)',
+              speed: '1–2 min / head',
+              highlight: false,
+              isDesktop: isDesktop,
+            ),
+            const SizedBox(height: 10),
+            _MethodCompareRow(
+              method: 'Steel Walk-On Weighbridge',
+              gear: 'Concrete + heavy steel chute',
+              stress: 'High (slip & bruising risk)',
+              speed: '3–5 min / head',
+              highlight: false,
+              isDesktop: isDesktop,
+            ),
+          ],
+        ),
+      ),
+      radius: 18,
+      maxDeg: 2.2,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        comparisonCard,
+        const SizedBox(height: 22),
+        LayoutBuilder(
+          builder: (ctx, cns) {
+            final wide = cns.maxWidth >= 880;
+            final converter = _wrapTilt(
+              _buildLiveUnitCard(c),
+              radius: 18,
+              maxDeg: 3.0,
+            );
+            final grid = _buildFeatureGrid(c, twoCol: wide);
+
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  converter,
+                  const SizedBox(height: 18),
+                  grid,
+                ],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 5, child: converter),
+                  const SizedBox(width: 22),
+                  Expanded(flex: 7, child: grid),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -605,11 +820,12 @@ class _LandingScreenState extends State<LandingScreen> {
 
   Widget _buildLiveUnitCard(HigColors c) {
     final converted = _previewUnit.fromKg(_sampleBullKg);
+    // Zero eyebrow above number (`craft-floor.md` compliant!)
     return Container(
-      padding: const EdgeInsets.all(26),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: c.cardShadow,
       ),
       child: Column(
@@ -620,29 +836,30 @@ class _LandingScreenState extends State<LandingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Try switching units',
+                'Read weight in local market units',
                 style: TextStyle(
-                  color: c.secondaryLabel,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  color: c.label,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.35,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: converted),
-                  duration: const Duration(milliseconds: 240),
+                  duration: const Duration(milliseconds: 220),
                   curve: HigMotion.easeOut,
                   builder: (context, val, _) {
                     return Text(
                       '${val.toStringAsFixed(_previewUnit.decimals)} ${_previewUnit.symbol}',
                       style: TextStyle(
-                        color: c.label,
-                        fontSize: 46,
+                        color: c.accent,
+                        fontSize: 44,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -1.6,
+                        letterSpacing: -1.5,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     );
@@ -651,46 +868,25 @@ class _LandingScreenState extends State<LandingScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Example bull reading converted live. Change units anytime in Settings and every chart updates.',
+                'Sample bull reading converted live. Switch units anytime in Settings and every herd chart updates automatically.',
                 style: TextStyle(
                   color: c.secondaryLabel,
-                  fontSize: 14.5,
+                  fontSize: 14.2,
                   height: 1.52,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: WeightUnit.values.map((u) {
-              final selected = u == _previewUnit;
-              return GestureDetector(
+              return AppleGlassCapsule(
+                label: u.symbol,
+                active: u == _previewUnit,
+                compact: true,
                 onTap: () => setState(() => _previewUnit = u),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: AnimatedContainer(
-                    duration: HigMotion.quick,
-                    curve: HigMotion.easeOut,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? c.accent : c.surfaceWell,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      u.symbol,
-                      style: TextStyle(
-                        color: selected ? Colors.white : c.label,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
               );
             }).toList(),
           ),
@@ -699,10 +895,7 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildFeatureGrid(
-    HigColors c, {
-    required bool twoCol,
-  }) {
+  Widget _buildFeatureGrid(HigColors c, {required bool twoCol}) {
     const features = [
       (
         icon: CupertinoIcons.layers_alt_fill,
@@ -712,21 +905,21 @@ class _LandingScreenState extends State<LandingScreen> {
       ),
       (
         icon: CupertinoIcons.graph_circle_fill,
-        title: 'Herd growth tracking',
+        title: 'Ear-tag growth charts',
         body:
-            'Log photo estimates, tape readings, and real scale weights under one ear tag with daily gain charts.',
+            'Track photo estimates, tape readings, and physical scale weights with average daily gain.',
       ),
       (
-        icon: CupertinoIcons.circle_grid_hex_fill,
-        title: 'Optional hand ring fix',
+        icon: CupertinoIcons.arrow_up_arrow_down_circle_fill,
+        title: 'Priority queue preemption',
         body:
-            'If a sticker bends on a curved side, align the translucent 1:1 circle touching two opposite points.',
+            'Reorder waiting cattle or jump an urgent animal to #1 Next during market rush hours.',
       ),
       (
         icon: CupertinoIcons.cloud_fill,
         title: 'Bring your own free GPU',
         body:
-            'Attach your own private Modal server with one command and pair web or Android via link.',
+            'Attach a private serverless Modal T4 GPU with one script and pair web or Android via link.',
       ),
     ];
 
@@ -734,7 +927,7 @@ class _LandingScreenState extends State<LandingScreen> {
       return Column(
         children: [
           for (var i = 0; i < features.length; i++) ...[
-            _wrapTilt(_miniFeatureTile(c, features[i]), radius: 20),
+            _wrapTilt(_miniFeatureTile(c, features[i]), radius: 18),
             if (i < features.length - 1) const SizedBox(height: 14),
           ],
         ],
@@ -747,11 +940,11 @@ class _LandingScreenState extends State<LandingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _wrapTilt(_miniFeatureTile(c, features[0]), radius: 20),
+                child: _wrapTilt(_miniFeatureTile(c, features[0]), radius: 18),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _wrapTilt(_miniFeatureTile(c, features[1]), radius: 20),
+                child: _wrapTilt(_miniFeatureTile(c, features[1]), radius: 18),
               ),
             ],
           ),
@@ -762,11 +955,11 @@ class _LandingScreenState extends State<LandingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _wrapTilt(_miniFeatureTile(c, features[2]), radius: 20),
+                child: _wrapTilt(_miniFeatureTile(c, features[2]), radius: 18),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _wrapTilt(_miniFeatureTile(c, features[3]), radius: 20),
+                child: _wrapTilt(_miniFeatureTile(c, features[3]), radius: 18),
               ),
             ],
           ),
@@ -780,33 +973,33 @@ class _LandingScreenState extends State<LandingScreen> {
     ({IconData icon, String title, String body}) f,
   ) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: c.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(f.icon, size: 22, color: c.accent),
-          const SizedBox(height: 12),
+          Icon(f.icon, size: 21, color: c.accent),
+          const SizedBox(height: 10),
           Text(
             f.title,
             style: TextStyle(
               color: c.label,
-              fontSize: 16.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.25,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             f.body,
             style: TextStyle(
               color: c.secondaryLabel,
-              fontSize: 14,
-              height: 1.5,
+              fontSize: 13.8,
+              height: 1.48,
             ),
           ),
         ],
@@ -820,7 +1013,7 @@ class _LandingScreenState extends State<LandingScreen> {
     required bool isDesktop,
   }) {
     final photo = ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child: Image.asset(
@@ -838,34 +1031,34 @@ class _LandingScreenState extends State<LandingScreen> {
           'Built on real body geometry — not guesswork',
           style: TextStyle(
             color: c.label,
-            fontSize: isDesktop ? 29 : 23,
+            fontSize: isDesktop ? 28 : 22,
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.65,
+            letterSpacing: -0.6,
             height: 1.18,
           ),
         ),
         const SizedBox(height: 12),
         Text(
-          'Every photo goes through body outline detection, reference-sticker scaling, and anatomical landmark tracking (withers, shoulder, pin bone, and girth planes). The same points power our built-in Schaeffer tape-measure guide.',
+          'Here is an unseen 226 kg dataset cow annotated directly by our trained YOLOv8s-seg contour mask, 0.992 circularity sticker detector, and 9-point YOLOv8s-pose anatomical tracker. Those exact landmarks also drive our built-in Schaeffer chest-tape calculator.',
           style: TextStyle(
             color: c.secondaryLabel,
-            fontSize: 15.2,
-            height: 1.58,
+            fontSize: 15,
+            height: 1.56,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Wrap(
-          spacing: 10,
+          spacing: 8,
           runSpacing: 8,
-          children: const [
-            MonoTag(text: 'A · Heart Girth'),
-            MonoTag(text: 'B · Shoulder → Pin'),
-            MonoTag(text: '0.992 Sticker Lock'),
+          children: [
+            _PlainFeatureChip(label: 'Heart girth loop', colors: c),
+            _PlainFeatureChip(label: 'Shoulder to pin length', colors: c),
+            _PlainFeatureChip(label: '99.2% sticker circularity', colors: c),
           ],
         ),
         const SizedBox(height: 20),
         HigButton(
-          label: 'Explore How the AI Works',
+          label: 'Inspect Pipeline Architecture',
           secondary: true,
           trailingIcon: CupertinoIcons.arrow_right,
           expand: false,
@@ -876,10 +1069,10 @@ class _LandingScreenState extends State<LandingScreen> {
     );
 
     return Container(
-      padding: EdgeInsets.all(isDesktop ? 28 : 18),
+      padding: EdgeInsets.all(isDesktop ? 26 : 18),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: c.cardShadow,
       ),
       child: isDesktop
@@ -887,7 +1080,7 @@ class _LandingScreenState extends State<LandingScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(flex: 6, child: photo),
-                const SizedBox(width: 34),
+                const SizedBox(width: 32),
                 Expanded(flex: 5, child: copy),
               ],
             )
@@ -945,7 +1138,7 @@ class _LandingScreenState extends State<LandingScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: c.secondaryLabel, fontSize: 15),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         LayoutBuilder(
           builder: (ctx, cns) {
             final cols =
@@ -956,7 +1149,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: c.card,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                       boxShadow: c.cardShadow,
                     ),
                     child: Column(
@@ -992,8 +1185,8 @@ class _LandingScreenState extends State<LandingScreen> {
                       ],
                     ),
                   ),
-                  radius: 18,
-                  maxDeg: 4.0,
+                  radius: 16,
+                  maxDeg: 3.4,
                 );
 
             if (cols == 4) {
@@ -1067,18 +1260,18 @@ class _LandingScreenState extends State<LandingScreen> {
                 letterSpacing: -0.6,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Container(
               decoration: BoxDecoration(
                 color: c.card,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: c.cardShadow,
               ),
               child: Column(
                 children: [
                   for (var i = 0; i < _faqs.length; i++) ...[
                     InkWell(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(18),
                       onTap: () => setState(
                         () => _openFaqIndex = _openFaqIndex == i ? null : i,
                       ),
@@ -1154,32 +1347,395 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _inlineMetric(HigColors c, String val, String label) {
-    return RichText(
-      text: TextSpan(
+  /// Dedicated 3D Spatial Portal Card launching the Separate Technical & Research Monograph (`/research`)
+  /// + Muhammad Talal Khan creator attribution & final CTA!
+  Widget _buildResearchPortalAndCta(
+    BuildContext context,
+    HigColors c,
+    AppState state, {
+    required bool isDesktop,
+    required bool authed,
+  }) {
+    final portalStackVisual = SizedBox(
+      height: 186,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          TextSpan(
-            text: '$val ',
-            style: TextStyle(
-              color: c.label,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          for (var depth = 2; depth >= 0; depth--)
+            Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0016)
+                ..rotateX(0.32)
+                ..rotateZ(-0.14 + depth * 0.035)
+                ..translateByDouble(
+                  depth * 10.0,
+                  (depth - 1) * -22.0,
+                  0.0,
+                  1.0,
+                ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    width: 268,
+                    height: 132,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(
+                        alpha: depth == 0 ? 0.17 : (0.09 - depth * 0.02),
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(
+                          alpha: depth == 0 ? 0.38 : 0.16,
+                        ),
+                      ),
+                    ),
+                    child: depth == 0
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.doc_chart_fill,
+                                    size: 15,
+                                    color: Color(0xFF93C5FD),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      '6-Stage DIP & 3D Vision',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.95,
+                                        ),
+                                        fontSize: 12.2,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                '102 descriptors · NMI + LASSO · 21.80 kg MAE',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  fontSize: 11.2,
+                                  height: 1.35,
+                                ),
+                              ),
+                              const Text(
+                                'kilomoo.vercel.app/research →',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Color(0xFF93C5FD),
+                                  fontSize: 11.2,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
             ),
-          ),
-          TextSpan(
-            text: label,
-            style: TextStyle(color: c.secondaryLabel, fontSize: 13),
-          ),
         ],
       ),
     );
+
+    final researchCard = _wrapTilt(
+      GestureDetector(
+        onTap: state.openResearchMonograph,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Container(
+            padding: EdgeInsets.all(isDesktop ? 30 : 22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0B1324),
+                  Color(0xFF14223D),
+                  Color(0xFF0F1B33),
+                ],
+              ),
+              boxShadow: c.cardShadow,
+            ),
+            child: isDesktop
+                ? Row(
+                    children: [
+                      Expanded(
+                        flex: 7,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Technical & Research Monograph',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 25,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.55,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Created by Muhammad Talal Khan. Dive into the separate interactive engineering monograph covering CIE LAB coat subtraction, YOLOv8 segmentation & 9-keypoint pose, Apple Depth Pro point-cloud Otsu cleaning, 102 shape descriptors, and ablation benchmarks.',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.78),
+                                fontSize: 14.8,
+                                height: 1.56,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                AppleGlassCapsule(
+                                  label: 'Enter 3D Research Monograph →',
+                                  icon: CupertinoIcons.book_fill,
+                                  active: true,
+                                  darkSurface: true,
+                                  onTap: state.openResearchMonograph,
+                                ),
+                                AppleGlassCapsule(
+                                  label: 'Credits & CC BY 4.0 Dataset',
+                                  icon: CupertinoIcons.doc_text,
+                                  darkSurface: true,
+                                  onTap: () => CreditsModal.show(context),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(flex: 5, child: portalStackVisual),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      portalStackVisual,
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Technical & Research Monograph',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.45,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Created by Muhammad Talal Khan. Open the separate technical monograph for the full 6-stage DIP/ML mathematics, 102 descriptors, and ablation results.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.78),
+                          fontSize: 14.2,
+                          height: 1.52,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          AppleGlassCapsule(
+                            label: 'Enter 3D Research Monograph →',
+                            icon: CupertinoIcons.book_fill,
+                            active: true,
+                            darkSurface: true,
+                            onTap: state.openResearchMonograph,
+                          ),
+                          AppleGlassCapsule(
+                            label: 'Credits & License',
+                            icon: CupertinoIcons.doc_text,
+                            darkSurface: true,
+                            onTap: () => CreditsModal.show(context),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+      radius: 20,
+      maxDeg: 2.2,
+    );
+
+    final actionCard = _wrapTilt(
+      Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 34 : 22,
+          vertical: isDesktop ? 28 : 22,
+        ),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: c.cardShadow,
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 24,
+          runSpacing: 16,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    authed
+                        ? 'Your herd workspace is ready'
+                        : 'Ready to weigh your cattle?',
+                    style: TextStyle(
+                      color: c.label,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    authed
+                        ? 'Return straight to your active weighing queue, cattle ear-tag profiles, and growth timelines.'
+                        : 'Try 50 built-in cattle photos immediately or upload from your phone or computer.',
+                    style: TextStyle(
+                      color: c.secondaryLabel,
+                      fontSize: 14.8,
+                      height: 1.48,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            HigButton(
+              label: authed ? 'Back to Dashboard' : 'Start Weighing Now',
+              icon: authed ? CupertinoIcons.square_grid_2x2_fill : null,
+              trailingIcon: authed ? null : CupertinoIcons.arrow_right,
+              expand: false,
+              height: 46,
+              onPressed: authed
+                  ? state.openDashboard
+                  : () => state.openAuth(register: false),
+            ),
+          ],
+        ),
+      ),
+      radius: 18,
+      maxDeg: 2.0,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        researchCard,
+        const SizedBox(height: 22),
+        actionCard,
+      ],
+    );
   }
 
-  Widget _dotSep(HigColors c) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    child: Text('·', style: TextStyle(color: c.tertiaryLabel)),
-  );
+  Widget _buildClassic2DSliderCard(HigColors c, {required bool isDesktop}) {
+    return Container(
+      padding: EdgeInsets.all(isDesktop ? 12 : 10),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: c.cardShadow,
+      ),
+      child: const CowScanSlider(),
+    );
+  }
+
+  Widget _buildClassic3StepSwitcher(HigColors c, {required bool isDesktop}) {
+    final step = _classicSteps[_activeStep];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'How it works in three quick steps',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: c.label,
+            fontSize: isDesktop ? 30 : 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (var i = 0; i < _classicSteps.length; i++)
+                AppleGlassCapsule(
+                  label: _classicSteps[i].tab,
+                  active: _activeStep == i,
+                  onTap: () => setState(() => _activeStep = i),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          padding: EdgeInsets.all(isDesktop ? 28 : 20),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: c.cardShadow,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(step.icon, size: 24, color: c.accent),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      step.title,
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      step.body,
+                      style: TextStyle(
+                        color: c.secondaryLabel,
+                        fontSize: 14.8,
+                        height: 1.54,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildFooter(BuildContext context, HigColors c, AppState state) {
     return Padding(
@@ -1211,9 +1767,9 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                 ),
               TextButton(
-                onPressed: state.openPublicAbout,
+                onPressed: () => _scrollToSection(1),
                 child: Text(
-                  'About KiloMoo',
+                  'Why KiloMoo',
                   style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
                 ),
               ),
@@ -1244,50 +1800,244 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 }
 
-class _StepTabPill extends StatelessWidget {
-  const _StepTabPill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
+class _PlainFeatureChip extends StatelessWidget {
+  const _PlainFeatureChip({required this.label, required this.colors});
   final String label;
-  final bool active;
-  final VoidCallback onTap;
+  final HigColors colors;
 
   @override
   Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: AnimatedContainer(
-          duration: HigMotion.quick,
-          curve: HigMotion.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? c.cardSolid : Colors.transparent,
-            borderRadius: BorderRadius.circular(99),
-            boxShadow: active ? c.cardShadow : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active ? c.label : c.secondaryLabel,
-              fontSize: 13.8,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+      decoration: BoxDecoration(
+        color: colors.surfaceWell,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: colors.label,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 }
 
-/// Shared Top Bar for Public Overview & Public About screens.
-/// Supports both floating centered glass pill (Home) and full-width bar (About),
-/// and shows `Back to Dashboard` automatically when a user is signed in.
+class _ProblemPoint extends StatelessWidget {
+  const _ProblemPoint({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.surfaceWell,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: tint),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: c.label,
+                    fontSize: 14.8,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 13.6,
+                    height: 1.48,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudienceRow extends StatelessWidget {
+  const _AudienceRow({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 17, color: tint),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 14.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                detail,
+                style: TextStyle(
+                  color: c.secondaryLabel,
+                  fontSize: 13.4,
+                  height: 1.44,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MethodCompareRow extends StatelessWidget {
+  const _MethodCompareRow({
+    required this.method,
+    required this.gear,
+    required this.stress,
+    required this.speed,
+    required this.highlight,
+    required this.isDesktop,
+  });
+
+  final String method;
+  final String gear;
+  final String stress;
+  final String speed;
+  final bool highlight;
+  final bool isDesktop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: highlight ? c.accentSubtle : c.surfaceWell,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: isDesktop
+          ? Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    method,
+                    style: TextStyle(
+                      color: highlight ? c.accent : c.label,
+                      fontSize: 14.8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    gear,
+                    style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    stress,
+                    style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    speed,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: highlight ? c.accent : c.label,
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  method,
+                  style: TextStyle(
+                    color: highlight ? c.accent : c.label,
+                    fontSize: 14.8,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$gear  ·  $speed',
+                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.4),
+                ),
+                Text(
+                  'Animal stress: $stress',
+                  style: TextStyle(color: c.tertiaryLabel, fontSize: 12.8),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Restrained Frosted Apple-Glass Public Navbar.
+/// Supports in-page single-page anchor jumps (`Overview`, `Why KiloMoo`, `Pipeline`)
+/// plus `Research` (3D Depth-Portal transition to `/research`) and `Back to Dashboard`
+/// when signed in.
 class PublicTopBar extends StatelessWidget {
   const PublicTopBar({
     super.key,
@@ -1296,6 +2046,8 @@ class PublicTopBar extends StatelessWidget {
     required this.onAbout,
     required this.onSignIn,
     required this.onGetStarted,
+    this.onPipeline,
+    this.onResearch,
     this.floatingPill = false,
   });
 
@@ -1304,6 +2056,8 @@ class PublicTopBar extends StatelessWidget {
   final VoidCallback onAbout;
   final VoidCallback onSignIn;
   final VoidCallback onGetStarted;
+  final VoidCallback? onPipeline;
+  final VoidCallback? onResearch;
   final bool floatingPill;
 
   @override
@@ -1312,7 +2066,8 @@ class PublicTopBar extends StatelessWidget {
     final state = context.watch<AppState>();
     final authed = state.isAuthenticated;
     final viewportW = MediaQuery.sizeOf(context).width;
-    final compact = viewportW < 680;
+    final compact = viewportW < 760;
+    final veryNarrow = viewportW < 410;
     final horizontalPad = (viewportW * 0.045).clamp(18.0, 56.0);
 
     final inner = Row(
@@ -1323,67 +2078,90 @@ class PublicTopBar extends StatelessWidget {
             cursor: SystemMouseCursors.click,
             child: AppLogo(
               size: compact ? 28 : 34,
-              showWordmark: !compact || viewportW >= 360,
+              showWordmark: !veryNarrow || viewportW >= 355,
             ),
           ),
         ),
-        const Spacer(),
-        _NavTabLink(
-          label: 'Home',
-          active: activeTab == 'overview',
-          onTap: onOverview,
-        ),
-        SizedBox(width: compact ? 2 : 4),
-        _NavTabLink(
-          label: 'About',
-          active: activeTab == 'about',
-          onTap: onAbout,
-        ),
-        if (!compact) ...[
-          const SizedBox(width: 4),
-          _NavTabLink(
-            label: 'Credits',
-            active: false,
-            onTap: () => CreditsModal.show(context),
-          ),
-          const SizedBox(width: 8),
-          Container(width: 1, height: 18, color: c.separator),
-          const SizedBox(width: 6),
-          if (!authed)
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-              ),
-              onPressed: onSignIn,
-              child: Text(
-                'Sign In',
-                style: TextStyle(
-                  color: c.label,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!veryNarrow)
+                    _NavTabLink(
+                      label: 'Overview',
+                      active: activeTab == 'overview',
+                      onTap: onOverview,
+                    ),
+                  _NavTabLink(
+                    label: compact ? 'Why' : 'Why KiloMoo',
+                    active: activeTab == 'about',
+                    onTap: onAbout,
+                  ),
+                  if (!compact && onPipeline != null)
+                    _NavTabLink(
+                      label: '3D Pipeline',
+                      active: false,
+                      onTap: onPipeline!,
+                    ),
+                  _NavTabLink(
+                    label: 'Research',
+                    active: activeTab == 'research',
+                    onTap: onResearch ?? state.openResearchMonograph,
+                  ),
+                  if (!compact) ...[
+                    _NavTabLink(
+                      label: 'Credits',
+                      active: false,
+                      onTap: () => CreditsModal.show(context),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(width: 1, height: 18, color: c.separator),
+                    const SizedBox(width: 6),
+                    if (!authed)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                        onPressed: onSignIn,
+                        child: Text(
+                          'Sign In',
+                          style: TextStyle(
+                            color: c.label,
+                            fontSize: 14.2,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                  SizedBox(width: compact ? 4 : 8),
+                  if (authed)
+                    HigButton(
+                      label: compact ? 'Dashboard' : 'Back to Dashboard',
+                      icon: CupertinoIcons.square_grid_2x2_fill,
+                      expand: false,
+                      height: compact ? 34 : 38,
+                      onPressed: state.openDashboard,
+                    )
+                  else
+                    HigButton(
+                      label: compact ? 'Sign In' : 'Get Started',
+                      expand: false,
+                      height: compact ? 34 : 38,
+                      onPressed: compact ? onSignIn : onGetStarted,
+                    ),
+                ],
               ),
             ),
-        ],
-        SizedBox(width: compact ? 4 : 8),
-        if (authed)
-          HigButton(
-            label: compact ? 'Dashboard' : 'Back to Dashboard',
-            icon: CupertinoIcons.square_grid_2x2_fill,
-            expand: false,
-            height: compact ? 34 : 38,
-            onPressed: state.openDashboard,
-          )
-        else
-          HigButton(
-            label: compact ? 'Sign In' : 'Get Started',
-            expand: false,
-            height: compact ? 34 : 38,
-            onPressed: compact ? onSignIn : onGetStarted,
           ),
+        ),
       ],
     );
 
@@ -1392,16 +2170,22 @@ class PublicTopBar extends StatelessWidget {
       return ClipRRect(
         borderRadius: pillRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 10 : 18,
               vertical: compact ? 7 : 8,
             ),
             decoration: BoxDecoration(
-              color: c.cardSolid.withValues(alpha: 0.90),
+              color: c.isDark
+                  ? const Color(0xFF141923).withValues(alpha: 0.76)
+                  : Colors.white.withValues(alpha: 0.74),
               borderRadius: pillRadius,
-              border: Border.all(color: c.separator.withValues(alpha: 0.9)),
+              border: Border.all(
+                color: c.isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.white.withValues(alpha: 0.92),
+              ),
               boxShadow: c.cardShadow,
             ),
             child: inner,
@@ -1412,10 +2196,12 @@ class PublicTopBar extends StatelessWidget {
 
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           decoration: BoxDecoration(
-            color: c.cardSolid.withValues(alpha: 0.90),
+            color: c.isDark
+                ? const Color(0xFF141923).withValues(alpha: 0.78)
+                : Colors.white.withValues(alpha: 0.78),
             border: Border(bottom: BorderSide(color: c.separator)),
           ),
           child: SafeArea(
@@ -1453,10 +2239,11 @@ class _NavTabLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final narrow = MediaQuery.sizeOf(context).width < 760;
     return TextButton(
       style: TextButton.styleFrom(
         padding: EdgeInsets.symmetric(
-          horizontal: MediaQuery.sizeOf(context).width < 680 ? 7 : 10,
+          horizontal: narrow ? 6.5 : 10,
           vertical: 6,
         ),
         minimumSize: Size.zero,
@@ -1469,7 +2256,7 @@ class _NavTabLink extends StatelessWidget {
             label,
             style: TextStyle(
               color: active ? c.label : c.secondaryLabel,
-              fontSize: 14.5,
+              fontSize: narrow ? 13.4 : 14.2,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),

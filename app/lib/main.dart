@@ -50,9 +50,37 @@ class CattleWeightApp extends StatelessWidget {
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
-              duration: HigMotion.panel,
+              duration: const Duration(milliseconds: 380),
+              reverseDuration: const Duration(milliseconds: 320),
               switchInCurve: HigMotion.easeOut,
               switchOutCurve: HigMotion.easeOut,
+              transitionBuilder: (child, animation) {
+                if (MediaQuery.of(context).disableAnimations) {
+                  return FadeTransition(opacity: animation, child: child);
+                }
+                return AnimatedBuilder(
+                  animation: animation,
+                  child: child,
+                  builder: (context, pageChild) {
+                    final v = animation.value.clamp(0.0, 1.0);
+                    final inv = 1.0 - v;
+                    final s = 0.955 + 0.045 * v;
+                    final matrix = Matrix4.identity()
+                      ..setEntry(3, 2, 0.0011)
+                      ..translateByDouble(0.0, inv * 18.0, -inv * 85.0, 1.0)
+                      ..rotateX(-inv * 0.042)
+                      ..scaleByDouble(s, s, s, 1.0);
+                    return Opacity(
+                      opacity: v,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: matrix,
+                        child: pageChild,
+                      ),
+                    );
+                  },
+                );
+              },
               child: state.standaloneResearchView
                   ? const TechnicalMonographScreen(
                       key: ValueKey('standalone-research'),
@@ -64,9 +92,9 @@ class CattleWeightApp extends StatelessWidget {
                             PublicRoute.landing => const LandingScreen(
                               key: ValueKey('landing'),
                             ),
-                            PublicRoute.about => const AboutScreen(
-                              key: ValueKey('public-about'),
-                              isPublic: true,
+                            PublicRoute.about => const LandingScreen(
+                              key: ValueKey('landing-about'),
+                              initialSection: 1,
                             ),
                             PublicRoute.research =>
                               const TechnicalMonographScreen(

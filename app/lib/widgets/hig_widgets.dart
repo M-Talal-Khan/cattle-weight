@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show ImageFilter, PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -12,20 +12,22 @@ class _RepaintSignal extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-/// GPU-friendly Optical Depth & Topographic Calibration Backdrop.
-/// Replaces the old spiderweb lines with soft drifting atmospheric light pools,
-/// subtle elevation isoline arcs, and precision photogrammetric micro-reticles (`+`)
-/// that gently ripple in depth without ever cluttering typography.
-/// Repaints ONLY the CustomPaint layer via ChangeNotifier (zero widget-tree setState rebuilds).
+/// GPU-friendly Antigravity-style Volumetric Cloud-Hue Depth Backdrop.
+/// Renders multi-plane soft atmospheric cloud nebulae (sapphire, cerulean, and
+/// periwinkle mist) with true scroll-depth parallax and gentle mouse-light drift —
+/// zero `+` reticles, zero grid noise, zero spiderweb lines, and zero widget-tree
+/// `setState` rebuilds per frame.
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({
     super.key,
     required this.child,
     this.calmMode = false,
+    this.scrollController,
   });
 
   final Widget child;
   final bool calmMode;
+  final ScrollController? scrollController;
 
   @override
   State<AuroraBackground> createState() => _AuroraBackgroundState();
@@ -76,7 +78,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
         _smoothPointer = target;
         _hasPointer = true;
       } else {
-        final alpha = (dt * 9.0).clamp(0.0, 1.0);
+        final alpha = (dt * 6.5).clamp(0.0, 1.0);
         _smoothPointer = Offset.lerp(_smoothPointer, target, alpha)!;
       }
     } else {
@@ -92,9 +94,21 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     super.dispose();
   }
 
+  double _currentScrollOffset() {
+    final sc = widget.scrollController;
+    if (sc != null && sc.hasClients) {
+      return sc.offset;
+    }
+    return 0.0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final mergedRepaint = widget.scrollController != null
+        ? Listenable.merge([_repaint, widget.scrollController!])
+        : _repaint;
+
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerHover: (e) {
@@ -121,12 +135,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
                 ColoredBox(color: c.canvas),
                 RepaintBoundary(
                   child: CustomPaint(
-                    painter: _OpticalDepthFieldPainter(
+                    painter: _AtmosphericCloudHuePainter(
                       timeProvider: () => _time,
+                      scrollProvider: _currentScrollOffset,
                       pointerProvider: () => _hasPointer ? _smoothPointer : null,
                       colors: c,
                       calmMode: widget.calmMode,
-                      repaint: _repaint,
+                      repaint: mergedRepaint,
                     ),
                   ),
                 ),
@@ -140,9 +155,10 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   }
 }
 
-class _OpticalDepthFieldPainter extends CustomPainter {
-  _OpticalDepthFieldPainter({
+class _AtmosphericCloudHuePainter extends CustomPainter {
+  _AtmosphericCloudHuePainter({
     required this.timeProvider,
+    required this.scrollProvider,
     required this.pointerProvider,
     required this.colors,
     required this.calmMode,
@@ -150,143 +166,324 @@ class _OpticalDepthFieldPainter extends CustomPainter {
   }) : super(repaint: repaint);
 
   final double Function() timeProvider;
+  final double Function() scrollProvider;
   final Offset? Function() pointerProvider;
   final HigColors colors;
   final bool calmMode;
 
+  void _drawCloudPlume({
+    required Canvas canvas,
+    required Offset center,
+    required double rx,
+    required double ry,
+    required double angle,
+    required Color coreColor,
+    required Color midColor,
+    required double alpha,
+  }) {
+    if (alpha <= 0.002) return;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    canvas.scale(1.0, ry / math.max(1.0, rx));
+    final r = rx;
+    final rect = Rect.fromCircle(center: Offset.zero, radius: r);
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          coreColor.withValues(alpha: alpha),
+          midColor.withValues(alpha: alpha * 0.52),
+          midColor.withValues(alpha: alpha * 0.14),
+          midColor.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.38, 0.72, 1.0],
+      ).createShader(rect);
+    canvas.drawCircle(Offset.zero, r, paint);
+    canvas.restore();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
+    final w = size.width;
+    final h = size.height;
     final t = timeProvider();
-    final isMobile = size.width < 600;
+    final scroll = scrollProvider();
+    final isMobile = w < 600;
     final ptr = isMobile ? null : pointerProvider();
-    final intensity = calmMode ? 0.48 : 1.0;
+    final intensity = calmMode ? 0.42 : 1.0;
 
-    // 1. Soft drifting atmospheric optical light pools
-    final p1Center = Offset(
-      size.width * (0.24 + 0.14 * math.sin(t * 0.28)) +
-          (ptr != null ? (ptr.dx - size.width * 0.5) * 0.08 : 0.0),
-      size.height * (0.22 + 0.10 * math.cos(t * 0.23)) +
-          (ptr != null ? (ptr.dy - size.height * 0.5) * 0.08 : 0.0),
-    );
-    final p2Center = Offset(
-      size.width * (0.78 + 0.12 * math.cos(t * 0.24)),
-      size.height * (0.64 + 0.12 * math.sin(t * 0.31)),
-    );
-    final radius1 = math.max(size.width, size.height) * 0.52;
-    final radius2 = math.max(size.width, size.height) * 0.46;
+    final maxDim = math.max(w, h);
+    final pxShift = ptr != null ? (ptr.dx - w * 0.5) : 0.0;
+    final pyShift = ptr != null ? (ptr.dy - h * 0.5) : 0.0;
 
-    final alpha1 = (colors.isDark ? 0.095 : 0.058) * intensity;
-    final alpha2 = (colors.isDark ? 0.065 : 0.038) * intensity;
-
-    canvas.drawCircle(
-      p1Center,
-      radius1,
+    // Subtle vertical sky-horizon atmospheric wash across the full viewport
+    final washRect = Offset.zero & size;
+    canvas.drawRect(
+      washRect,
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            colors.accent.withValues(alpha: alpha1),
-            colors.accent.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: p1Center, radius: radius1)),
-    );
-    final secondaryTint = colors.isDark
-        ? const Color(0xFF38BDF8)
-        : const Color(0xFF0EA5E9);
-    canvas.drawCircle(
-      p2Center,
-      radius2,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            secondaryTint.withValues(alpha: alpha2),
-            secondaryTint.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: p2Center, radius: radius2)),
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors.isDark
+              ? [
+                  const Color(0xFF1A2540).withValues(alpha: 0.34 * intensity),
+                  Colors.transparent,
+                  const Color(0xFF172038).withValues(alpha: 0.24 * intensity),
+                ]
+              : [
+                  const Color(0xFFDCE8FF).withValues(alpha: 0.50 * intensity),
+                  Colors.transparent,
+                  const Color(0xFFE0ECFF).withValues(alpha: 0.36 * intensity),
+                ],
+          stops: const [0.0, 0.52, 1.0],
+        ).createShader(washRect),
     );
 
-    // 2. Gentle topographic depth-contour isoline arcs (marketing/full mode)
-    if (!calmMode) {
-      final contourPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0
-        ..color = colors.accent.withValues(
-          alpha: colors.isDark ? 0.075 : 0.052,
-        );
-      for (var k = 0; k < 3; k++) {
-        final phase = t * 0.35 + k * 1.4;
-        final yBase = size.height * (0.20 + k * 0.28);
-        final sway = math.sin(phase) * 28.0;
-        final path = Path()
-          ..moveTo(-20, yBase + sway)
-          ..cubicTo(
-            size.width * 0.32,
-            yBase - 54.0 - sway * 0.8,
-            size.width * 0.68,
-            yBase + 58.0 + sway * 0.9,
-            size.width + 20,
-            yBase - sway * 0.6,
-          );
-        canvas.drawPath(path, contourPaint);
-      }
+    // Parallax wrapping helper so cloud plumes glide infinitely through depth on long scrolls
+    double wrapParallaxY(double baseFrac, double speed) {
+      final span = h * 1.45;
+      final raw = h * baseFrac - (scroll * speed);
+      return ((raw % span) + span) % span - h * 0.22;
     }
 
-    // 3. Precision photogrammetric calibration micro-reticle lattice (`+`)
-    final step = isMobile ? 104.0 : 88.0;
-    final cols = (size.width / step).ceil() + 1;
-    final rows = (size.height / step).ceil() + 1;
-    final baseReticle = colors.isDark
-        ? const Color(0xFF94A3B8)
-        : const Color(0xFF64748B);
-    final crossPaint = Paint()
-      ..strokeWidth = 1.0
-      ..strokeCap = StrokeCap.round;
+    // Plane 1 (Deep Horizon Cloud — Royal Sapphire & Indigo Mist, slow parallax 0.06x)
+    final p1 = Offset(
+      w * (0.20 + 0.09 * math.sin(t * 0.19)) + pxShift * 0.035,
+      wrapParallaxY(0.18 + 0.06 * math.cos(t * 0.16), 0.06) + pyShift * 0.035,
+    );
+    _drawCloudPlume(
+      canvas: canvas,
+      center: p1,
+      rx: maxDim * 0.56,
+      ry: maxDim * 0.36,
+      angle: -0.22 + 0.06 * math.sin(t * 0.14),
+      coreColor: colors.isDark
+          ? const Color(0xFF2563EB)
+          : const Color(0xFF3B82F6),
+      midColor: const Color(0xFF6366F1),
+      alpha: (colors.isDark ? 0.165 : 0.115) * intensity,
+    );
 
-    final baseAlpha = (colors.isDark ? 0.13 : 0.105) * intensity;
+    // Plane 2 (Mid-Altitude Cloud — Antigravity Sky Cerulean, medium parallax 0.11x)
+    final p2 = Offset(
+      w * (0.80 + 0.08 * math.cos(t * 0.21)) - pxShift * 0.05,
+      wrapParallaxY(0.36 + 0.07 * math.sin(t * 0.18), 0.11) - pyShift * 0.04,
+    );
+    _drawCloudPlume(
+      canvas: canvas,
+      center: p2,
+      rx: maxDim * 0.50,
+      ry: maxDim * 0.33,
+      angle: 0.28 + 0.05 * math.cos(t * 0.17),
+      coreColor: colors.isDark
+          ? const Color(0xFF0EA5E9)
+          : const Color(0xFF38BDF8),
+      midColor: const Color(0xFF2563EB),
+      alpha: (colors.isDark ? 0.135 : 0.098) * intensity,
+    );
 
-    for (var r = 0; r < rows; r++) {
-      final baseY = r * step + step * 0.45;
-      if (baseY > size.height + 12) continue;
-      for (var cIdx = 0; cIdx < cols; cIdx++) {
-        final baseX = cIdx * step + step * 0.45;
-        if (baseX > size.width + 12) continue;
+    // Plane 3 (Foreground Depth Cloud — Periwinkle & Soft Violet-Blue, 0.16x parallax)
+    final p3 = Offset(
+      w * (0.46 + 0.11 * math.sin(t * 0.15 + 1.3)) + pxShift * 0.065,
+      wrapParallaxY(0.76 + 0.06 * math.cos(t * 0.20 + 0.8), 0.16) +
+          pyShift * 0.05,
+    );
+    _drawCloudPlume(
+      canvas: canvas,
+      center: p3,
+      rx: maxDim * 0.54,
+      ry: maxDim * 0.31,
+      angle: -0.14 + 0.05 * math.sin(t * 0.13),
+      coreColor: colors.isDark
+          ? const Color(0xFF4F46E5)
+          : const Color(0xFF60A5FA),
+      midColor: const Color(0xFF38BDF8),
+      alpha: (colors.isDark ? 0.120 : 0.088) * intensity,
+    );
 
-        final wave = math.sin(cIdx * 0.55 + r * 0.45 - t * 1.15);
-        var dx = wave * 2.4 * intensity;
-        var dy = math.cos(cIdx * 0.42 - r * 0.52 + t * 0.95) * 2.4 * intensity;
-        var boost = 0.0;
-
-        if (ptr != null) {
-          final px = baseX - ptr.dx;
-          final py = baseY - ptr.dy;
-          final distSq = px * px + py * py;
-          if (distSq < 210 * 210 && distSq > 1.0) {
-            final dist = math.sqrt(distSq);
-            boost = (1.0 - dist / 210.0);
-            final push = boost * boost * 10.0;
-            dx += (px / dist) * push;
-            dy += (py / dist) * push;
-          }
-        }
-
-        final cx = baseX + dx;
-        final cy = baseY + dy;
-        final arm = 2.4 + boost * 1.8;
-        final alpha = (baseAlpha + (wave * 0.025 * intensity) + boost * 0.28)
-            .clamp(0.02, 0.55);
-        crossPaint.color = Color.lerp(baseReticle, colors.accent, boost * 0.85)!
-            .withValues(alpha: alpha);
-
-        canvas.drawLine(Offset(cx - arm, cy), Offset(cx + arm, cy), crossPaint);
-        canvas.drawLine(Offset(cx, cy - arm), Offset(cx, cy + arm), crossPaint);
-      }
+    // Plane 4 (Subtle Mouse-Tracked Atmospheric Light Veil on Desktop)
+    if (ptr != null && !calmMode) {
+      _drawCloudPlume(
+        canvas: canvas,
+        center: ptr,
+        rx: maxDim * 0.26,
+        ry: maxDim * 0.22,
+        angle: 0.0,
+        coreColor: colors.isDark
+            ? const Color(0xFF38BDF8)
+            : const Color(0xFF2563EB),
+        midColor: const Color(0xFF6366F1),
+        alpha: colors.isDark ? 0.075 : 0.052,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _OpticalDepthFieldPainter oldDelegate) =>
+  bool shouldRepaint(covariant _AtmosphericCloudHuePainter oldDelegate) =>
       oldDelegate.colors.isDark != colors.isDark ||
       oldDelegate.calmMode != calmMode;
+}
+
+/// Restrained Apple Translucent Glass Capsule (`apple-design` §1 & §12).
+/// Used strictly on floating 3D stage HUD controls and floating chrome — replaces
+/// rainbow traffic-light AI pills with authentic smoked/frosted glass, a 1px
+/// specular light rim, and instant `scale(0.97)` pointer-down response.
+class AppleGlassCapsule extends StatefulWidget {
+  const AppleGlassCapsule({
+    super.key,
+    required this.label,
+    this.icon,
+    this.active = false,
+    this.darkSurface = false,
+    this.showStatusDot = false,
+    this.compact = false,
+    this.onTap,
+  });
+
+  final String label;
+  final IconData? icon;
+  final bool active;
+  final bool darkSurface;
+  final bool showStatusDot;
+  final bool compact;
+  final VoidCallback? onTap;
+
+  @override
+  State<AppleGlassCapsule> createState() => _AppleGlassCapsuleState();
+}
+
+class _AppleGlassCapsuleState extends State<AppleGlassCapsule> {
+  bool _pressed = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    final isDarkGlass = widget.darkSurface || c.isDark;
+    final interactive = widget.onTap != null;
+
+    final Color bg;
+    final Color borderCol;
+    final Color fg;
+    final Color iconCol;
+
+    if (isDarkGlass) {
+      bg = widget.active
+          ? Colors.white.withValues(alpha: _hovered ? 0.26 : 0.22)
+          : Colors.white.withValues(alpha: _hovered ? 0.14 : 0.09);
+      borderCol = widget.active
+          ? Colors.white.withValues(alpha: 0.42)
+          : Colors.white.withValues(alpha: 0.17);
+      fg = widget.active ? Colors.white : Colors.white.withValues(alpha: 0.84);
+      iconCol = widget.active
+          ? const Color(0xFF93C5FD)
+          : Colors.white.withValues(alpha: 0.72);
+    } else {
+      bg = widget.active
+          ? Colors.white.withValues(alpha: 0.94)
+          : Colors.white.withValues(alpha: _hovered ? 0.76 : 0.60);
+      borderCol = widget.active
+          ? c.accent.withValues(alpha: 0.30)
+          : Colors.white.withValues(alpha: 0.85);
+      fg = widget.active ? c.label : c.secondaryLabel;
+      iconCol = widget.active ? c.accent : c.secondaryLabel;
+    }
+
+    final pill = ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: HigMotion.easeOut,
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.compact ? 8.8 : 13.0,
+            vertical: widget.compact ? 5.5 : 7.5,
+          ),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: borderCol, width: 1.0),
+            boxShadow: widget.active && !isDarkGlass
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.07),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.showStatusDot) ...[
+                Container(
+                  width: 6.0,
+                  height: 6.0,
+                  decoration: BoxDecoration(
+                    color: widget.active
+                        ? (isDarkGlass
+                              ? const Color(0xFF93C5FD)
+                              : c.accent)
+                        : (isDarkGlass
+                              ? Colors.white.withValues(alpha: 0.36)
+                              : c.tertiaryLabel.withValues(alpha: 0.5)),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6.5),
+              ] else if (widget.icon != null) ...[
+                Icon(
+                  widget.icon,
+                  size: widget.compact ? 13.0 : 14.0,
+                  color: iconCol,
+                ),
+                const SizedBox(width: 6.0),
+              ],
+              Text(
+                widget.label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: widget.compact ? 12.0 : 12.8,
+                  fontWeight: widget.active ? FontWeight.w700 : FontWeight.w600,
+                  letterSpacing: -0.12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!interactive) return pill;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (e) {
+        if (e.kind == PointerDeviceKind.mouse) {
+          setState(() => _hovered = true);
+        }
+      },
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap?.call();
+        },
+        child: AnimatedScale(
+          scale: _pressed ? 0.965 : 1.0,
+          duration: const Duration(milliseconds: 100),
+          curve: HigMotion.easeOut,
+          child: pill,
+        ),
+      ),
+    );
+  }
 }
 
 /// Choreographed entrance wave for Persuade hero & focal showcase moments

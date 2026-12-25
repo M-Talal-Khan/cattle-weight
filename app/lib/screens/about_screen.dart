@@ -9,9 +9,12 @@ import '../widgets/hig_widgets.dart';
 import 'landing_screen.dart';
 import 'technical_monograph_screen.dart';
 
-/// Distinct editorial About page focused on WHY KiloMoo exists, WHO it helps,
-/// and the story behind its calibration approach — zero duplication with Home's
-/// interactive demo/steps and zero redundant Weigh/Sticker buttons inside the app shell.
+/// Concise In-Dashboard Reference & Portal (`Operate` / `Read` Mode).
+/// Note: On the public website, all "About" material is integrated directly into
+/// the unified Single-Page 3D Showcase (`LandingScreen`). Inside the signed-in
+/// workspace shell, this tab gives farmers and researchers a calm quick-reference
+/// card with 1-tap portals to the Full 3D Showcase and the separate Technical
+/// & Research Monograph (`/research`, using a symmetric 3D depth-portal transition).
 class AboutScreen extends StatelessWidget {
   const AboutScreen({
     super.key,
@@ -20,9 +23,9 @@ class AboutScreen extends StatelessWidget {
 
   final bool isPublic;
 
-  void _openTechnicalMonograph(BuildContext context) {
+  void _openTechnicalMonograph3D(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      build3DDepthPortalRoute(
         builder: (ctx) => TechnicalMonographScreen(
           isPublic: isPublic,
           onClose: () => Navigator.of(ctx).pop(),
@@ -47,301 +50,115 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Public `About` route now renders the unified Single-Page 3D Website scrolled to "Why KiloMoo"
+    if (isPublic) {
+      return const LandingScreen(initialSection: 1);
+    }
+
     final c = HigColors.of(context);
     final state = context.watch<AppState>();
     final viewportW = MediaQuery.sizeOf(context).width;
     final isMobile = viewportW < 600;
-    final isDesktop = viewportW >= 920;
     final hPad = isMobile ? 16.0 : (viewportW * 0.04).clamp(24.0, 52.0);
 
-    final body = ListView(
-      padding: EdgeInsets.fromLTRB(
-        hPad,
-        isMobile ? 22 : 36,
-        hPad,
-        72,
-      ),
+    return ListView(
+      padding: EdgeInsets.fromLTRB(hPad, isMobile ? 22 : 36, hPad, 72),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1320),
+            constraints: const BoxConstraints(maxWidth: 1180),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Clean Header — Get Started only when public (zero redundant dashboard buttons)
                 HigPageHeader(
                   title: 'About KiloMoo',
                   subtitle:
-                      'A calm, low-cost alternative to heavy cattle weighbridges — built so farms, livestock markets, and researchers can weigh animals safely from a single photo.',
-                  trailing: isPublic
-                      ? HigButton(
-                          label: state.isAuthenticated
-                              ? 'Back to Dashboard'
-                              : 'Get Started Free',
-                          icon: state.isAuthenticated
-                              ? CupertinoIcons.square_grid_2x2_fill
-                              : null,
-                          trailingIcon: state.isAuthenticated
-                              ? null
-                              : CupertinoIcons.arrow_right,
-                          expand: false,
-                          height: isMobile ? 42 : 46,
-                          onPressed: state.isAuthenticated
-                              ? state.openDashboard
-                              : () => state.openAuth(register: true),
-                        )
-                      : null,
-                ),
-
-                // 2. Editorial Split: Why It Matters + Key Impact Numbers
-                LayoutBuilder(
-                  builder: (ctx, cns) {
-                    final wide = cns.maxWidth >= 860;
-                    final story = BentoTile(
-                      title: 'Why Weighing Cattle Is Hard on Most Farms',
-                      subtitle:
-                          'Weight drives fair pricing, feed planning, and medicine dosing — yet most farms still have to guess by eye.',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _ProblemRow(
-                            icon: CupertinoIcons.money_dollar_circle,
-                            tint: c.amber,
-                            title: 'Weighbridges cost thousands',
-                            detail:
-                                'Steel scales require flat concrete foundations and cannot travel to open pastures or seasonal cattle markets.',
-                          ),
-                          const SizedBox(height: 14),
-                          _ProblemRow(
-                            icon: CupertinoIcons.heart_slash,
-                            tint: c.red,
-                            title: 'Metal chutes stress and injure animals',
-                            detail:
-                                'Forcing heavy bulls or pregnant cows onto narrow steel ramps leads to panic, slipping, bruising, and handler risk.',
-                          ),
-                          const SizedBox(height: 14),
-                          _ProblemRow(
-                            icon: CupertinoIcons.stopwatch,
-                            tint: c.indigo,
-                            title: 'Chest tapes require physical restraint',
-                            detail:
-                                'Wrapping a tape around a restless animal is slow and risky for regular herd growth checkups.',
-                          ),
-                        ],
-                      ),
-                    );
-
-                    final whoCard = BentoTile(
-                      title: 'Who KiloMoo Is Built For',
-                      subtitle:
-                          'Practical tools for everyday livestock work and academic evaluation.',
-                      child: Column(
-                        children: [
-                          _AudienceItem(
-                            icon: CupertinoIcons.house_fill,
-                            tint: c.accent,
-                            title: 'Dairy & beef farms',
-                            detail:
-                                'Catch slow weight gain early and monitor average daily gain by ear tag.',
-                          ),
-                          const SizedBox(height: 12),
-                          _AudienceItem(
-                            icon: CupertinoIcons.cart_fill,
-                            tint: c.cyan,
-                            title: 'Market buyers & traders',
-                            detail:
-                                'Check estimates in kg, Maunds (40 kg), lb, or Quintals before agreeing a price.',
-                          ),
-                          const SizedBox(height: 12),
-                          _AudienceItem(
-                            icon: CupertinoIcons.bandage_fill,
-                            tint: c.amber,
-                            title: 'Vets & feed advisors',
-                            detail:
-                                'Reduce dewormer and antibiotic under-dosing or waste without restraining every head.',
-                          ),
-                          const SizedBox(height: 12),
-                          _AudienceItem(
-                            icon: CupertinoIcons.book_fill,
-                            tint: c.indigo,
-                            title: 'Students & researchers',
-                            detail:
-                                'Open pipeline, verified calibration workflow, and CSV export ready for analysis.',
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (!wide) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          story,
-                          const SizedBox(height: 20),
-                          whoCard,
-                        ],
-                      );
-                    }
-
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(flex: 7, child: story),
-                          const SizedBox(width: 24),
-                          Expanded(flex: 5, child: whoCard),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // 3. Three Ways to Weigh Comparison (Lives ONLY on About — zero Home duplication)
-                BentoTile(
-                  title: 'Three Ways to Weigh in One Tracker',
-                  subtitle:
-                      'Log contactless photo estimates alongside chest-tape readings or physical scale checkups under one animal profile.',
-                  child: Column(
-                    children: [
-                      _ComparisonRow(
-                        method: 'KiloMoo Photo Scale',
-                        gear: 'Phone + 20 cm yellow sticker',
-                        stress: 'None (stand 3–5 m away)',
-                        speed: '~10 sec / head',
-                        highlight: true,
-                        isDesktop: isDesktop,
-                      ),
-                      const SizedBox(height: 10),
-                      _ComparisonRow(
-                        method: 'Schaeffer Chest Tape (built in)',
-                        gear: 'Cloth measuring tape',
-                        stress: 'Moderate (restraint needed)',
-                        speed: '1–2 min / head',
-                        highlight: false,
-                        isDesktop: isDesktop,
-                      ),
-                      const SizedBox(height: 10),
-                      _ComparisonRow(
-                        method: 'Steel Walk-On Weighbridge',
-                        gear: 'Concrete + heavy steel chute',
-                        stress: 'High (slip & injury risk)',
-                        speed: '3–5 min / head',
-                        highlight: false,
-                        isDesktop: isDesktop,
-                      ),
-                    ],
+                      'Contactless cattle weight estimation and ear-tag growth tracking — built so farms, markets, and researchers can weigh safely from a single photo.',
+                  trailing: HigButton(
+                    label: 'Open 3D Home Showcase',
+                    icon: CupertinoIcons.cube_fill,
+                    secondary: true,
+                    expand: false,
+                    height: isMobile ? 40 : 44,
+                    onPressed: state.openLanding,
                   ),
                 ),
 
-                const SizedBox(height: 24),
-
-                // 4. Original Engineering Ideas + Creator & Research Monograph Link
                 LayoutBuilder(
                   builder: (ctx, cns) {
                     final wide = cns.maxWidth >= 860;
-
-                    final innovations = BentoTile(
-                      title: 'What Makes KiloMoo’s Calibration Different',
+                    final summary = BentoTile(
+                      title: 'Three Weighing Methods, One Herd Timeline',
                       subtitle:
-                          'Two practical improvements over standard single-shot cattle weight pipelines.',
+                          'Every animal profile accepts contactless photo estimates, built-in Schaeffer chest-tape calculations, and physical scale checkups.',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _ProblemRow(
-                            icon: CupertinoIcons.checkmark_shield_fill,
+                          _QuickNote(
+                            icon: CupertinoIcons.camera_viewfinder,
                             tint: c.accent,
-                            title: 'Two-stage sticker selection & check',
+                            title: 'Photo + 20 cm yellow sticker (~10 sec)',
                             detail:
-                                'Shows a zoomed sticker preview before running 3D depth estimation so bad detections never silently ruin a weight reading.',
+                                'Stand 3–5 m straight to the side in open shade. Confirm the zoomed sticker lock (or align the optional 1:1 circle across two opposite points on curved flanks).',
                           ),
-                          const SizedBox(height: 14),
-                          _ProblemRow(
-                            icon: CupertinoIcons.smallcircle_circle,
+                          const SizedBox(height: 12),
+                          _QuickNote(
+                            icon: CupertinoIcons.resize_h,
                             tint: c.amber,
-                            title: 'Optional true-circle hand adjustment',
+                            title: 'Built-in Schaeffer chest-tape calculator',
                             detail:
-                                'When a sticker bends on a curved flank, you can optionally align a 1:1 translucent circle touching at minimum two opposite points.',
+                                'Measure Heart Girth and Shoulder-to-Pin Body Length in the Field Guide when a photo wall is unavailable.',
+                          ),
+                          const SizedBox(height: 12),
+                          _QuickNote(
+                            icon: CupertinoIcons.chart_bar_alt_fill,
+                            tint: c.indigo,
+                            title: 'Authoritative real-weight calibration',
+                            detail:
+                                'Whenever you log a real physical weight, daily gain (ADG) and target progress prioritize that physical measurement.',
                           ),
                         ],
                       ),
                     );
 
-                    final author = BentoTile(
+                    final researchPortal = BentoTile(
                       title: 'Muhammad Talal Khan',
                       subtitle:
-                          'Creator of KiloMoo — designed and built the DIP sticker pipeline, YOLO segmentation & pose training workflow, FastAPI backend, and Flutter Web + Android app.',
+                          'Creator of KiloMoo — designed the two-stage DIP sticker verification pipeline, optional 1:1 curved-flank calibration, YOLO segmentation & 9-point pose workflow, FastAPI + Modal T4 backend, and Flutter Web + Android app.',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Divider(height: 1, color: c.separator),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           Wrap(
                             spacing: 10,
-                            runSpacing: 8,
+                            runSpacing: 10,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: c.surfaceWell,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                ),
+                              HigButton(
+                                label: 'Technical & Research Monograph →',
+                                icon: CupertinoIcons.book_fill,
+                                expand: false,
+                                height: 42,
                                 onPressed: () =>
-                                    _openTechnicalMonograph(context),
-                                icon: Icon(
-                                  CupertinoIcons.book,
-                                  size: 14,
-                                  color: c.accent,
-                                ),
-                                label: Text(
-                                  'Technical & Research Details →',
-                                  style: TextStyle(
-                                    color: c.label,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                    _openTechnicalMonograph3D(context),
                               ),
-                              TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                ),
+                              HigButton(
+                                label: 'Credits & Dataset License',
+                                icon: CupertinoIcons.doc_text,
+                                secondary: true,
+                                expand: false,
+                                height: 42,
                                 onPressed: () => CreditsModal.show(context),
-                                icon: Icon(
-                                  CupertinoIcons.doc_text,
-                                  size: 14,
-                                  color: c.secondaryLabel,
-                                ),
-                                label: Text(
-                                  'Credits & Dataset License',
-                                  style: TextStyle(
-                                    color: c.secondaryLabel,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
                               ),
                               IconButton(
                                 tooltip:
                                     'Copy hosted research URL (kilomoo.vercel.app/research)',
-                                visualDensity: VisualDensity.compact,
                                 onPressed: () => _copyResearchLink(context),
                                 icon: Icon(
                                   CupertinoIcons.link,
-                                  size: 15,
-                                  color: c.tertiaryLabel,
+                                  size: 16,
+                                  color: c.secondaryLabel,
                                 ),
                               ),
                             ],
@@ -354,9 +171,9 @@ class AboutScreen extends StatelessWidget {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          innovations,
+                          summary,
                           const SizedBox(height: 20),
-                          author,
+                          researchPortal,
                         ],
                       );
                     }
@@ -364,9 +181,9 @@ class AboutScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(flex: 6, child: innovations),
-                          const SizedBox(width: 24),
-                          Expanded(flex: 6, child: author),
+                          Expanded(flex: 6, child: summary),
+                          const SizedBox(width: 22),
+                          Expanded(flex: 5, child: researchPortal),
                         ],
                       ),
                     );
@@ -378,30 +195,11 @@ class AboutScreen extends StatelessWidget {
         ),
       ],
     );
-
-    if (!isPublic) return body;
-
-    return Scaffold(
-      body: AuroraBackground(
-        child: Column(
-          children: [
-            PublicTopBar(
-              activeTab: 'about',
-              onOverview: state.openLanding,
-              onAbout: () {},
-              onSignIn: () => state.openAuth(register: false),
-              onGetStarted: () => state.openAuth(register: true),
-            ),
-            Expanded(child: body),
-          ],
-        ),
-      ),
-    );
   }
 }
 
-class _ProblemRow extends StatelessWidget {
-  const _ProblemRow({
+class _QuickNote extends StatelessWidget {
+  const _QuickNote({
     required this.icon,
     required this.tint,
     required this.title,
@@ -417,15 +215,15 @@ class _ProblemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.surfaceWell,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: tint),
+          Icon(icon, size: 19, color: tint),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -435,7 +233,7 @@ class _ProblemRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: c.label,
-                    fontSize: 15,
+                    fontSize: 14.6,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -444,8 +242,8 @@ class _ProblemRow extends StatelessWidget {
                   detail,
                   style: TextStyle(
                     color: c.secondaryLabel,
-                    fontSize: 13.8,
-                    height: 1.48,
+                    fontSize: 13.5,
+                    height: 1.46,
                   ),
                 ),
               ],
@@ -457,154 +255,47 @@ class _ProblemRow extends StatelessWidget {
   }
 }
 
-class _AudienceItem extends StatelessWidget {
-  const _AudienceItem({
-    required this.icon,
-    required this.tint,
-    required this.title,
-    required this.detail,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: tint.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Icon(icon, size: 17, color: tint),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: c.label,
-                  fontSize: 14.8,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                detail,
-                style: TextStyle(
-                  color: c.secondaryLabel,
-                  fontSize: 13.4,
-                  height: 1.42,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ComparisonRow extends StatelessWidget {
-  const _ComparisonRow({
-    required this.method,
-    required this.gear,
-    required this.stress,
-    required this.speed,
-    required this.highlight,
-    required this.isDesktop,
-  });
-
-  final String method;
-  final String gear;
-  final String stress;
-  final String speed;
-  final bool highlight;
-  final bool isDesktop;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = HigColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: highlight ? c.accentSubtle : c.surfaceWell,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: isDesktop
-          ? Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    method,
-                    style: TextStyle(
-                      color: highlight ? c.accent : c.label,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    gear,
-                    style: TextStyle(color: c.secondaryLabel, fontSize: 14),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    stress,
-                    style: TextStyle(color: c.secondaryLabel, fontSize: 14),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    speed,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: highlight ? c.accent : c.label,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  method,
-                  style: TextStyle(
-                    color: highlight ? c.accent : c.label,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '$gear  ·  $speed',
-                  style: TextStyle(color: c.secondaryLabel, fontSize: 13.5),
-                ),
-                Text(
-                  'Animal stress: $stress',
-                  style: TextStyle(color: c.tertiaryLabel, fontSize: 12.8),
-                ),
-              ],
+/// Reusable Symmetric 3D Spatial Depth-Portal PageRoute (`apple-design` §7).
+/// Used when diving from the Dashboard About tab into `/research` and reversing
+/// symmetrically along the exact same Z-perspective trajectory on close.
+PageRoute<T> build3DDepthPortalRoute<T>({
+  required WidgetBuilder builder,
+}) {
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 420),
+    reverseTransitionDuration: const Duration(milliseconds: 340),
+    pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.of(context).disableAnimations) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: HigMotion.easeOut,
+        reverseCurve: HigMotion.easeOut,
+      );
+      return AnimatedBuilder(
+        animation: curved,
+        child: child,
+        builder: (context, pageChild) {
+          final t = curved.value;
+          final inv = 1.0 - t;
+          final s = 0.945 + 0.055 * t;
+          final matrix = Matrix4.identity()
+            ..setEntry(3, 2, 0.0012)
+            ..translateByDouble(0.0, inv * 24.0, -inv * 110.0, 1.0)
+            ..rotateX(-inv * 0.055)
+            ..scaleByDouble(s, s, s, 1.0);
+          return Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: matrix,
+              child: pageChild,
             ),
-    );
-  }
+          );
+        },
+      );
+    },
+  );
 }

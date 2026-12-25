@@ -377,80 +377,70 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
       ),
     );
 
-    final topResearchBar = Container(
-      decoration: BoxDecoration(
-        color: c.cardSolid.withValues(alpha: 0.92),
-        border: Border(bottom: BorderSide(color: c.separator)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1240),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPad,
-                vertical: 10,
-              ),
-              child: Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: widget.onClose ?? state.closeResearchMonograph,
-                    icon: Icon(
-                      CupertinoIcons.arrow_left,
-                      size: 16,
-                      color: c.accent,
-                    ),
-                    label: Text(
-                      state.isAuthenticated ? 'Back to App' : 'Back to KiloMoo',
-                      style: TextStyle(
-                        color: c.accent,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+    final topResearchBar = ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.isDark
+                ? const Color(0xFF141923).withValues(alpha: 0.78)
+                : Colors.white.withValues(alpha: 0.78),
+            border: Border(bottom: BorderSide(color: c.separator)),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontalPad,
+                    vertical: 10,
                   ),
-                  const Spacer(),
-                  if (viewportW >= 540) ...[
-                    Text(
-                      'Technical & Research Monograph',
-                      style: TextStyle(
-                        color: c.secondaryLabel,
-                        fontSize: 13.2,
-                        fontWeight: FontWeight.w600,
+                  child: Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed:
+                            widget.onClose ?? state.closeResearchMonograph,
+                        icon: Icon(
+                          CupertinoIcons.arrow_left,
+                          size: 16,
+                          color: c.accent,
+                        ),
+                        label: Text(
+                          widget.onClose != null
+                              ? 'Back to App'
+                              : 'Back to 3D Showcase',
+                          style: TextStyle(
+                            color: c.accent,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      backgroundColor: c.surfaceWell,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
+                      const Spacer(),
+                      if (viewportW >= 540) ...[
+                        Text(
+                          'Technical & Research Monograph',
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 13.2,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      AppleGlassCapsule(
+                        label: _copiedLink ? 'Link Copied' : 'Copy Research Link',
+                        icon: _copiedLink
+                            ? CupertinoIcons.checkmark_alt
+                            : CupertinoIcons.link,
+                        compact: true,
+                        onTap: _copyResearchUrl,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    onPressed: _copyResearchUrl,
-                    icon: Icon(
-                      _copiedLink
-                          ? CupertinoIcons.checkmark_alt
-                          : CupertinoIcons.link,
-                      size: 14,
-                      color: c.accent,
-                    ),
-                    label: Text(
-                      _copiedLink ? 'Link Copied' : 'Copy Research Link',
-                      style: TextStyle(
-                        color: c.label,
-                        fontSize: 12.6,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -461,12 +451,42 @@ class _TechnicalMonographScreenState extends State<TechnicalMonographScreen> {
     final contentColumn = Column(
       children: [
         stickySectionRibbon,
+        // Subtle 2px reading-depth progress bar across the 8 monograph sections
+        SizedBox(
+          height: 2.2,
+          width: double.infinity,
+          child: AnimatedBuilder(
+            animation: _scrollController,
+            builder: (context, _) {
+              var p = 0.04;
+              if (_scrollController.hasClients) {
+                final pos = _scrollController.position;
+                if (pos.hasContentDimensions && pos.maxScrollExtent > 1.0) {
+                  p = (pos.pixels / pos.maxScrollExtent).clamp(0.04, 1.0);
+                }
+              }
+              return FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: p,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [c.accent, const Color(0xFF38BDF8)],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
         Expanded(child: monographScroll),
       ],
     );
 
     return Scaffold(
       body: AuroraBackground(
+        calmMode: true,
+        scrollController: _scrollController,
         child: Column(
           children: [
             topResearchBar,
