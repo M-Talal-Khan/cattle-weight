@@ -8,14 +8,25 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/cattle_3d_stage.dart';
 import '../widgets/cow_scan_slider.dart';
 import '../widgets/hig_widgets.dart';
 
-/// Restored KiloMoo visual system with a completely new centered-showcase layout:
-/// floating glass pill navbar -> centered hero -> full-width interactive slider
-/// centerpiece -> interactive 3-step switcher -> live unit converter & feature grid.
+/// KiloMoo 3D Spatial Showcase Homepage (`design kar` 3D architecture).
+/// Features a choreographed hero wave, real 1,691-point Apple Depth Pro 3D cattle
+/// orbit viewer + Before/After split toggle, interactive 4-plane isometric 3D
+/// pipeline stack, fine-pointer 3D tilt bento cards, smooth animated unit counter,
+/// and seamless `Back to Dashboard` navigation for signed-in users.
+///
+/// Reversibility switch: set `enable3DStage = false` to drop back to the classic
+/// 2D slider + 3-step switcher while keeping all navigation and motion upgrades.
 class LandingScreen extends StatefulWidget {
-  const LandingScreen({super.key});
+  const LandingScreen({
+    super.key,
+    this.enable3DStage = true,
+  });
+
+  final bool enable3DStage;
 
   @override
   State<LandingScreen> createState() => _LandingScreenState();
@@ -46,7 +57,7 @@ class _LandingScreenState extends State<LandingScreen> {
     ),
   ];
 
-  static const _steps = [
+  static const _classicSteps = [
     (
       tab: '1. Sticker',
       title: 'Stick a flat 20 cm yellow circle on the animal’s flank',
@@ -73,6 +84,15 @@ class _LandingScreenState extends State<LandingScreen> {
     ),
   ];
 
+  Widget _wrapTilt(Widget child, {double radius = 20, double maxDeg = 3.8}) {
+    if (!widget.enable3DStage) return child;
+    return Tilt3DCard(
+      borderRadius: radius,
+      maxTiltDeg: maxDeg,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
@@ -80,6 +100,7 @@ class _LandingScreenState extends State<LandingScreen> {
     final viewportW = MediaQuery.sizeOf(context).width;
     final isDesktop = viewportW >= 920;
     final hPad = (viewportW * 0.04).clamp(16.0, 52.0);
+    final authed = state.isAuthenticated;
 
     return Scaffold(
       body: AuroraBackground(
@@ -100,15 +121,18 @@ class _LandingScreenState extends State<LandingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // =================================================
-                        // 1. CENTERED EDITORIAL HERO
+                        // 1. CHOREOGRAPHED SPATIAL HERO
                         // =================================================
-                        FadeSlideIn(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              ConstrainedBox(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            ChoreographedEntrance(
+                              delayMs: 0,
+                              durationMs: 420,
+                              offsetY: 12,
+                              child: ConstrainedBox(
                                 constraints: const BoxConstraints(
-                                  maxWidth: 920,
+                                  maxWidth: 940,
                                 ),
                                 child: Text(
                                   'Weigh Your Cattle From a Single Photo.',
@@ -121,355 +145,272 @@ class _LandingScreenState extends State<LandingScreen> {
                                   ),
                                 ),
                               ),
-                              SizedBox(height: isDesktop ? 12 : 12),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 580,
-                                ),
-                                child: Text(
-                                  'Place a flat 20 cm yellow sticker on the cow’s side, snap a photo in shade, and read an estimate in kg, lb, or Maunds.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: c.secondaryLabel,
-                                    fontSize: isDesktop ? 17.5 : 15.2,
-                                    height: 1.54,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: isDesktop ? 20 : 20),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 12,
-                                runSpacing: 10,
+                            ),
+                            const SizedBox(height: 12),
+                            ChoreographedEntrance(
+                              delayMs: 65,
+                              durationMs: 390,
+                              offsetY: 8,
+                              child: Column(
                                 children: [
-                                  HigButton(
-                                    label: 'Start Weighing Now',
-                                    trailingIcon: CupertinoIcons.arrow_right,
-                                    expand: false,
-                                    height: isDesktop ? 46 : 46,
-                                    onPressed: () =>
-                                        state.openAuth(register: false),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 610,
+                                    ),
+                                    child: Text(
+                                      'Place a flat 20 cm yellow sticker on the cow’s side, snap a photo in shade, and read live 3D-calibrated weight in kg, lb, or Maunds.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: c.secondaryLabel,
+                                        fontSize: isDesktop ? 17.2 : 15.2,
+                                        height: 1.54,
+                                      ),
+                                    ),
                                   ),
-                                  HigButton(
-                                    label: 'Learn More',
-                                    secondary: true,
-                                    expand: false,
-                                    height: isDesktop ? 46 : 46,
-                                    onPressed: state.openPublicAbout,
+                                  const SizedBox(height: 20),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 12,
+                                    runSpacing: 10,
+                                    children: [
+                                      HigButton(
+                                        label: authed
+                                            ? 'Back to Dashboard'
+                                            : 'Start Weighing Now',
+                                        icon: authed
+                                            ? CupertinoIcons
+                                                  .square_grid_2x2_fill
+                                            : null,
+                                        trailingIcon: authed
+                                            ? null
+                                            : CupertinoIcons.arrow_right,
+                                        expand: false,
+                                        height: 46,
+                                        onPressed: authed
+                                            ? state.openDashboard
+                                            : () => state.openAuth(
+                                                register: false,
+                                              ),
+                                      ),
+                                      HigButton(
+                                        label: 'Learn More',
+                                        secondary: true,
+                                        expand: false,
+                                        height: 46,
+                                        onPressed: state.openPublicAbout,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
 
-                        SizedBox(height: isDesktop ? 24 : 24),
+                        const SizedBox(height: 24),
 
                         // =================================================
-                        // 2. FULL-WIDTH CENTERPIECE INTERACTIVE SLIDER
+                        // 2. INTERACTIVE 3D CATTLE DEPTH STAGE (OR 2D SLIDER)
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 60,
+                        ChoreographedEntrance(
+                          delayMs: 115,
+                          durationMs: 440,
+                          offsetY: 14,
+                          initialScale: 0.975,
                           child: Center(
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: isDesktop ? 700 : 960,
+                                maxWidth: isDesktop ? 760 : 960,
                               ),
-                              child: Container(
-                                padding: EdgeInsets.all(isDesktop ? 12 : 10),
-                                decoration: BoxDecoration(
-                                  color: c.card,
-                                  borderRadius: BorderRadius.circular(
-                                    isDesktop ? 24 : 18,
-                                  ),
-                                  boxShadow: c.cardShadow,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    const CowScanSlider(),
-                                    const SizedBox(height: 14),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      child: Wrap(
-                                        alignment:
-                                            WrapAlignment.spaceBetween,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        spacing: 16,
-                                        runSpacing: 8,
-                                        children: [
-                                          Text(
-                                            'Drag the handle across the bull to compare original photo and body + sticker lock.',
-                                            style: TextStyle(
-                                              color: c.secondaryLabel,
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              _inlineMetric(
-                                                c,
-                                                '4,548',
-                                                'photos',
-                                              ),
-                                              _dotSep(c),
-                                              _inlineMetric(
-                                                c,
-                                                '98%',
-                                                'lock rate',
-                                              ),
-                                              _dotSep(c),
-                                              _inlineMetric(
-                                                c,
-                                                '5',
-                                                'units',
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
+                              child: widget.enable3DStage
+                                  ? const Cattle3DHeroStage()
+                                  : _buildClassic2DSliderCard(
+                                      c,
+                                      isDesktop: isDesktop,
                                     ),
-                                  ],
-                                ),
-                              ),
                             ),
                           ),
                         ),
 
-                        SizedBox(height: isDesktop ? 76 : 48),
+                        SizedBox(height: isDesktop ? 78 : 50),
 
                         // =================================================
-                        // 3. INTERACTIVE 3-STEP SWITCHER
+                        // 3. 3D ISOMETRIC EXPLODED PIPELINE STACK
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 80,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'How it works in three quick steps',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: isDesktop ? 30 : 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.7,
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              Center(
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: c.surfaceWell,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (var i = 0; i < _steps.length; i++)
-                                          _StepTabPill(
-                                            label: _steps[i].tab,
-                                            active: _activeStep == i,
-                                            onTap: () => setState(
-                                              () => _activeStep = i,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1180),
+                            child: widget.enable3DStage
+                                ? const Pipeline3DLayerStack()
+                                : _buildClassic3StepSwitcher(
+                                    c,
+                                    isDesktop: isDesktop,
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 1120,
-                                  ),
-                                  child: Container(
-                                    padding: EdgeInsets.all(
-                                      isDesktop ? 32 : 22,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.card,
-                                      borderRadius: BorderRadius.circular(20),
-                                      boxShadow: c.cardShadow,
-                                    ),
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 220,
-                                      ),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeOutCubic,
-                                      child: _buildStepPanel(
-                                        c,
-                                        _steps[_activeStep],
-                                        isDesktop: isDesktop,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
                           ),
                         ),
 
-                        SizedBox(height: isDesktop ? 76 : 48),
+                        SizedBox(height: isDesktop ? 78 : 50),
 
                         // =================================================
-                        // 4. LIVE UNIT CONVERTER + 2x2 FEATURE GRID
+                        // 4. 3D TILT LIVE UNIT CONVERTER + 2x2 FEATURE GRID
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 100,
-                          child: LayoutBuilder(
-                            builder: (ctx, cns) {
-                              final wide = cns.maxWidth >= 880;
-                              final converter = _buildLiveUnitCard(c);
-                              final grid = _buildFeatureGrid(
-                                c,
-                                state,
-                                twoCol: wide,
-                              );
+                        LayoutBuilder(
+                          builder: (ctx, cns) {
+                            final wide = cns.maxWidth >= 880;
+                            final converter = _wrapTilt(
+                              _buildLiveUnitCard(c),
+                              radius: 22,
+                              maxDeg: 3.6,
+                            );
+                            final grid = _buildFeatureGrid(
+                              c,
+                              twoCol: wide,
+                            );
 
-                              if (!wide) {
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    converter,
-                                    const SizedBox(height: 20),
-                                    grid,
-                                  ],
-                                );
-                              }
-
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            if (!wide) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Expanded(flex: 5, child: converter),
-                                  const SizedBox(width: 24),
-                                  Expanded(flex: 7, child: grid),
+                                  converter,
+                                  const SizedBox(height: 20),
+                                  grid,
                                 ],
                               );
-                            },
-                          ),
+                            }
+
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 5, child: converter),
+                                const SizedBox(width: 24),
+                                Expanded(flex: 7, child: grid),
+                              ],
+                            );
+                          },
                         ),
 
-                        SizedBox(height: isDesktop ? 76 : 48),
+                        SizedBox(height: isDesktop ? 78 : 50),
 
                         // =================================================
-                        // 5. REAL ANNOTATED HEAVY COW SHOWCASE (TAPE + AI)
+                        // 5. REAL ANNOTATED HEAVY COW (226 KG) 3D SHOWCASE
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 110,
-                          child: _buildAnatomicalShowcase(
+                        _wrapTilt(
+                          _buildAnatomicalShowcase(
                             c,
                             state,
                             isDesktop: isDesktop,
                           ),
+                          radius: 22,
+                          maxDeg: 2.4,
                         ),
 
-                        SizedBox(height: isDesktop ? 76 : 48),
+                        SizedBox(height: isDesktop ? 78 : 50),
 
                         // =================================================
-                        // 6. QUICK PHOTO CHECKLIST
+                        // 6. QUICK YARD PHOTO HABITS (3D TILT CARDS)
                         // =================================================
-                        FadeSlideIn(
-                          delayMs: 120,
-                          child: _buildPhotoTipsStrip(c, isDesktop: isDesktop),
-                        ),
+                        _buildPhotoTipsStrip(c, isDesktop: isDesktop),
 
-                        SizedBox(height: isDesktop ? 76 : 48),
+                        SizedBox(height: isDesktop ? 78 : 50),
 
                         // =================================================
-                        // 7. PRACTICAL FAQ ACCORDION
+                        // 7. SMOOTH ANIMATED FAQ ACCORDION
                         // =================================================
                         _buildFaqSection(c, isDesktop: isDesktop),
 
                         SizedBox(height: isDesktop ? 64 : 42),
 
                         // =================================================
-                        // 9. COMPACT CENTERED CALL-TO-ACTION
+                        // 8. CENTERED CALL-TO-ACTION BANNER
                         // =================================================
                         Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1180),
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isDesktop ? 36 : 22,
-                                vertical: isDesktop ? 32 : 24,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.card,
-                                borderRadius: BorderRadius.circular(22),
-                                boxShadow: c.cardShadow,
-                              ),
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 24,
-                                runSpacing: 16,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 500,
+                            child: _wrapTilt(
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isDesktop ? 36 : 22,
+                                  vertical: isDesktop ? 32 : 24,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.card,
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: c.cardShadow,
+                                ),
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 24,
+                                  runSpacing: 16,
+                                  children: [
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 520,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            authed
+                                                ? 'Your herd workspace is ready'
+                                                : 'Ready to try KiloMoo?',
+                                            style: TextStyle(
+                                              color: c.label,
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 5),
+                                          Text(
+                                            authed
+                                                ? 'Jump straight back into your weighing queue, cattle profiles, and growth charts.'
+                                                : 'Test 50 built-in cattle photos or upload directly from your phone.',
+                                            style: TextStyle(
+                                              color: c.secondaryLabel,
+                                              fontSize: 15,
+                                              height: 1.48,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    Wrap(
+                                      spacing: 10,
+                                      runSpacing: 8,
                                       children: [
-                                        Text(
-                                          'Ready to try KiloMoo?',
-                                          style: TextStyle(
-                                            color: c.label,
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.5,
-                                          ),
+                                        HigButton(
+                                          label: 'About KiloMoo',
+                                          secondary: true,
+                                          expand: false,
+                                          onPressed: state.openPublicAbout,
                                         ),
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          'Test 50 built-in cattle photos or upload directly from your phone.',
-                                          style: TextStyle(
-                                            color: c.secondaryLabel,
-                                            fontSize: 15,
-                                            height: 1.48,
-                                          ),
+                                        HigButton(
+                                          label: authed
+                                              ? 'Back to Dashboard'
+                                              : 'Start Weighing Now',
+                                          icon: authed
+                                              ? CupertinoIcons
+                                                    .square_grid_2x2_fill
+                                              : null,
+                                          trailingIcon: authed
+                                              ? null
+                                              : CupertinoIcons.arrow_right,
+                                          expand: false,
+                                          onPressed: authed
+                                              ? state.openDashboard
+                                              : () => state.openAuth(
+                                                  register: false,
+                                                ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                  Wrap(
-                                    spacing: 10,
-                                    runSpacing: 8,
-                                    children: [
-                                      HigButton(
-                                        label: 'About KiloMoo',
-                                        secondary: true,
-                                        expand: false,
-                                        onPressed: state.openPublicAbout,
-                                      ),
-                                      HigButton(
-                                        label: 'Start Weighing Now',
-                                        trailingIcon:
-                                            CupertinoIcons.arrow_right,
-                                        expand: false,
-                                        onPressed: () =>
-                                            state.openAuth(register: false),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                              radius: 22,
+                              maxDeg: 2.2,
                             ),
                           ),
                         ),
@@ -518,78 +459,146 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildStepPanel(
-    HigColors c,
-    ({String tab, String title, String body, String tip, IconData icon}) step, {
-    required bool isDesktop,
-  }) {
-    final iconCircle = Container(
-      width: isDesktop ? 56 : 46,
-      height: isDesktop ? 56 : 46,
+  Widget _buildClassic2DSliderCard(HigColors c, {required bool isDesktop}) {
+    return Container(
+      padding: EdgeInsets.all(isDesktop ? 12 : 10),
       decoration: BoxDecoration(
-        color: c.accentSubtle,
-        borderRadius: BorderRadius.circular(16),
+        color: c.card,
+        borderRadius: BorderRadius.circular(isDesktop ? 24 : 18),
+        boxShadow: c.cardShadow,
       ),
-      child: Icon(step.icon, size: isDesktop ? 26 : 22, color: c.accent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CowScanSlider(),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                Text(
+                  'Drag the handle across the bull to compare original photo and body + sticker lock.',
+                  style: TextStyle(
+                    color: c.secondaryLabel,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _inlineMetric(c, '4,548', 'photos'),
+                    _dotSep(c),
+                    _inlineMetric(c, '98%', 'lock rate'),
+                    _dotSep(c),
+                    _inlineMetric(c, '5', 'units'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
+  }
 
-    final copy = Column(
-      key: ValueKey(step.tab),
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildClassic3StepSwitcher(HigColors c, {required bool isDesktop}) {
+    final step = _classicSteps[_activeStep];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          step.title,
+          'How it works in three quick steps',
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: c.label,
-            fontSize: isDesktop ? 21 : 18.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            height: 1.25,
+            fontSize: isDesktop ? 30 : 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          step.body,
-          style: TextStyle(
-            color: c.secondaryLabel,
-            fontSize: 15.2,
-            height: 1.58,
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: c.surfaceWell,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            step.tip,
-            style: TextStyle(
-              color: c.label,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
+        const SizedBox(height: 18),
+        Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: c.surfaceWell,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < _classicSteps.length; i++)
+                    _StepTabPill(
+                      label: _classicSteps[i].tab,
+                      active: _activeStep == i,
+                      onTap: () => setState(() => _activeStep = i),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-      ],
-    );
-
-    if (!isDesktop) {
-      return Column(
-        key: ValueKey('m-${step.tab}'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [iconCircle, const SizedBox(height: 14), copy],
-      );
-    }
-
-    return Row(
-      key: ValueKey('d-${step.tab}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        iconCircle,
-        const SizedBox(width: 22),
-        Expanded(child: copy),
+        const SizedBox(height: 20),
+        Container(
+          padding: EdgeInsets.all(isDesktop ? 32 : 22),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: c.cardShadow,
+          ),
+          child: AnimatedSwitcher(
+            duration: HigMotion.panel,
+            switchInCurve: HigMotion.easeOut,
+            switchOutCurve: HigMotion.easeOut,
+            child: Row(
+              key: ValueKey(step.tab),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: c.accentSubtle,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(step.icon, size: 22, color: c.accent),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        step.body,
+                        style: TextStyle(
+                          color: c.secondaryLabel,
+                          fontSize: 15,
+                          height: 1.56,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -622,15 +631,22 @@ class _LandingScreenState extends State<LandingScreen> {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  '${converted.toStringAsFixed(_previewUnit.decimals)} ${_previewUnit.symbol}',
-                  style: TextStyle(
-                    color: c.label,
-                    fontSize: 46,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.6,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: converted),
+                  duration: const Duration(milliseconds: 240),
+                  curve: HigMotion.easeOut,
+                  builder: (context, val, _) {
+                    return Text(
+                      '${val.toStringAsFixed(_previewUnit.decimals)} ${_previewUnit.symbol}',
+                      style: TextStyle(
+                        color: c.label,
+                        fontSize: 46,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 8),
@@ -655,8 +671,8 @@ class _LandingScreenState extends State<LandingScreen> {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
-                    curve: Curves.easeOutCubic,
+                    duration: HigMotion.quick,
+                    curve: HigMotion.easeOut,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 13,
                       vertical: 8,
@@ -684,8 +700,7 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 
   Widget _buildFeatureGrid(
-    HigColors c,
-    AppState state, {
+    HigColors c, {
     required bool twoCol,
   }) {
     const features = [
@@ -719,7 +734,7 @@ class _LandingScreenState extends State<LandingScreen> {
       return Column(
         children: [
           for (var i = 0; i < features.length; i++) ...[
-            _miniFeatureTile(c, features[i]),
+            _wrapTilt(_miniFeatureTile(c, features[i]), radius: 20),
             if (i < features.length - 1) const SizedBox(height: 14),
           ],
         ],
@@ -731,9 +746,13 @@ class _LandingScreenState extends State<LandingScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _miniFeatureTile(c, features[0])),
+              Expanded(
+                child: _wrapTilt(_miniFeatureTile(c, features[0]), radius: 20),
+              ),
               const SizedBox(width: 16),
-              Expanded(child: _miniFeatureTile(c, features[1])),
+              Expanded(
+                child: _wrapTilt(_miniFeatureTile(c, features[1]), radius: 20),
+              ),
             ],
           ),
         ),
@@ -742,9 +761,13 @@ class _LandingScreenState extends State<LandingScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _miniFeatureTile(c, features[2])),
+              Expanded(
+                child: _wrapTilt(_miniFeatureTile(c, features[2]), radius: 20),
+              ),
               const SizedBox(width: 16),
-              Expanded(child: _miniFeatureTile(c, features[3])),
+              Expanded(
+                child: _wrapTilt(_miniFeatureTile(c, features[3]), radius: 20),
+              ),
             ],
           ),
         ),
@@ -925,47 +948,52 @@ class _LandingScreenState extends State<LandingScreen> {
         const SizedBox(height: 24),
         LayoutBuilder(
           builder: (ctx, cns) {
-            final cols = cns.maxWidth >= 860 ? 4 : (cns.maxWidth >= 520 ? 2 : 1);
+            final cols =
+                cns.maxWidth >= 860 ? 4 : (cns.maxWidth >= 520 ? 2 : 1);
             Widget card(({IconData icon, String title, String body}) t) =>
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: c.card,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: c.cardShadow,
+                _wrapTilt(
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: c.cardShadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: c.accentSubtle,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(t.icon, size: 19, color: c.accent),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          t.title,
+                          style: TextStyle(
+                            color: c.label,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          t.body,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 13.8,
+                            height: 1.48,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: c.accentSubtle,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(t.icon, size: 19, color: c.accent),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        t.title,
-                        style: TextStyle(
-                          color: c.label,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        t.body,
-                        style: TextStyle(
-                          color: c.secondaryLabel,
-                          fontSize: 13.8,
-                          height: 1.48,
-                        ),
-                      ),
-                    ],
-                  ),
+                  radius: 18,
+                  maxDeg: 4.0,
                 );
 
             if (cols == 4) {
@@ -1075,26 +1103,36 @@ class _LandingScreenState extends State<LandingScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                Icon(
-                                  _openFaqIndex == i
-                                      ? CupertinoIcons.chevron_up
-                                      : CupertinoIcons.chevron_down,
-                                  size: 16,
-                                  color: c.secondaryLabel,
+                                AnimatedRotation(
+                                  turns: _openFaqIndex == i ? 0.5 : 0.0,
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: HigMotion.easeOut,
+                                  child: Icon(
+                                    CupertinoIcons.chevron_down,
+                                    size: 16,
+                                    color: c.secondaryLabel,
+                                  ),
                                 ),
                               ],
                             ),
-                            if (_openFaqIndex == i) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                _faqs[i].a,
-                                style: TextStyle(
-                                  color: c.secondaryLabel,
-                                  fontSize: 14.5,
-                                  height: 1.55,
-                                ),
-                              ),
-                            ],
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 180),
+                              curve: HigMotion.easeOut,
+                              alignment: Alignment.topLeft,
+                              child: _openFaqIndex == i
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Text(
+                                        _faqs[i].a,
+                                        style: TextStyle(
+                                          color: c.secondaryLabel,
+                                          fontSize: 14.5,
+                                          height: 1.55,
+                                        ),
+                                      ),
+                                    )
+                                  : const SizedBox(width: double.infinity),
+                            ),
                           ],
                         ),
                       ),
@@ -1160,6 +1198,18 @@ class _LandingScreenState extends State<LandingScreen> {
             spacing: 14,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (state.isAuthenticated)
+                TextButton(
+                  onPressed: state.openDashboard,
+                  child: Text(
+                    'Back to Dashboard',
+                    style: TextStyle(
+                      color: c.accent,
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               TextButton(
                 onPressed: state.openPublicAbout,
                 child: Text(
@@ -1213,8 +1263,8 @@ class _StepTabPill extends StatelessWidget {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
+          duration: HigMotion.quick,
+          curve: HigMotion.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
             color: active ? c.cardSolid : Colors.transparent,
@@ -1236,7 +1286,8 @@ class _StepTabPill extends StatelessWidget {
 }
 
 /// Shared Top Bar for Public Overview & Public About screens.
-/// Supports both floating centered glass pill (Home) and full-width bar (About).
+/// Supports both floating centered glass pill (Home) and full-width bar (About),
+/// and shows `Back to Dashboard` automatically when a user is signed in.
 class PublicTopBar extends StatelessWidget {
   const PublicTopBar({
     super.key,
@@ -1258,6 +1309,8 @@ class PublicTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
+    final state = context.watch<AppState>();
+    final authed = state.isAuthenticated;
     final viewportW = MediaQuery.sizeOf(context).width;
     final compact = viewportW < 680;
     final horizontalPad = (viewportW * 0.045).clamp(18.0, 56.0);
@@ -1295,29 +1348,42 @@ class PublicTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Container(width: 1, height: 18, color: c.separator),
-          const SizedBox(width: 4),
-          TextButton(
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            ),
-            onPressed: onSignIn,
-            child: Text(
-              'Sign In',
-              style: TextStyle(
-                color: c.label,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+          const SizedBox(width: 6),
+          if (!authed)
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+              ),
+              onPressed: onSignIn,
+              child: Text(
+                'Sign In',
+                style: TextStyle(
+                  color: c.label,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
         ],
         SizedBox(width: compact ? 4 : 8),
-        HigButton(
-          label: compact ? 'Sign In' : 'Get Started',
-          expand: false,
-          height: compact ? 34 : 38,
-          onPressed: compact ? onSignIn : onGetStarted,
-        ),
+        if (authed)
+          HigButton(
+            label: compact ? 'Dashboard' : 'Back to Dashboard',
+            icon: CupertinoIcons.square_grid_2x2_fill,
+            expand: false,
+            height: compact ? 34 : 38,
+            onPressed: state.openDashboard,
+          )
+        else
+          HigButton(
+            label: compact ? 'Sign In' : 'Get Started',
+            expand: false,
+            height: compact ? 34 : 38,
+            onPressed: compact ? onSignIn : onGetStarted,
+          ),
       ],
     );
 
@@ -1409,7 +1475,8 @@ class _NavTabLink extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: HigMotion.quick,
+            curve: HigMotion.easeOut,
             width: active ? 16 : 0,
             height: 2,
             decoration: BoxDecoration(

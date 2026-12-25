@@ -11,6 +11,8 @@ import 'package:cattleweight/main.dart';
 import 'package:cattleweight/models/prediction.dart';
 import 'package:cattleweight/state/app_state.dart';
 import 'package:cattleweight/theme/apple_hig.dart';
+import 'package:cattleweight/widgets/app_logo.dart';
+import 'package:cattleweight/widgets/cattle_3d_stage.dart';
 import 'package:cattleweight/widgets/cow_scan_slider.dart';
 import 'package:cattleweight/widgets/weight_dialogs.dart';
 
@@ -153,11 +155,15 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 1. Friendly Layman Homepage with KiloMoo branding & Real Bull Slider
+      // 1. 3D Spatial Homepage with real Depth Pro cloud & toggleable Photo vs AI Split
       expect(
         find.text('Weigh Your Cattle From a Single Photo.'),
         findsOneWidget,
       );
+      expect(find.byType(Cattle3DHeroStage), findsOneWidget);
+      expect(find.text('3D Depth Cloud'), findsOneWidget);
+      await tester.tap(find.text('Photo vs AI Split'));
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(CowScanSlider), findsOneWidget);
 
       // 2. Navigate to Layman About KiloMoo & verify subtle Technical Details button
@@ -260,6 +266,58 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Weigh'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Signed-in user can tap KiloMoo logo to visit Home and return via Back to Dashboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final state = AppState();
+      await state.loadSettings(fetchRemote: false);
+      state.setAuthenticatedForTest(
+        UserProfile(
+          id: 7,
+          email: 'talal@kilomoo.app',
+          fullName: 'Talal Khan',
+          createdAt: DateTime.utc(2026, 12, 25),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: const CattleWeightApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 450));
+
+      // Starts inside authenticated dashboard (My Herd)
+      expect(find.text('My Herd'), findsWidgets);
+
+      // Tapping KiloMoo logo in sidebar opens Home page while staying signed in
+      await tester.tap(find.byType(AppLogo).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+
+      expect(
+        find.text('Weigh Your Cattle From a Single Photo.'),
+        findsOneWidget,
+      );
+      expect(find.text('Back to Dashboard'), findsWidgets);
+      expect(state.isAuthenticated, isTrue);
+
+      // Tapping Back to Dashboard returns directly to My Herd
+      await tester.tap(find.text('Back to Dashboard').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+
+      expect(find.text('Active Herd'), findsOneWidget);
+      expect(state.showPublicPages, isFalse);
     },
   );
 }

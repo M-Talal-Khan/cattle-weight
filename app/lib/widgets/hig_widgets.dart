@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -7,39 +8,24 @@ import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
 
-class _Particle {
-  _Particle({
-    required this.anchorRx,
-    required this.anchorRy,
-    required this.radius,
-    required this.phase,
-    required this.speed,
-  });
-
-  final double anchorRx;
-  final double anchorRy;
-  final double radius;
-  final double phase;
-  final double speed;
-
-  double x = 0;
-  double y = 0;
-  double vx = 0;
-  double vy = 0;
-  bool initialized = false;
-}
-
 class _RepaintSignal extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-/// Subtle, GPU-friendly Particle Network Backdrop.
-/// Repaints ONLY the CustomPaint layer via ChangeNotifier (zero widget-tree setState rebuilds)
-/// and scales node density down on phones so body text stays effortlessly readable.
+/// GPU-friendly Optical Depth & Topographic Calibration Backdrop.
+/// Replaces the old spiderweb lines with soft drifting atmospheric light pools,
+/// subtle elevation isoline arcs, and precision photogrammetric micro-reticles (`+`)
+/// that gently ripple in depth without ever cluttering typography.
+/// Repaints ONLY the CustomPaint layer via ChangeNotifier (zero widget-tree setState rebuilds).
 class AuroraBackground extends StatefulWidget {
-  const AuroraBackground({super.key, required this.child});
+  const AuroraBackground({
+    super.key,
+    required this.child,
+    this.calmMode = false,
+  });
 
   final Widget child;
+  final bool calmMode;
 
   @override
   State<AuroraBackground> createState() => _AuroraBackgroundState();
@@ -49,8 +35,9 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   late final _RepaintSignal _repaint;
-  late final List<_Particle> _particles;
   Offset? _pointer;
+  Offset _smoothPointer = Offset.zero;
+  bool _hasPointer = false;
   double _time = 0.0;
   Size _lastSize = Size.zero;
   bool _reducedMotion = false;
@@ -59,16 +46,6 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   void initState() {
     super.initState();
     _repaint = _RepaintSignal();
-    final rng = math.Random(42);
-    _particles = List.generate(72, (_) {
-      return _Particle(
-        anchorRx: rng.nextDouble(),
-        anchorRy: rng.nextDouble(),
-        radius: 1.2 + rng.nextDouble() * 1.2,
-        phase: rng.nextDouble() * math.pi * 2,
-        speed: 0.30 + rng.nextDouble() * 0.42,
-      );
-    });
     _ticker = createTicker(_onTick);
   }
 
@@ -81,20 +58,10 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     }
     if (_reducedMotion) {
       if (_ticker.isActive) _ticker.stop();
-      _positionStatic();
+      _repaint.ping();
     } else if (!_ticker.isActive) {
       _ticker.start();
     }
-  }
-
-  void _positionStatic() {
-    if (_lastSize == Size.zero) return;
-    for (final p in _particles) {
-      p.x = p.anchorRx * _lastSize.width;
-      p.y = p.anchorRy * _lastSize.height;
-      p.initialized = true;
-    }
-    _repaint.ping();
   }
 
   void _onTick(Duration elapsed) {
@@ -103,48 +70,17 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _time = nextTime;
     if (_lastSize == Size.zero) return;
 
-    final activeCount = _lastSize.width < 600 ? 34 : _particles.length;
-    const repelRadius = 155.0;
-    const repelForce = 2100.0;
-    const springK = 5.0;
-    const damping = 0.86;
-
-    for (var i = 0; i < activeCount; i++) {
-      final p = _particles[i];
-      final homeX =
-          p.anchorRx * _lastSize.width +
-          math.sin(_time * p.speed + p.phase) * 10.0;
-      final homeY =
-          p.anchorRy * _lastSize.height +
-          math.cos(_time * p.speed * 0.85 + p.phase) * 10.0;
-
-      if (!p.initialized) {
-        p.x = homeX;
-        p.y = homeY;
-        p.initialized = true;
+    final target = _pointer;
+    if (target != null) {
+      if (!_hasPointer) {
+        _smoothPointer = target;
+        _hasPointer = true;
+      } else {
+        final alpha = (dt * 9.0).clamp(0.0, 1.0);
+        _smoothPointer = Offset.lerp(_smoothPointer, target, alpha)!;
       }
-
-      var ax = (homeX - p.x) * springK;
-      var ay = (homeY - p.y) * springK;
-
-      final ptr = _pointer;
-      if (ptr != null) {
-        final dx = p.x - ptr.dx;
-        final dy = p.y - ptr.dy;
-        final distSq = dx * dx + dy * dy;
-        if (distSq > 0.1 && distSq < repelRadius * repelRadius) {
-          final dist = math.sqrt(distSq);
-          final falloff = 1.0 - (dist / repelRadius);
-          final push = repelForce * falloff * falloff;
-          ax += (dx / dist) * push;
-          ay += (dy / dist) * push;
-        }
-      }
-
-      p.vx = (p.vx + ax * dt) * damping;
-      p.vy = (p.vy + ay * dt) * damping;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+    } else {
+      _hasPointer = false;
     }
     _repaint.ping();
   }
@@ -161,8 +97,16 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     final c = HigColors.of(context);
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerHover: (e) => _pointer = e.localPosition,
-      onPointerMove: (e) => _pointer = e.localPosition,
+      onPointerHover: (e) {
+        if (e.kind == PointerDeviceKind.mouse) {
+          _pointer = e.localPosition;
+        }
+      },
+      onPointerMove: (e) {
+        if (e.kind == PointerDeviceKind.mouse) {
+          _pointer = e.localPosition;
+        }
+      },
       child: MouseRegion(
         onExit: (_) => _pointer = null,
         child: LayoutBuilder(
@@ -170,7 +114,6 @@ class _AuroraBackgroundState extends State<AuroraBackground>
             final nextSize = Size(constraints.maxWidth, constraints.maxHeight);
             if (_lastSize != nextSize) {
               _lastSize = nextSize;
-              if (_reducedMotion) _positionStatic();
             }
             return Stack(
               fit: StackFit.expand,
@@ -178,10 +121,11 @@ class _AuroraBackgroundState extends State<AuroraBackground>
                 ColoredBox(color: c.canvas),
                 RepaintBoundary(
                   child: CustomPaint(
-                    painter: _ParticleFieldPainter(
-                      particles: _particles,
-                      pointerProvider: () => _pointer,
+                    painter: _OpticalDepthFieldPainter(
+                      timeProvider: () => _time,
+                      pointerProvider: () => _hasPointer ? _smoothPointer : null,
                       colors: c,
+                      calmMode: widget.calmMode,
                       repaint: _repaint,
                     ),
                   ),
@@ -196,87 +140,340 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   }
 }
 
-class _ParticleFieldPainter extends CustomPainter {
-  _ParticleFieldPainter({
-    required this.particles,
+class _OpticalDepthFieldPainter extends CustomPainter {
+  _OpticalDepthFieldPainter({
+    required this.timeProvider,
     required this.pointerProvider,
     required this.colors,
+    required this.calmMode,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
-  final List<_Particle> particles;
+  final double Function() timeProvider;
   final Offset? Function() pointerProvider;
   final HigColors colors;
+  final bool calmMode;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final t = timeProvider();
     final isMobile = size.width < 600;
-    final activeCount = isMobile ? 34 : particles.length;
     final ptr = isMobile ? null : pointerProvider();
-    final baseDotColor = colors.isDark
-        ? const Color(0xFF9CA3AF)
+    final intensity = calmMode ? 0.48 : 1.0;
+
+    // 1. Soft drifting atmospheric optical light pools
+    final p1Center = Offset(
+      size.width * (0.24 + 0.14 * math.sin(t * 0.28)) +
+          (ptr != null ? (ptr.dx - size.width * 0.5) * 0.08 : 0.0),
+      size.height * (0.22 + 0.10 * math.cos(t * 0.23)) +
+          (ptr != null ? (ptr.dy - size.height * 0.5) * 0.08 : 0.0),
+    );
+    final p2Center = Offset(
+      size.width * (0.78 + 0.12 * math.cos(t * 0.24)),
+      size.height * (0.64 + 0.12 * math.sin(t * 0.31)),
+    );
+    final radius1 = math.max(size.width, size.height) * 0.52;
+    final radius2 = math.max(size.width, size.height) * 0.46;
+
+    final alpha1 = (colors.isDark ? 0.095 : 0.058) * intensity;
+    final alpha2 = (colors.isDark ? 0.065 : 0.038) * intensity;
+
+    canvas.drawCircle(
+      p1Center,
+      radius1,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            colors.accent.withValues(alpha: alpha1),
+            colors.accent.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: p1Center, radius: radius1)),
+    );
+    final secondaryTint = colors.isDark
+        ? const Color(0xFF38BDF8)
+        : const Color(0xFF0EA5E9);
+    canvas.drawCircle(
+      p2Center,
+      radius2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            secondaryTint.withValues(alpha: alpha2),
+            secondaryTint.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: p2Center, radius: radius2)),
+    );
+
+    // 2. Gentle topographic depth-contour isoline arcs (marketing/full mode)
+    if (!calmMode) {
+      final contourPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = colors.accent.withValues(
+          alpha: colors.isDark ? 0.075 : 0.052,
+        );
+      for (var k = 0; k < 3; k++) {
+        final phase = t * 0.35 + k * 1.4;
+        final yBase = size.height * (0.20 + k * 0.28);
+        final sway = math.sin(phase) * 28.0;
+        final path = Path()
+          ..moveTo(-20, yBase + sway)
+          ..cubicTo(
+            size.width * 0.32,
+            yBase - 54.0 - sway * 0.8,
+            size.width * 0.68,
+            yBase + 58.0 + sway * 0.9,
+            size.width + 20,
+            yBase - sway * 0.6,
+          );
+        canvas.drawPath(path, contourPaint);
+      }
+    }
+
+    // 3. Precision photogrammetric calibration micro-reticle lattice (`+`)
+    final step = isMobile ? 104.0 : 88.0;
+    final cols = (size.width / step).ceil() + 1;
+    final rows = (size.height / step).ceil() + 1;
+    final baseReticle = colors.isDark
+        ? const Color(0xFF94A3B8)
         : const Color(0xFF64748B);
-    final webBaseColor = colors.isDark
-        ? const Color(0xFF6B7280)
-        : const Color(0xFF94A3B8);
-    final linePaint = Paint()..strokeWidth = 0.8;
-    final maxLinkDist = isMobile ? 124.0 : 152.0;
-    final restingLineAlpha = isMobile ? 0.11 : 0.15;
-    final restingDotAlpha = isMobile ? 0.20 : 0.27;
+    final crossPaint = Paint()
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
 
-    for (var i = 0; i < activeCount; i++) {
-      final p = particles[i];
-      if (!p.initialized) continue;
+    final baseAlpha = (colors.isDark ? 0.13 : 0.105) * intensity;
 
-      var pBoost = 0.0;
-      if (ptr != null) {
-        final dPtr = (Offset(p.x, p.y) - ptr).distance;
-        if (dPtr < 200) {
-          pBoost = 1.0 - dPtr / 200.0;
+    for (var r = 0; r < rows; r++) {
+      final baseY = r * step + step * 0.45;
+      if (baseY > size.height + 12) continue;
+      for (var cIdx = 0; cIdx < cols; cIdx++) {
+        final baseX = cIdx * step + step * 0.45;
+        if (baseX > size.width + 12) continue;
+
+        final wave = math.sin(cIdx * 0.55 + r * 0.45 - t * 1.15);
+        var dx = wave * 2.4 * intensity;
+        var dy = math.cos(cIdx * 0.42 - r * 0.52 + t * 0.95) * 2.4 * intensity;
+        var boost = 0.0;
+
+        if (ptr != null) {
+          final px = baseX - ptr.dx;
+          final py = baseY - ptr.dy;
+          final distSq = px * px + py * py;
+          if (distSq < 210 * 210 && distSq > 1.0) {
+            final dist = math.sqrt(distSq);
+            boost = (1.0 - dist / 210.0);
+            final push = boost * boost * 10.0;
+            dx += (px / dist) * push;
+            dy += (py / dist) * push;
+          }
         }
-        if (dPtr < 135) {
-          final ptrAlpha =
-              (1.0 - dPtr / 135.0) * (colors.isDark ? 0.22 : 0.18);
-          linePaint.color = colors.accent.withValues(alpha: ptrAlpha);
-          canvas.drawLine(Offset(p.x, p.y), ptr, linePaint);
-        }
+
+        final cx = baseX + dx;
+        final cy = baseY + dy;
+        final arm = 2.4 + boost * 1.8;
+        final alpha = (baseAlpha + (wave * 0.025 * intensity) + boost * 0.28)
+            .clamp(0.02, 0.55);
+        crossPaint.color = Color.lerp(baseReticle, colors.accent, boost * 0.85)!
+            .withValues(alpha: alpha);
+
+        canvas.drawLine(Offset(cx - arm, cy), Offset(cx + arm, cy), crossPaint);
+        canvas.drawLine(Offset(cx, cy - arm), Offset(cx, cy + arm), crossPaint);
       }
-
-      for (var j = i + 1; j < activeCount; j++) {
-        final q = particles[j];
-        if (!q.initialized) continue;
-        final dx = p.x - q.x;
-        final dy = p.y - q.y;
-        final distSq = dx * dx + dy * dy;
-        if (distSq < maxLinkDist * maxLinkDist) {
-          final dist = math.sqrt(distSq);
-          final proximity = 1.0 - (dist / maxLinkDist);
-          final baseAlpha = proximity * restingLineAlpha;
-          final energizedAlpha = proximity * pBoost * 0.22;
-          final lineColor =
-              Color.lerp(webBaseColor, colors.accent, pBoost * 0.55)!
-                  .withValues(
-                    alpha: (baseAlpha + energizedAlpha).clamp(0.0, 0.38),
-                  );
-          linePaint.color = lineColor;
-          canvas.drawLine(Offset(p.x, p.y), Offset(q.x, q.y), linePaint);
-        }
-      }
-
-      final dotAlpha = restingDotAlpha + pBoost * 0.32;
-      final dotColor = Color.lerp(baseDotColor, colors.accent, pBoost * 0.5)!
-          .withValues(alpha: dotAlpha.clamp(0.0, 0.72));
-      canvas.drawCircle(
-        Offset(p.x, p.y),
-        p.radius + pBoost * 0.7,
-        Paint()..color = dotColor,
-      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ParticleFieldPainter oldDelegate) =>
-      oldDelegate.colors.isDark != colors.isDark;
+  bool shouldRepaint(covariant _OpticalDepthFieldPainter oldDelegate) =>
+      oldDelegate.colors.isDark != colors.isDark ||
+      oldDelegate.calmMode != calmMode;
+}
+
+/// Choreographed entrance wave for Persuade hero & focal showcase moments
+/// (`choreograph` skill: non-uniform delays, `Cubic(0.23, 1, 0.32, 1)`, collapses under reduced motion).
+class ChoreographedEntrance extends StatefulWidget {
+  const ChoreographedEntrance({
+    super.key,
+    required this.child,
+    this.delayMs = 0,
+    this.durationMs = 420,
+    this.offsetY = 12,
+    this.initialScale = 1.0,
+  });
+
+  final Widget child;
+  final int delayMs;
+  final int durationMs;
+  final double offsetY;
+  final double initialScale;
+
+  @override
+  State<ChoreographedEntrance> createState() => _ChoreographedEntranceState();
+}
+
+class _ChoreographedEntranceState extends State<ChoreographedEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.durationMs),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.of(context).disableAnimations) {
+      _ctrl.value = 1.0;
+      return;
+    }
+    if (widget.delayMs <= 0) {
+      _ctrl.forward();
+    } else {
+      Future<void>.delayed(Duration(milliseconds: widget.delayMs), () {
+        if (mounted) _ctrl.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: _ctrl,
+      child: widget.child,
+      builder: (context, child) {
+        final t = HigMotion.easeOut.transform(_ctrl.value);
+        final dy = (1.0 - t) * widget.offsetY;
+        final sc = widget.initialScale + (1.0 - widget.initialScale) * t;
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, dy),
+            child: sc == 1.0
+                ? child
+                : Transform.scale(scale: sc, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Interactive 3D Perspective Tilt wrapper gated strictly to fine mouse pointers
+/// (`emil-design-eng` + `animate` Step 7: zero sticky hover tilt on touch devices).
+class Tilt3DCard extends StatefulWidget {
+  const Tilt3DCard({
+    super.key,
+    required this.child,
+    this.maxTiltDeg = 4.2,
+    this.borderRadius = 20,
+  });
+
+  final Widget child;
+  final double maxTiltDeg;
+  final double borderRadius;
+
+  @override
+  State<Tilt3DCard> createState() => _Tilt3DCardState();
+}
+
+class _Tilt3DCardState extends State<Tilt3DCard> {
+  Offset _targetTilt = Offset.zero; // normalized [-1, 1]
+  Offset _glarePos = const Offset(0.5, 0.5);
+  bool _hovering = false;
+
+  void _updatePointer(PointerHoverEvent e, Size size) {
+    if (e.kind != PointerDeviceKind.mouse) return;
+    if (size.width <= 0 || size.height <= 0) return;
+    final nx = ((e.localPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    final ny =
+        ((e.localPosition.dy / size.height) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    setState(() {
+      _hovering = true;
+      _targetTilt = Offset(nx, ny);
+      _glarePos = Offset(
+        (e.localPosition.dx / size.width).clamp(0.0, 1.0),
+        (e.localPosition.dy / size.height).clamp(0.0, 1.0),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) {
+      return widget.child;
+    }
+    final maxRad = widget.maxTiltDeg * math.pi / 180.0;
+    return MouseRegion(
+      onHover: (e) {
+        final box = context.findRenderObject();
+        if (box is RenderBox && box.hasSize) {
+          _updatePointer(e, box.size);
+        }
+      },
+      onExit: (_) => setState(() {
+        _hovering = false;
+        _targetTilt = Offset.zero;
+      }),
+      child: TweenAnimationBuilder<Offset>(
+        tween: Tween<Offset>(begin: Offset.zero, end: _targetTilt),
+        duration: const Duration(milliseconds: 180),
+        curve: HigMotion.easeOut,
+        builder: (context, tilt, child) {
+          final matrix = Matrix4.identity()
+            ..setEntry(3, 2, 0.0011)
+            ..rotateX(-tilt.dy * maxRad)
+            ..rotateY(tilt.dx * maxRad);
+          return Transform(
+            alignment: FractionalOffset.center,
+            transform: matrix,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                child!,
+                if (_hovering)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          widget.borderRadius,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: Alignment(
+                                _glarePos.dx * 2 - 1,
+                                _glarePos.dy * 2 - 1,
+                              ),
+                              radius: 0.95,
+                              colors: [
+                                Colors.white.withValues(alpha: 0.11),
+                                Colors.white.withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// Zero-delay pass-through replacing legacy per-card scroll-fade wrappers

@@ -50,13 +50,15 @@ class CattleWeightApp extends StatelessWidget {
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
+              duration: HigMotion.panel,
+              switchInCurve: HigMotion.easeOut,
+              switchOutCurve: HigMotion.easeOut,
               child: state.standaloneResearchView
                   ? const TechnicalMonographScreen(
                       key: ValueKey('standalone-research'),
                       isPublic: true,
                     )
-                  : (state.isAuthenticated
+                  : (!state.showPublicPages
                         ? const AdaptiveNavigationShell(key: ValueKey('shell'))
                         : switch (state.publicRoute) {
                             PublicRoute.landing => const LandingScreen(
@@ -170,14 +172,15 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
           final railWidth = collapsed ? 76.0 : 256.0;
           return Scaffold(
             body: AuroraBackground(
+              calmMode: true,
               child: Row(
                 children: [
                   ClipRect(
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
+                        duration: HigMotion.panel,
+                        curve: HigMotion.easeOut,
                         width: railWidth,
                         decoration: BoxDecoration(
                           color: c.cardSolid,
@@ -198,11 +201,20 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                   ? CrossAxisAlignment.center
                                   : CrossAxisAlignment.stretch,
                               children: [
-                                // Header with Logo + Collapse Toggle (auto-collapsed on 600-1200px tablets)
+                                // Header with clickable Logo (-> Home) + Collapse Toggle
                                 if (collapsed)
                                   Column(
                                     children: [
-                                      const AppLogo(size: 36),
+                                      Tooltip(
+                                        message: 'Go to Home page',
+                                        child: MouseRegion(
+                                          cursor: SystemMouseCursors.click,
+                                          child: GestureDetector(
+                                            onTap: state.openLanding,
+                                            child: const AppLogo(size: 36),
+                                          ),
+                                        ),
+                                      ),
                                       if (!isTablet) ...[
                                         const SizedBox(height: 12),
                                         IconButton(
@@ -222,12 +234,23 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
                                 else
                                   Row(
                                     children: [
-                                      const Expanded(
+                                      Expanded(
                                         child: Padding(
-                                          padding: EdgeInsets.only(left: 4),
-                                          child: AppLogo(
-                                            size: 36,
-                                            showWordmark: true,
+                                          padding: const EdgeInsets.only(
+                                            left: 4,
+                                          ),
+                                          child: Tooltip(
+                                            message: 'Go to Home page',
+                                            child: MouseRegion(
+                                              cursor: SystemMouseCursors.click,
+                                              child: GestureDetector(
+                                                onTap: state.openLanding,
+                                                child: const AppLogo(
+                                                  size: 36,
+                                                  showWordmark: true,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -468,7 +491,66 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell> {
     }
 
     return Scaffold(
-      body: AuroraBackground(child: SafeArea(child: pageSwitcher)),
+      body: AuroraBackground(
+        calmMode: true,
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Compact mobile brand bar so signed-in phone users can tap KiloMoo -> Home
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: c.cardSolid.withValues(alpha: 0.88),
+                  border: Border(
+                    bottom: BorderSide(color: c.separator, width: 0.8),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: state.openLanding,
+                      behavior: HitTestBehavior.opaque,
+                      child: const AppLogo(size: 28, showWordmark: true),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: c.surfaceWell,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      onPressed: state.openLanding,
+                      icon: Icon(
+                        CupertinoIcons.house,
+                        size: 13.5,
+                        color: c.accent,
+                      ),
+                      label: Text(
+                        'Home',
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: pageSwitcher),
+            ],
+          ),
+        ),
+      ),
       bottomNavigationBar: ClipRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),

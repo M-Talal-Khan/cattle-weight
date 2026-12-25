@@ -31,6 +31,7 @@ class AppState extends ChangeNotifier {
 
   PublicRoute _publicRoute = PublicRoute.landing;
   bool _standaloneResearchView = false;
+  bool _browsingPublicWhileAuthed = false;
   bool _authStartRegister = false;
 
   bool _isLoading = false;
@@ -66,6 +67,8 @@ class AppState extends ChangeNotifier {
 
   bool get initialized => _initialized;
   bool get isAuthenticated => _authToken != null && _currentUser != null;
+  bool get browsingPublicWhileAuthed => _browsingPublicWhileAuthed;
+  bool get showPublicPages => !isAuthenticated || _browsingPublicWhileAuthed;
   UserProfile? get currentUser => _currentUser;
   PublicRoute get publicRoute => _publicRoute;
   bool get standaloneResearchView => _standaloneResearchView;
@@ -318,6 +321,7 @@ class AppState extends ChangeNotifier {
 
   void openLanding() {
     _standaloneResearchView = false;
+    _browsingPublicWhileAuthed = isAuthenticated;
     _publicRoute = PublicRoute.landing;
     _errorMessage = null;
     notifyListeners();
@@ -325,8 +329,28 @@ class AppState extends ChangeNotifier {
 
   void openPublicAbout() {
     _standaloneResearchView = false;
+    _browsingPublicWhileAuthed = isAuthenticated;
     _publicRoute = PublicRoute.about;
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  void openDashboard() {
+    _standaloneResearchView = false;
+    _browsingPublicWhileAuthed = false;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setAuthenticatedForTest(
+    UserProfile user, {
+    String token = 'test-jwt',
+  }) {
+    _authToken = token;
+    _currentUser = user;
+    _browsingPublicWhileAuthed = false;
+    _initialized = true;
     notifyListeners();
   }
 
@@ -347,6 +371,13 @@ class AppState extends ChangeNotifier {
 
   void openAuth({bool register = false}) {
     _standaloneResearchView = false;
+    if (isAuthenticated) {
+      _browsingPublicWhileAuthed = false;
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
+    _browsingPublicWhileAuthed = false;
     _authStartRegister = register;
     _publicRoute = PublicRoute.auth;
     _errorMessage = null;
@@ -583,6 +614,7 @@ class AppState extends ChangeNotifier {
     }
     _authToken = null;
     _currentUser = null;
+    _browsingPublicWhileAuthed = false;
     _publicRoute = PublicRoute.landing;
     _sessionStickerCm = _stickerDiameterCm;
     _animals = [];
@@ -600,6 +632,7 @@ class AppState extends ChangeNotifier {
   Future<void> _persistSession(AuthSession session) async {
     _authToken = session.accessToken;
     _currentUser = session.user;
+    _browsingPublicWhileAuthed = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAuthToken, session.accessToken);
   }

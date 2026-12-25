@@ -75,11 +75,20 @@ class AboutScreen extends StatelessWidget {
                       'A calm, low-cost alternative to heavy cattle weighbridges — built so farms, livestock markets, and researchers can weigh animals safely from a single photo.',
                   trailing: isPublic
                       ? HigButton(
-                          label: 'Get Started Free',
-                          trailingIcon: CupertinoIcons.arrow_right,
+                          label: state.isAuthenticated
+                              ? 'Back to Dashboard'
+                              : 'Get Started Free',
+                          icon: state.isAuthenticated
+                              ? CupertinoIcons.square_grid_2x2_fill
+                              : null,
+                          trailingIcon: state.isAuthenticated
+                              ? null
+                              : CupertinoIcons.arrow_right,
                           expand: false,
                           height: isMobile ? 42 : 46,
-                          onPressed: () => state.openAuth(register: true),
+                          onPressed: state.isAuthenticated
+                              ? state.openDashboard
+                              : () => state.openAuth(register: true),
                         )
                       : null,
                 ),
