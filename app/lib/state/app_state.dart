@@ -20,7 +20,7 @@ class AppState extends ChangeNotifier {
   double _stickerDiameterCm = 20.0;
   double _sessionStickerCm = 20.0;
   List<double> _savedCustomStickerSizes = [];
-  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode _themeMode = ThemeMode.system;
   WeightUnit _weightUnit = WeightUnit.kg;
   ModelMemoryMode _modelMemoryMode = ModelMemoryMode.onDemand;
   ModelMemoryStatus? _memoryStatus;
@@ -423,11 +423,11 @@ class AppState extends ChangeNotifier {
     } else {
       _serverUrl = savedUrl;
     }
-    final savedTheme = prefs.getString(_keyThemeMode) ?? 'light';
+    final savedTheme = prefs.getString(_keyThemeMode) ?? 'system';
     _themeMode = switch (savedTheme) {
       'dark' => ThemeMode.dark,
-      'system' => ThemeMode.system,
-      _ => ThemeMode.light,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.system,
     };
 
     if (fetchRemote) {

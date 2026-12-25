@@ -22,11 +22,11 @@ void main() {
   });
 
   test(
-    'AppState defaults to Light Mode + 20 cm + kg and WeightUnit converts accurately',
+    'AppState defaults to System Theme + 20 cm + kg and WeightUnit converts accurately',
     () async {
       final state = AppState();
       await state.loadSettings(fetchRemote: false);
-      expect(state.themeMode, ThemeMode.light);
+      expect(state.themeMode, ThemeMode.system);
       expect(state.stickerDiameterCm, 20.0);
       expect(state.weightUnit, WeightUnit.kg);
 
