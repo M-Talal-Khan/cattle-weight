@@ -1,8 +1,14 @@
 # Progress
-Last updated: 2026-12-25 16:50 PKT
-Current phase / day: Antigravity Opening Hero, 4-Legged 3D Mesh + Dots Stage, Unobscured Scroll Ribbon, HCI Navigation Polish & Verified Android APK Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
+Last updated: 2026-12-25 17:35 PKT
+Current phase / day: True 360° CC0 3D Cattle Model, Real Photo-Traced Bull Silhouette, Luminous Antigravity Cloud-Sky Hue & Unobstructed Mobile 3D Stage Live — Next: Dataset Preparation, Fine-Tuning & Synced GitHub/Kaggle Release
 
 ## Done
+- **True 360° 3D Cattle Model, Real Photo-Traced Cow Silhouette, Antigravity Cloud-Sky Hue & Unobstructed Mobile Layout (Live):**
+  - **Closed 360° 3D Cattle Mesh (`hero_bull_3d_data.dart`, `cattle_3d_stage.dart`):** Upgraded from a single-photo inflated mesh to the classic CC0 `cow.obj` (`alecjacobson/common-3d-test-models`), selectively subdivided and Taubin-smoothed (`3,273` vertices, `6,544` triangles, `9,816` wireframe edges, `1,531` uniform Poisson-disk 3D dots) with true free 360° yaw orbit, a true 360° sliced heart-girth loop, 9 anatomical landmarks snapped directly to the skin, a surface-conforming 20 cm sticker disc, and automatic near-side overlay fade when orbiting to the rear flank.
+  - **Real Photo-Traced Bull Outline (`cattle_outline_data.dart`, `cattle_3d_stage.dart`):** Replaced all crude hand-drawn cow icons (`_BullContourProgressPainter` in desktop scroll rail + mobile scroll pill, and Step 2 mini diagram) with a real side-view silhouette extracted from `sample_images/103_s_169_F.jpg` using our trained `YOLOv8s-seg` mask (Gaussian-smoothed + Douglas-Peucker simplified).
+  - **Clean Antigravity Cloud-Sky Hue (`hig_widgets.dart`):** Replaced the muted flat blue-grey wash with airy sky-azure, cobalt, soft lavender-periwinkle, and warm rose-pearl periphery cloud clusters around a radiant white center veil (light mode) and deep obsidian-indigo nebula glows (dark mode).
+  - **Mobile UI Overlap Fixes (`landing_screen.dart`, `cattle_3d_stage.dart`):** Embedded `CattleScrollProgressPill` directly beneath `PublicTopBar` inside a single `Column` so it can never slide under the navbar; moved mobile (`< 720 px`) `Mesh | Dots | Split` + `Reset` controls **above** the 3D canvas and layer toggles **below** so zero buttons cover the 3D cow; separated mobile callout tags (`Heart Girth`, `Length`, `20 cm Sticker`) with zero overlap.
+  - **Previous Build Bookmarked:** Tagged `v2-liked-antigravity-baseline` at `148830b` alongside `v1-liked-3d-baseline` (`42c97c0`).
 - **Antigravity Plain-Text Opening Fold, 4-Legged 3D Mesh/Dots Stage, Clean Cloud Hue, Clickable 4-Step Stack & HCI Wayfinding Polish (Live):**
   - **Antigravity First-Load Plain-Text Opening Fold (`landing_screen.dart`):** Redesigned the `100dvh` initial viewport so first load displays pure, monumental, classy typography (`Weigh Your Cattle / From a Single Photo.`), two calm actions (`Start Weighing Now` + `Explore 3D Model`), and a quiet scroll cue over a clean multi-lobed cloud-aurora hue — zero media-box clutter on load.
   - **Separated 4-Legged 3D Cattle Anatomy, Exact On-Body 9 Landmarks & 3-Way `Mesh | Dots | Split` Switcher (`hero_bull_3d_data.dart`, `cattle_3d_stage.dart`):**

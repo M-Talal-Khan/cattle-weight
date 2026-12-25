@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
+import 'cattle_outline_data.dart';
 import 'cow_scan_slider.dart';
 import 'hero_bull_3d_data.dart';
 import 'hig_widgets.dart';
@@ -16,12 +17,12 @@ class _StageRepaint extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-/// Flagship 4-Legged Sculptural 3D Cattle Stage with 3-Way View Switcher:
-/// - `3D Mesh` (Watertight 7,874-triangle Gouraud-lit 3D surface + wireframe)
-/// - `3D Dots` (Uniform 1,696-point volumetric 3D point cloud)
+/// Flagship 360-Degree 3D Cattle Stage with 3-Way View Switcher:
+/// - `3D Mesh` (closed Gouraud-lit 3D cattle surface + wireframe, full orbit)
+/// - `3D Dots` (uniform Poisson-disk 3D point cloud)
 /// - `Photo Split` (`CowScanSlider` before/after comparison)
-/// With all 9 canonical YOLOv8-pose anatomical landmarks locked directly on
-/// the 3D bull surface and connected via a 1-tap Apple-glass toggle.
+/// With all 9 canonical YOLOv8-pose anatomical landmark names snapped onto
+/// the 3D surface and connected via a 1-tap Apple-glass toggle.
 class Cattle3DHeroStage extends StatefulWidget {
   const Cattle3DHeroStage({super.key});
 
@@ -88,18 +89,13 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
       if (_velYaw.abs() > 0.002 || _velPitch.abs() > 0.002) {
         _yaw += _velYaw * dt;
         _pitch += _velPitch * dt;
-        if (_yaw > 0.92) {
-          _yaw += (0.92 - _yaw) * (dt * 9.0).clamp(0.0, 1.0);
-          _velYaw *= 0.72;
-        } else if (_yaw < -0.92) {
-          _yaw += (-0.92 - _yaw) * (dt * 9.0).clamp(0.0, 1.0);
-          _velYaw *= 0.72;
-        }
         _pitch = _pitch.clamp(-0.34, 0.42);
         final decay = math.pow(0.032, dt).toDouble();
         _velYaw *= decay;
         _velPitch *= decay;
       } else if (_time - _lastInteractionTime > 2.5) {
+        // Wrap the free 360-degree yaw so the idle spring takes the short way home
+        _yaw = math.atan2(math.sin(_yaw), math.cos(_yaw));
         final targetYaw = 0.05 + 0.38 * math.sin(_time * 0.46);
         final targetPitch = 0.11 + 0.048 * math.cos(_time * 0.35);
         final springStep = (dt * 2.3).clamp(0.0, 1.0);
@@ -141,11 +137,130 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     final c = HigColors.of(context);
     final viewportW = MediaQuery.sizeOf(context).width;
     final isDesktop = viewportW >= 860;
-    final compact = viewportW < 580;
+    final compact = viewportW < 720;
     final is3D = _mode != 2;
 
+    final modeSwitcher = ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: compact
+                ? (c.isDark ? const Color(0xFF1D2433) : const Color(0xFFF0F4FA))
+                : const Color(0xA60F172A),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: compact
+                  ? c.separator
+                  : Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _GlassSegmentTab(
+                icon: CupertinoIcons.cube_fill,
+                label: compact ? 'Mesh' : '3D Mesh',
+                active: _mode == 0,
+                compact: compact,
+                lightSurface: compact && !c.isDark,
+                onTap: () {
+                  setState(() => _mode = 0);
+                  _repaint.ping();
+                },
+              ),
+              _GlassSegmentTab(
+                icon: CupertinoIcons.circle_grid_3x3_fill,
+                label: compact ? 'Dots' : '3D Dots',
+                active: _mode == 1,
+                compact: compact,
+                lightSurface: compact && !c.isDark,
+                onTap: () {
+                  setState(() => _mode = 1);
+                  _repaint.ping();
+                },
+              ),
+              _GlassSegmentTab(
+                icon: CupertinoIcons.slider_horizontal_3,
+                label: compact ? 'Split' : 'Photo Split',
+                active: _mode == 2,
+                compact: compact,
+                lightSurface: compact && !c.isDark,
+                onTap: () => setState(() => _mode = 2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final layerToggles = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppleGlassCapsule(
+            label: compact ? '9 Landmarks' : 'Connect 9 Landmarks',
+            icon: CupertinoIcons.circle_grid_hex,
+            active: _connectLandmarks,
+            darkSurface: !compact || c.isDark,
+            compact: compact,
+            onTap: _toggleConnectLandmarks,
+          ),
+          SizedBox(width: compact ? 5 : 6),
+          AppleGlassCapsule(
+            label: compact ? 'Girth' : '3D Girth & Length',
+            showStatusDot: true,
+            active: _showGirth,
+            darkSurface: !compact || c.isDark,
+            compact: compact,
+            onTap: () {
+              setState(() => _showGirth = !_showGirth);
+              _repaint.ping();
+            },
+          ),
+          SizedBox(width: compact ? 5 : 6),
+          AppleGlassCapsule(
+            label: compact ? 'Sticker' : '20 cm Sticker',
+            showStatusDot: true,
+            active: _showSticker,
+            darkSurface: !compact || c.isDark,
+            compact: compact,
+            onTap: () {
+              setState(() => _showSticker = !_showSticker);
+              _repaint.ping();
+            },
+          ),
+          if (_mode == 0) ...[
+            SizedBox(width: compact ? 5 : 6),
+            AppleGlassCapsule(
+              label: compact ? 'Grid' : 'Mesh Grid',
+              showStatusDot: true,
+              active: _showWireframe,
+              darkSurface: !compact || c.isDark,
+              compact: compact,
+              onTap: () {
+                setState(() => _showWireframe = !_showWireframe);
+                _repaint.ping();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final stageViewport = IndexedStack(
+      index: _mode == 2 ? 1 : 0,
+      children: [
+        _build3DMeshViewport(isDesktop: isDesktop, compact: compact),
+        const CowScanSlider(),
+      ],
+    );
+
     return Container(
-      padding: EdgeInsets.all(isDesktop ? 12 : 8),
+      padding: EdgeInsets.all(isDesktop ? 12 : 10),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: BorderRadius.circular(isDesktop ? 22 : 18),
@@ -154,160 +269,70 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
-            children: [
-              IndexedStack(
-                index: _mode == 2 ? 1 : 0,
-                children: [
-                  _build3DMeshViewport(isDesktop: isDesktop, compact: compact),
-                  const CowScanSlider(),
-                ],
-              ),
-
-              // Top-Left Smoked Apple-Glass 3-Way Mode Switcher (3D Mesh | 3D Dots | Photo Split)
-              Positioned(
-                top: 12,
-                left: 12,
-                right: compact ? 74 : null,
-                child: Align(
-                  alignment: Alignment.centerLeft,
+          if (compact) ...[
+            // Mobile: Place mode switcher & Reset ABOVE the 3D canvas so ZERO buttons cover the cow!
+            Row(
+              children: [
+                Flexible(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xA60F172A),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.22),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _GlassSegmentTab(
-                                icon: CupertinoIcons.cube_fill,
-                                label: compact ? 'Mesh' : '3D Mesh',
-                                active: _mode == 0,
-                                compact: compact,
-                                onTap: () {
-                                  setState(() => _mode = 0);
-                                  _repaint.ping();
-                                },
-                              ),
-                              _GlassSegmentTab(
-                                icon: CupertinoIcons.circle_grid_3x3_fill,
-                                label: compact ? 'Dots' : '3D Dots',
-                                active: _mode == 1,
-                                compact: compact,
-                                onTap: () {
-                                  setState(() => _mode = 1);
-                                  _repaint.ping();
-                                },
-                              ),
-                              _GlassSegmentTab(
-                                icon: CupertinoIcons.slider_horizontal_3,
-                                label: compact ? 'Split' : 'Photo Split',
-                                active: _mode == 2,
-                                compact: compact,
-                                onTap: () => setState(() => _mode = 2),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: modeSwitcher,
                   ),
                 ),
-              ),
-
-              // Top-Right Smoked Apple-Glass Reset Pill
-              if (is3D)
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: AppleGlassCapsule(
-                    label: compact ? 'Reset' : 'Reset Angle',
+                if (is3D) ...[
+                  const SizedBox(width: 6),
+                  AppleGlassCapsule(
+                    label: 'Reset',
                     icon: CupertinoIcons.arrow_counterclockwise,
-                    darkSurface: true,
+                    darkSurface: c.isDark,
                     compact: true,
                     onTap: _resetOrbit,
                   ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            stageViewport,
+            if (is3D) ...[
+              const SizedBox(height: 9),
+              Center(child: layerToggles),
+            ],
+          ] else
+            Stack(
+              children: [
+                stageViewport,
+
+                // Top-Left Smoked Apple-Glass 3-Way Mode Switcher (3D Mesh | 3D Dots | Photo Split)
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: modeSwitcher,
                 ),
 
-              // Bottom Floating Smoked Apple-Glass Layer Dock
-              if (is3D)
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 10,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppleGlassCapsule(
-                            label: compact
-                                ? '9 Landmarks'
-                                : 'Connect 9 Landmarks',
-                            icon: CupertinoIcons.circle_grid_hex,
-                            active: _connectLandmarks,
-                            darkSurface: true,
-                            compact: compact,
-                            onTap: _toggleConnectLandmarks,
-                          ),
-                          SizedBox(width: compact ? 4.5 : 6),
-                          AppleGlassCapsule(
-                            label: compact ? 'Girth' : '3D Girth & Length',
-                            showStatusDot: true,
-                            active: _showGirth,
-                            darkSurface: true,
-                            compact: compact,
-                            onTap: () {
-                              setState(() => _showGirth = !_showGirth);
-                              _repaint.ping();
-                            },
-                          ),
-                          SizedBox(width: compact ? 4.5 : 6),
-                          AppleGlassCapsule(
-                            label: compact ? 'Sticker' : '20 cm Sticker',
-                            showStatusDot: true,
-                            active: _showSticker,
-                            darkSurface: true,
-                            compact: compact,
-                            onTap: () {
-                              setState(() => _showSticker = !_showSticker);
-                              _repaint.ping();
-                            },
-                          ),
-                          if (_mode == 0) ...[
-                            SizedBox(width: compact ? 4.5 : 6),
-                            AppleGlassCapsule(
-                              label: compact ? 'Grid' : 'Mesh Grid',
-                              showStatusDot: true,
-                              active: _showWireframe,
-                              darkSurface: true,
-                              compact: compact,
-                              onTap: () {
-                                setState(
-                                  () => _showWireframe = !_showWireframe,
-                                );
-                                _repaint.ping();
-                              },
-                            ),
-                          ],
-                        ],
-                      ),
+                // Top-Right Smoked Apple-Glass Reset Pill
+                if (is3D)
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: AppleGlassCapsule(
+                      label: 'Reset Angle',
+                      icon: CupertinoIcons.arrow_counterclockwise,
+                      darkSurface: true,
+                      compact: true,
+                      onTap: _resetOrbit,
                     ),
                   ),
-                ),
-            ],
-          ),
+
+                // Bottom Floating Smoked Apple-Glass Layer Dock
+                if (is3D)
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 10,
+                    child: Center(child: layerToggles),
+                  ),
+              ],
+            ),
 
           const SizedBox(height: 11),
 
@@ -323,8 +348,8 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                   _mode == 2
                       ? 'Drag the handle across the bull to compare original photo and automatic body + sticker lock.'
                       : (_mode == 1
-                            ? 'Drag anywhere to orbit the 1,696-point Depth Pro cloud and connected 9-landmark rig.'
-                            : 'Drag anywhere to orbit the 3D bull surface mesh and connected 9-point skeletal rig.'),
+                            ? 'Drag to spin the 3D point cloud a full 360° with the connected 9-landmark rig.'
+                            : 'Drag to spin the 3D cattle mesh a full 360° with the connected 9-point rig.'),
                   style: TextStyle(
                     color: c.secondaryLabel,
                     fontSize: 13.4,
@@ -336,7 +361,9 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                   children: [
                     _metricSpan(
                       c,
-                      _mode == 1 ? '1,696' : '7,874',
+                      _mode == 1
+                          ? _fmtCount(HeroBull3DData.dotIndices.length)
+                          : _fmtCount(HeroBull3DData.triangleCount),
                       _mode == 1 ? '3D dots' : '3D tris',
                     ),
                     _dot(c),
@@ -376,8 +403,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
               _lastInteractionTime = _time;
             },
             onPanUpdate: (d) {
-              final yawGain = _yaw.abs() > 0.88 ? 0.0032 : 0.0072;
-              _yaw = (_yaw + d.delta.dx * yawGain).clamp(-1.12, 1.12);
+              _yaw += d.delta.dx * 0.0072;
               _pitch = (_pitch + d.delta.dy * 0.0052).clamp(-0.34, 0.42);
               _lastInteractionTime = _time;
               _repaint.ping();
@@ -444,6 +470,16 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     padding: const EdgeInsets.symmetric(horizontal: 7),
     child: Text('·', style: TextStyle(color: c.tertiaryLabel)),
   );
+
+  static String _fmtCount(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
 }
 
 class _GlassSegmentTab extends StatelessWidget {
@@ -453,16 +489,26 @@ class _GlassSegmentTab extends StatelessWidget {
     required this.active,
     required this.compact,
     required this.onTap,
+    this.lightSurface = false,
   });
 
   final IconData icon;
   final String label;
   final bool active;
   final bool compact;
+  final bool lightSurface;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    final activeBg = lightSurface
+        ? Colors.white
+        : Colors.white.withValues(alpha: 0.22);
+    final activeFg = lightSurface ? c.label : Colors.white;
+    final idleFg = lightSurface
+        ? c.secondaryLabel
+        : Colors.white.withValues(alpha: 0.72);
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -474,33 +520,36 @@ class _GlassSegmentTab extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           curve: HigMotion.easeOut,
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 8.5 : 11.5,
-            vertical: compact ? 5.2 : 6.2,
+            horizontal: compact ? 10 : 11.5,
+            vertical: compact ? 5.6 : 6.2,
           ),
           decoration: BoxDecoration(
-            color: active
-                ? Colors.white.withValues(alpha: 0.22)
-                : Colors.transparent,
+            color: active ? activeBg : Colors.transparent,
             borderRadius: BorderRadius.circular(99),
+            boxShadow: active && lightSurface
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: compact ? 12.0 : 13.0,
-                color: active
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.68),
+                size: compact ? 12.2 : 13.0,
+                color: active ? (lightSurface ? c.accent : activeFg) : idleFg,
               ),
               const SizedBox(width: 5.0),
               Text(
                 label,
                 style: TextStyle(
-                  color: active
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.74),
-                  fontSize: compact ? 11.5 : 12.4,
+                  color: active ? activeFg : idleFg,
+                  fontSize: compact ? 12.0 : 12.4,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: -0.1,
                 ),
@@ -564,7 +613,7 @@ class _Bull3DMeshPainter extends CustomPainter {
     );
 
     final isCompact = w < 520;
-    final center = Offset(w * 0.50, h * (isCompact ? 0.48 : 0.495));
+    final center = Offset(w * 0.50, h * (isCompact ? 0.47 : 0.485));
     final glowRad = math.min(w, h) * 0.66;
     canvas.drawCircle(
       center,
@@ -590,7 +639,9 @@ class _Bull3DMeshPainter extends CustomPainter {
     final cp = math.cos(pitch);
     final sp = math.sin(pitch);
 
-    final modelScale = math.min(w * 0.365, h * 0.45);
+    final modelScale = isCompact
+        ? math.min(w * 0.39, h * 0.50)
+        : math.min(w * 0.355, h * 0.425);
     const camDist = 2.68;
 
     Offset project3D(double x, double y, double z) {
@@ -709,13 +760,13 @@ class _Bull3DMeshPainter extends CustomPainter {
         scanBoost = (1.0 - dScan / 0.11) * 0.16;
       }
 
-      final cr = (br * lit + fresnel * 44.0 + scanBoost * 120.0)
+      final cr = (br * lit + fresnel * 24.0 + scanBoost * 105.0)
           .round()
           .clamp(0, 255);
-      final cg = (bg * lit + fresnel * 112.0 + scanBoost * 185.0)
+      final cg = (bg * lit + fresnel * 62.0 + scanBoost * 165.0)
           .round()
           .clamp(0, 255);
-      final cb = (bb * lit + fresnel * 210.0 + scanBoost * 245.0)
+      final cb = (bb * lit + fresnel * 124.0 + scanBoost * 225.0)
           .round()
           .clamp(0, 255);
 
@@ -733,7 +784,7 @@ class _Bull3DMeshPainter extends CustomPainter {
 
       for (var k = 0; k < sortedDots.length; k++) {
         final vi = sortedDots[k];
-        final isBack = vi >= HeroBull3DData.frontVertexCount;
+        final isBack = _rnz[vi] < -0.08;
         final argb = _vColor[vi];
         final cr = (argb >> 16) & 255;
         final cg = (argb >> 8) & 255;
@@ -844,6 +895,18 @@ class _Bull3DMeshPainter extends CustomPainter {
       );
     }
 
+    // Near-side overlays (sticker, landmarks, HUD tags) fade out as the free
+    // 360-degree orbit turns the far flank toward the camera.
+    final nearVis = ((math.cos(yaw) - 0.06) / 0.30).clamp(0.0, 1.0);
+    if (nearVis <= 0.01) return;
+    final layered = nearVis < 0.99;
+    if (layered) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(255, 255, 255, nearVis),
+      );
+    }
+
     // Surface-Conforming 3D 20 cm Yellow Reference Sticker Disc & Normal
     Offset? stickerCenter2D;
     if (showSticker) {
@@ -873,8 +936,13 @@ class _Bull3DMeshPainter extends CustomPainter {
           ..strokeWidth = 1.6,
       );
       const sc = HeroBull3DData.stickerCenter;
-      final pCenter = project3D(sc[0], sc[1], sc[2] + 0.004);
-      final pNormal = project3D(sc[0], sc[1], sc[2] + 0.10);
+      const sn = HeroBull3DData.stickerNormal;
+      final pCenter = project3D(sc[0], sc[1], sc[2]);
+      final pNormal = project3D(
+        sc[0] + sn[0] * 0.10,
+        sc[1] + sn[1] * 0.10,
+        sc[2] + sn[2] * 0.10,
+      );
       canvas.drawLine(
         pCenter,
         pNormal,
@@ -953,8 +1021,8 @@ class _Bull3DMeshPainter extends CustomPainter {
     }
 
     Offset clampHud(Offset p) => Offset(
-      p.dx.clamp(58.0, w - 58.0),
-      p.dy.clamp(58.0, h - 56.0),
+      p.dx.clamp(54.0, w - 54.0),
+      isCompact ? p.dy.clamp(22.0, h - 22.0) : p.dy.clamp(56.0, h - 58.0),
     );
 
     if (showGirth) {
@@ -962,8 +1030,8 @@ class _Bull3DMeshPainter extends CustomPainter {
       if (pTop != null) {
         _drawSmokedGlassTag(
           canvas,
-          '3D Heart Girth',
-          clampHud(pTop + const Offset(0, -22)),
+          isCompact ? 'Heart Girth' : '3D Heart Girth',
+          clampHud(pTop + Offset(isCompact ? -18 : 0, isCompact ? -22 : -24)),
           anchor: pTop,
           accentDot: const Color(0xFFFBBF24),
         );
@@ -974,8 +1042,10 @@ class _Bull3DMeshPainter extends CustomPainter {
         final midBody = Offset.lerp(pSh, pPn, 0.24)!;
         _drawSmokedGlassTag(
           canvas,
-          'Body Length',
-          clampHud(midBody + const Offset(-8, 25)),
+          isCompact ? 'Length' : 'Body Length',
+          clampHud(
+            midBody + Offset(isCompact ? -28 : -10, isCompact ? 34 : 28),
+          ),
           anchor: midBody,
           accentDot: const Color(0xFF93C5FD),
         );
@@ -987,12 +1057,13 @@ class _Bull3DMeshPainter extends CustomPainter {
         '20 cm Sticker',
         clampHud(
           stickerCenter2D +
-              Offset(isCompact ? 12 : 10, isCompact ? 27 : -28),
+              Offset(isCompact ? 26 : 16, isCompact ? -76 : -44),
         ),
         anchor: stickerCenter2D,
         accentDot: const Color(0xFFFACC15),
       );
     }
+    if (layered) canvas.restore();
   }
 
   void _drawSurfaceGirthHalf({
@@ -1606,19 +1677,18 @@ class _PlateMiniDiagramPainter extends CustomPainter {
       canvas.drawCircle(Offset(cx, cy - 9.5), 2.0, Paint()..color = col);
       canvas.drawCircle(Offset(cx, cy + 9.5), 2.0, Paint()..color = col);
     } else if (stageIndex == 1) {
-      final p = Path()
-        ..moveTo(5, cy + 2)
-        ..quadraticBezierTo(12, cy - 10, 20, cy - 7)
-        ..lineTo(38, cy - 7)
-        ..quadraticBezierTo(41, cy, 38, cy + 9)
-        ..lineTo(34, cy + 9)
-        ..lineTo(33, cy + 3)
-        ..lineTo(17, cy + 3)
-        ..lineTo(15, cy + 9)
-        ..lineTo(11, cy + 9)
-        ..close();
-      canvas.drawPath(p, Paint()..color = col.withValues(alpha: 0.16));
-      canvas.drawPath(p, stroke);
+      final p = CattleOutline.pathIn(
+        Rect.fromLTWH(3, 3, size.width - 6, size.height - 6),
+      );
+      canvas.drawPath(p, Paint()..color = col.withValues(alpha: 0.18));
+      canvas.drawPath(
+        p,
+        Paint()
+          ..color = col
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..strokeJoin = StrokeJoin.round,
+      );
     } else if (stageIndex == 2) {
       final pts = [
         Offset(8, cy - 5),
@@ -1977,93 +2047,9 @@ class CattleScrollDepthOverlay extends StatelessWidget {
     final showRight3DTrack = viewportW >= 1040;
 
     if (!showRight3DTrack) {
-      // Mobile & Tablet: Sleek floating top zig-zag progress strip (always visible in front of cards!)
-      return Positioned(
-        top: 66,
-        left: 14,
-        right: 14,
-        child: IgnorePointer(
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: AnimatedBuilder(
-                animation: scrollController,
-                builder: (context, _) {
-                  final p = _progress();
-                  // Keep opening plain-text hero completely quiet until scrolling starts!
-                  final visible = p > 0.015;
-                  return AnimatedOpacity(
-                    opacity: visible ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 180),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                        child: Container(
-                          height: 22,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: c.isDark
-                                ? const Color(0xCC141923)
-                                : Colors.white.withValues(alpha: 0.84),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: c.isDark
-                                  ? Colors.white.withValues(alpha: 0.14)
-                                  : c.separator,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 22,
-                                height: 15,
-                                child: CustomPaint(
-                                  painter: _BullContourProgressPainter(
-                                    progress: p,
-                                    accent: c.accent,
-                                    track: c.tertiaryLabel.withValues(
-                                      alpha: 0.32,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 12,
-                                  child: CustomPaint(
-                                    painter: _HorizontalZigZagTapePainter(
-                                      progress: p,
-                                      colors: c,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${(p * 100).round()}%',
-                                style: TextStyle(
-                                  color: c.label,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: const [
-                                    ui.FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      );
+      // Mobile / tablet progress bar is embedded directly under PublicTopBar
+      // via `CattleScrollProgressPill` so it never collides with the navbar!
+      return const SizedBox.shrink();
     }
 
     // Desktop (`>= 1040px`): Dedicated Unobscured Right-Margin 3D Zig-Zag Cattle Ribbon!
@@ -2409,6 +2395,102 @@ class _HorizontalZigZagTapePainter extends CustomPainter {
       oldDelegate.progress != progress;
 }
 
+class CattleScrollProgressPill extends StatelessWidget {
+  const CattleScrollProgressPill({super.key, required this.scrollController});
+
+  final ScrollController scrollController;
+
+  double _progress() {
+    if (!scrollController.hasClients) return 0.0;
+    final pos = scrollController.position;
+    if (!pos.hasContentDimensions || pos.maxScrollExtent <= 1.0) return 0.0;
+    return (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HigColors.of(context);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: scrollController,
+        builder: (context, _) {
+          final p = _progress();
+          final visible = p > 0.015;
+          return AnimatedOpacity(
+            opacity: visible ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 180),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  decoration: BoxDecoration(
+                    color: c.isDark
+                        ? const Color(0xE0141923)
+                        : Colors.white.withValues(alpha: 0.90),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: c.isDark
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : c.separator,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 19,
+                        child: CustomPaint(
+                          painter: _BullContourProgressPainter(
+                            progress: p,
+                            accent: c.accent,
+                            track: c.tertiaryLabel.withValues(alpha: 0.30),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: SizedBox(
+                          height: 14,
+                          child: CustomPaint(
+                            painter: _HorizontalZigZagTapePainter(
+                              progress: p,
+                              colors: c,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Text(
+                        '${(p * 100).round()}%',
+                        style: TextStyle(
+                          color: c.label,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _BullContourProgressPainter extends CustomPainter {
   const _BullContourProgressPainter({
     required this.progress,
@@ -2422,39 +2504,37 @@ class _BullContourProgressPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final bullPath = Path()
-      ..moveTo(w * 0.08, h * 0.48)
-      ..quadraticBezierTo(w * 0.18, h * 0.18, w * 0.27, h * 0.28)
-      ..quadraticBezierTo(w * 0.38, h * 0.10, w * 0.48, h * 0.26)
-      ..lineTo(w * 0.84, h * 0.25)
-      ..quadraticBezierTo(w * 0.94, h * 0.28, w * 0.90, h * 0.86)
-      ..moveTo(w * 0.12, h * 0.52)
-      ..quadraticBezierTo(w * 0.26, h * 0.68, w * 0.36, h * 0.86)
-      ..moveTo(w * 0.40, h * 0.62)
-      ..lineTo(w * 0.82, h * 0.60);
+    final bullPath = CattleOutline.pathIn(Offset.zero & size);
+
+    // Base real-photo cow silhouette (soft tonal fill + crisp hairline)
+    canvas.drawPath(
+      bullPath,
+      Paint()
+        ..color = track.withValues(alpha: 0.55)
+        ..style = PaintingStyle.fill,
+    );
+
+    // Left-to-right progress fill inside the real cow silhouette
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTWH(0, 0, size.width * progress.clamp(0.08, 1.0), size.height),
+    );
+    canvas.drawPath(
+      bullPath,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.fill,
+    );
+    canvas.restore();
 
     canvas.drawPath(
       bullPath,
       Paint()
         ..color = track
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7
-        ..strokeCap = StrokeCap.round,
+        ..strokeWidth = 0.75
+        ..strokeJoin = StrokeJoin.round,
     );
-
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, w * progress.clamp(0.08, 1.0), h));
-    canvas.drawPath(
-      bullPath,
-      Paint()
-        ..color = accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.95
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.restore();
   }
 
   @override

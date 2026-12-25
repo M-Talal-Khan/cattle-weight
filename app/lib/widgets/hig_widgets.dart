@@ -232,44 +232,79 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
       return ((raw % span) + span) % span - h * 0.25;
     }
 
-    // Cloud 1 — Airy Sky-Sapphire Bloom (Upper-Left Periphery)
+    // Soft, clean Antigravity-style atmospheric cloud aurora around the periphery
+    // so the center behind typography stays pure, crisp, and luminous.
+    // Cloud 1 — Airy Sky-Azure (Upper-Left)
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.18 + 0.06 * math.sin(t * 0.16)) + pxShift * 0.03,
-        wrapParallaxY(0.16 + 0.04 * math.cos(t * 0.14), 0.05) + pyShift * 0.03,
+        w * (0.12 + 0.05 * math.sin(t * 0.14)) + pxShift * 0.03,
+        wrapParallaxY(0.14 + 0.04 * math.cos(t * 0.12), 0.045) + pyShift * 0.03,
       ),
-      radius: maxDim * 0.46,
-      tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF60A5FA),
-      alpha: (colors.isDark ? 0.17 : 0.125) * intensity,
-      phase: t * 0.18,
+      radius: maxDim * 0.44,
+      tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF38BDF8),
+      alpha: (colors.isDark ? 0.22 : 0.20) * intensity,
+      phase: t * 0.16,
     );
 
-    // Cloud 2 — Clean Luminous Cerulean-Ice Bloom (Upper-Right Periphery)
+    // Cloud 2 — Clean Cobalt-Sapphire (Upper-Right)
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.83 + 0.05 * math.cos(t * 0.18)) - pxShift * 0.04,
-        wrapParallaxY(0.24 + 0.05 * math.sin(t * 0.15), 0.08) - pyShift * 0.03,
+        w * (0.88 + 0.04 * math.cos(t * 0.15)) - pxShift * 0.035,
+        wrapParallaxY(0.22 + 0.04 * math.sin(t * 0.13), 0.07) - pyShift * 0.03,
       ),
       radius: maxDim * 0.42,
-      tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF38BDF8),
-      alpha: (colors.isDark ? 0.14 : 0.105) * intensity,
-      phase: t * 0.15 + 1.6,
+      tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF60A5FA),
+      alpha: (colors.isDark ? 0.18 : 0.19) * intensity,
+      phase: t * 0.14 + 1.5,
     );
 
-    // Cloud 3 — Soft Periwinkle Horizon Mist (Lower Atmosphere)
+    // Cloud 3 — Soft Lavender-Periwinkle Mist (Lower-Left Horizon)
     _drawSoftCloudCluster(
       canvas: canvas,
       center: Offset(
-        w * (0.52 + 0.08 * math.sin(t * 0.13 + 1.1)) + pxShift * 0.04,
-        wrapParallaxY(0.84 + 0.04 * math.cos(t * 0.17), 0.11) + pyShift * 0.04,
+        w * (0.24 + 0.06 * math.sin(t * 0.11 + 1.2)) + pxShift * 0.035,
+        wrapParallaxY(0.84 + 0.04 * math.cos(t * 0.14), 0.095) + pyShift * 0.035,
       ),
-      radius: maxDim * 0.48,
-      tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFF818CF8),
-      alpha: (colors.isDark ? 0.12 : 0.088) * intensity,
-      phase: t * 0.14 + 3.1,
+      radius: maxDim * 0.45,
+      tint: colors.isDark ? const Color(0xFF6366F1) : const Color(0xFFA5B4FC),
+      alpha: (colors.isDark ? 0.16 : 0.18) * intensity,
+      phase: t * 0.13 + 2.8,
     );
+
+    // Cloud 4 — Warm Airy Rose-Pearl Accent (Lower-Right Drift — gives true Antigravity depth without mud!)
+    _drawSoftCloudCluster(
+      canvas: canvas,
+      center: Offset(
+        w * (0.84 + 0.05 * math.cos(t * 0.12 + 0.9)) - pxShift * 0.03,
+        wrapParallaxY(0.78 + 0.05 * math.sin(t * 0.14 + 0.7), 0.085) -
+            pyShift * 0.03,
+      ),
+      radius: maxDim * 0.36,
+      tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFFE0C3FC),
+      alpha: (colors.isDark ? 0.11 : 0.14) * intensity,
+      phase: t * 0.12 + 4.1,
+    );
+
+    // Center Luminance Veil (Light Mode): keeps text area radiant & whisper-clean
+    if (!colors.isDark && !calmMode) {
+      final veilCenter = Offset(w * 0.5, h * 0.46);
+      final veilR = math.min(w, h) * 0.62;
+      canvas.drawCircle(
+        veilCenter,
+        veilR,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              Colors.white.withValues(alpha: 0.68),
+              Colors.white.withValues(alpha: 0.28),
+              Colors.white.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ).createShader(Rect.fromCircle(center: veilCenter, radius: veilR)),
+      );
+    }
   }
 
   @override

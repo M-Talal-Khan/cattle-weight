@@ -353,7 +353,7 @@ class _LandingScreenState extends State<LandingScreen> {
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 640),
                               child: Text(
-                                'Switch between the sculpted 3D surface mesh, the 1,696-point Depth Pro cloud, and the original photo split — or toggle the connected 9-point skeletal rig.',
+                                'Switch between the full 360° 3D cattle mesh, the uniform 1,531-point 3D cloud, and the original photo split — or toggle the connected 9-point skeletal rig.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: c.secondaryLabel,
@@ -489,7 +489,8 @@ class _LandingScreenState extends State<LandingScreen> {
                 onJumpToSection: _scrollToSection,
               ),
 
-            // 3. FLOATING MINIMAL GLASS NAVBAR (Unmutated when signed in!)
+            // 3. FLOATING MINIMAL GLASS NAVBAR + EMBEDDED MOBILE SCROLL PROGRESS PILL
+            // (Column guarantees the progress bar NEVER overlaps or hides under the navbar!)
             Positioned(
               top: 0,
               left: 0,
@@ -501,21 +502,35 @@ class _LandingScreenState extends State<LandingScreen> {
                     horizontal: isDesktop ? 24 : 12,
                     vertical: isDesktop ? 14 : 10,
                   ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1280),
-                      child: PublicTopBar(
-                        activeTab: 'overview',
-                        floatingPill: true,
-                        onOverview: () => _scrollToSection(0),
-                        onModel3D: () => _scrollToSection(1),
-                        onAbout: () => _scrollToSection(2),
-                        onPipeline: () => _scrollToSection(3),
-                        onResearch: state.openResearchMonograph,
-                        onSignIn: () => state.openAuth(register: false),
-                        onGetStarted: () => state.openAuth(register: true),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1280),
+                          child: PublicTopBar(
+                            activeTab: 'overview',
+                            floatingPill: true,
+                            onOverview: () => _scrollToSection(0),
+                            onModel3D: () => _scrollToSection(1),
+                            onAbout: () => _scrollToSection(2),
+                            onPipeline: () => _scrollToSection(3),
+                            onResearch: state.openResearchMonograph,
+                            onSignIn: () => state.openAuth(register: false),
+                            onGetStarted: () => state.openAuth(register: true),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (widget.enable3DStage && !hasRight3DTrack) ...[
+                        const SizedBox(height: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: CattleScrollProgressPill(
+                            scrollController: _scrollController,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
