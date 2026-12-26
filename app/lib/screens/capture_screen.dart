@@ -1294,58 +1294,133 @@ class _CaptureScreenState extends State<CaptureScreen> {
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (ctx, cns) {
+              Future<void> openZoomEditor() async {
+                final coords = await showManualStickerCircleDialog(
+                  context,
+                  item: item,
+                  onResetToAuto: () =>
+                      state.clearQueueItemManualSticker(item.id),
+                );
+                if (coords != null) {
+                  state.setQueueItemManualSticker(
+                    item.id,
+                    centerX: coords.centerX,
+                    centerY: coords.centerY,
+                    radiusPx: coords.radiusPx,
+                  );
+                }
+              }
+
               final sideBySide = cns.maxWidth >= 520;
-              final fullPreview = ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: item.hasManualSticker || prev == null
-                    ? ManualStickerOverlayPreview(
-                        imageBytes: item.imageBytes,
-                        centerX: effCx,
-                        centerY: effCy,
-                        radiusPx: effR,
-                        height: 230,
-                      )
-                    : _decodeB64Image(prev.previewPngBase64, height: 230),
-              );
-              final zoomBox = Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.surfaceWell,
-                  borderRadius: BorderRadius.circular(14),
+              final fullPreview = GestureDetector(
+                onTap: openZoomEditor,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(
+                      children: [
+                        item.hasManualSticker || prev == null
+                            ? ManualStickerOverlayPreview(
+                                imageBytes: item.imageBytes,
+                                centerX: effCx,
+                                centerY: effCy,
+                                radiusPx: effR,
+                                height: 230,
+                              )
+                            : _decodeB64Image(
+                                prev.previewPngBase64,
+                                height: 230,
+                              ),
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xC20F172A),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.search,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Tap to zoom 14×',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: item.hasManualSticker || prev == null
-                          ? ManualStickerOverlayPreview(
-                              imageBytes: item.imageBytes,
-                              centerX: effCx,
-                              centerY: effCy,
-                              radiusPx: effR,
-                              height: 135,
-                              zoomCrop: true,
-                            )
-                          : _decodeB64Image(prev.zoomPngBase64, height: 135),
+              );
+              final zoomBox = GestureDetector(
+                onTap: openZoomEditor,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.surfaceWell,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item.hasManualSticker
-                          ? 'Manual Circle Set ✓'
-                          : 'Zoomed Sticker Lock',
-                      style: TextStyle(
-                        color: item.hasManualSticker ? c.accent : c.label,
-                        fontSize: 13.6,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: item.hasManualSticker || prev == null
+                              ? ManualStickerOverlayPreview(
+                                  imageBytes: item.imageBytes,
+                                  centerX: effCx,
+                                  centerY: effCy,
+                                  radiusPx: effR,
+                                  height: 135,
+                                  zoomCrop: true,
+                                )
+                              : _decodeB64Image(
+                                  prev.zoomPngBase64,
+                                  height: 135,
+                                ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          item.hasManualSticker
+                              ? 'Manual Circle Set ✓'
+                              : 'Zoomed Sticker Lock',
+                          style: TextStyle(
+                            color: item.hasManualSticker ? c.accent : c.label,
+                            fontSize: 13.6,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.stickerCm.toStringAsFixed(1)} cm  •  ${effDiamPx.toStringAsFixed(0)} px wide',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: c.secondaryLabel,
+                            fontSize: 12.4,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.stickerCm.toStringAsFixed(1)} cm  •  ${effDiamPx.toStringAsFixed(0)} px wide',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.secondaryLabel, fontSize: 12.4),
-                    ),
-                  ],
+                  ),
                 ),
               );
               if (!sideBySide) {
@@ -1367,86 +1442,135 @@ class _CaptureScreenState extends State<CaptureScreen> {
             },
           ),
           const SizedBox(height: 10),
-          // Optional Hand-Adjusted True Circle Bar
+          // Optional Hand-Adjusted True Circle Bar (with explicit accuracy warning!)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: c.surfaceWell,
+              color: item.hasManualSticker
+                  ? c.amber.withValues(alpha: c.isDark ? 0.16 : 0.10)
+                  : c.surfaceWell,
               borderRadius: BorderRadius.circular(12),
+              border: item.hasManualSticker
+                  ? Border.all(color: c.amber.withValues(alpha: 0.42))
+                  : null,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  item.hasManualSticker
-                      ? 'Using your hand-adjusted circle.'
-                      : 'Sticker slightly off or bent? Adjust circle (optional).',
-                  style: TextStyle(
-                    color: c.secondaryLabel,
-                    fontSize: 12.6,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
                 Row(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (item.hasManualSticker && prev != null)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () =>
-                            state.clearQueueItemManualSticker(item.id),
-                        child: const Text('Reset Auto'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1.5),
+                      child: Icon(
+                        CupertinoIcons.exclamationmark_triangle_fill,
+                        size: 14.5,
+                        color: c.amber,
                       ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        backgroundColor: c.cardSolid,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                      onPressed: () async {
-                        final coords = await showManualStickerCircleDialog(
-                          context,
-                          item: item,
-                          onResetToAuto: () =>
-                              state.clearQueueItemManualSticker(item.id),
-                        );
-                        if (coords != null) {
-                          state.setQueueItemManualSticker(
-                            item.id,
-                            centerX: coords.centerX,
-                            centerY: coords.centerY,
-                            radiusPx: coords.radiusPx,
-                          );
-                        }
-                      },
-                      icon: Icon(
-                        CupertinoIcons.circle_grid_3x3,
-                        size: 14,
-                        color: c.accent,
-                      ),
-                      label: Text(
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
                         item.hasManualSticker
-                            ? 'Edit Circle'
-                            : 'Adjust Circle (Optional)',
+                            ? 'Manual circle active — small hand errors shift 3D weight heavily. Tap Reset Auto if the automatic lock was already close.'
+                            : 'Only adjust if the detected ring is obviously too small, too large, or off the sticker — hand tweaks usually worsen accuracy.',
                         style: TextStyle(
-                          color: c.accent,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          color: item.hasManualSticker
+                              ? c.label
+                              : c.secondaryLabel,
+                          fontSize: 12.3,
+                          height: 1.36,
+                          fontWeight: item.hasManualSticker
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                         ),
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 7),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (item.hasManualSticker && prev != null)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: c.cardSolid,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                          onPressed: () =>
+                              state.clearQueueItemManualSticker(item.id),
+                          icon: Icon(
+                            CupertinoIcons.arrow_counterclockwise,
+                            size: 13,
+                            color: c.accent,
+                          ),
+                          label: Text(
+                            'Reset Auto',
+                            style: TextStyle(
+                              color: c.accent,
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: c.cardSolid,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                        onPressed: () async {
+                          final coords = await showManualStickerCircleDialog(
+                            context,
+                            item: item,
+                            onResetToAuto: () =>
+                                state.clearQueueItemManualSticker(item.id),
+                          );
+                          if (coords != null) {
+                            state.setQueueItemManualSticker(
+                              item.id,
+                              centerX: coords.centerX,
+                              centerY: coords.centerY,
+                              radiusPx: coords.radiusPx,
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          CupertinoIcons.search,
+                          size: 14,
+                          color: c.accent,
+                        ),
+                        label: Text(
+                          item.hasManualSticker
+                              ? 'Zoom & Edit Circle'
+                              : 'Zoom & Adjust Circle (If Wrong)',
+                          style: TextStyle(
+                            color: c.accent,
+                            fontSize: 12.4,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

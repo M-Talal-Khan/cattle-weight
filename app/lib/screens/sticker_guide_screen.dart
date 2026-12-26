@@ -458,7 +458,7 @@ class _StickerGuideScreenState extends State<StickerGuideScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Tip: If your sticker ever bends or tilts on the cow, use the optional "Adjust Circle by Hand" tool during confirmation — keep the green ring a true circle and size it so the sticker touches the circle at a minimum of two opposite points.',
+                      'Tip: Keep the automatic sticker lock whenever it looks close — casual hand tweaks can skew 3D weight heavily. Only use "Zoom & Adjust Circle" if the detected ring is obviously too small, too large, missed, or bent on a curved flank (size the true 1:1 circle to touch two opposite points).',
                       style: TextStyle(
                         color: c.accent,
                         fontSize: 13.8,

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
@@ -13,6 +14,7 @@ import 'package:cattleweight/state/app_state.dart';
 import 'package:cattleweight/theme/apple_hig.dart';
 import 'package:cattleweight/widgets/cattle_3d_stage.dart';
 import 'package:cattleweight/widgets/cow_scan_slider.dart';
+import 'package:cattleweight/widgets/manual_sticker_editor.dart';
 import 'package:cattleweight/widgets/weight_dialogs.dart';
 
 void main() {
@@ -361,6 +363,107 @@ void main() {
 
       expect(find.text('Active Herd'), findsOneWidget);
       expect(state.showPublicPages, isFalse);
+    },
+  );
+
+  testWidgets(
+    'ManualStickerEditorDialog renders accuracy warning, 1x-14x zoom controls, and mobile layout cleanly',
+    (tester) async {
+      // Valid 1x1 RGBA PNG for ui.decodeImageFromList in test bindings
+      final tinyPng = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      );
+      final qItem = WeighQueueItem(
+        id: 'q_zoom_test',
+        filename: 'bull.jpg',
+        imageBytes: tinyPng,
+        stickerCm: 20.0,
+        addedAt: DateTime.utc(2026, 12, 26),
+        stickerPreview: const StickerPreviewResult(
+          sticker: StickerPreviewInfo(
+            found: true,
+            centerX: 0.5,
+            centerY: 0.5,
+            radiusPx: 18.0,
+            diameterPx: 36.0,
+            scaleFactor: 0.555,
+          ),
+          previewPngBase64: '',
+          zoomPngBase64: '',
+          timingMs: {'sticker': 85},
+          mode: 'real_models',
+        ),
+      );
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      ManualStickerCoords? applied;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppleHigTheme.light(),
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    applied = await showManualStickerCircleDialog(
+                      ctx,
+                      item: qItem,
+                    );
+                  },
+                  child: const Text('Open Editor'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Open Editor'));
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      });
+      await tester.pumpAndSettle();
+
+      // 1. Accuracy caution warning is visible right at the top
+      expect(
+        find.textContaining(
+          'Only use this if the auto-detected circle is obviously too small, too large',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Use Auto'), findsOneWidget);
+
+      // 2. Zoom controls (Fit 1x, Sticker 5x, Close 10x, Move Circle, Pan Photo) work on mobile without overflow
+      expect(find.text('Fit 1×'), findsOneWidget);
+      expect(find.text('Sticker 5×'), findsOneWidget);
+      expect(find.text('Close 10×'), findsOneWidget);
+      expect(find.text('Move Circle'), findsOneWidget);
+      expect(find.text('Pan Photo'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Close 10×'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Close 10×'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('10.0×'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Fit 1×'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Fit 1×'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('1.0×'), findsOneWidget);
+
+      await tester.ensureVisible(find.textContaining('Apply'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.textContaining('Apply'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      expect(applied, isNotNull);
     },
   );
 }

@@ -407,17 +407,21 @@ class _ResultScreenState extends State<ResultScreen> {
                         HigSection(
                           padding: const EdgeInsets.all(16),
                           footer:
-                              'Blue outline shows the detected body shape • Circle marks the reference sticker • Connected dots show body measurement points.',
+                              'Pinch or scroll on the photo to zoom in • Blue outline shows body shape • Circle marks reference sticker • Connected dots show landmarks.',
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(14),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
-                                  maxHeight: 440,
+                                  maxHeight: 460,
                                 ),
-                                child: Image.memory(
-                                  activeBytes,
-                                  fit: BoxFit.contain,
+                                child: InteractiveViewer(
+                                  minScale: 1.0,
+                                  maxScale: 6.0,
+                                  child: Image.memory(
+                                    activeBytes,
+                                    fit: BoxFit.contain,
+                                  ),
                                 ),
                               ),
                             ),

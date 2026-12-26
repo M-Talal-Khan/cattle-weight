@@ -68,7 +68,7 @@ class _LandingScreenState extends State<LandingScreen> {
     ),
     (
       q: 'What if the sticker sits on a curved side or gets missed?',
-      a: 'KiloMoo shows a live zoomed preview before estimating weight. You can optionally place or nudge a translucent 1:1 circle yourself so it touches the sticker at minimum two opposite points.',
+      a: 'KiloMoo shows a live zoomed preview before estimating weight. Keep the automatic sub-pixel lock whenever it looks close (casual hand tweaks can skew 3D weight). Only if the ring is obviously too small, too large, or severely curved, zoom in up to 14× to align a 1:1 circle across two opposite points.',
     ),
     (
       q: 'Can I keep using my phone while photos are processed?',
