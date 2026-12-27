@@ -38,7 +38,6 @@ dependencies:
   provider: ^6.1.5+1
   image_picker: ^1.2.4
   shared_preferences: ^2.5.6
-  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +66,20 @@ flutter:
     - assets/hero/hero_bull_original.jpg
     - assets/hero/hero_bull_detected.jpg
     - assets/guide/tape_measure_real.jpg
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -8,8 +8,9 @@ import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
 import '../widgets/app_logo.dart';
-import '../widgets/cattle_3d_stage.dart';
+import '../widgets/cattle_3d_stage.dart' deferred as stage3d;
 import '../widgets/cow_scan_slider.dart';
+import '../widgets/deferred_loader.dart';
 import '../widgets/hig_widgets.dart';
 
 /// Unified Single-Page 3D Website (`design kar` + Antigravity architectural opening).
@@ -368,7 +369,17 @@ class _LandingScreenState extends State<LandingScreen> {
                                 maxWidth: isDesktop ? 860 : 960,
                               ),
                               child: widget.enable3DStage
-                                  ? const Cattle3DHeroStage()
+                                  ? DeferredLoader(
+                                      loadLibrary: stage3d.loadLibrary,
+                                      builder: () =>
+                                          stage3d.Cattle3DHeroStage(),
+                                      placeholder: const AspectRatio(
+                                        aspectRatio: 4.0 / 3.0,
+                                        child: Center(
+                                          child: CupertinoActivityIndicator(),
+                                        ),
+                                      ),
+                                    )
                                   : _buildClassic2DSliderCard(
                                       c,
                                       isDesktop: isDesktop,
@@ -402,7 +413,11 @@ class _LandingScreenState extends State<LandingScreen> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1180),
                             child: widget.enable3DStage
-                                ? const Pipeline3DLayerStack()
+                                ? DeferredLoader(
+                                    loadLibrary: stage3d.loadLibrary,
+                                    builder: () =>
+                                        stage3d.Pipeline3DLayerStack(),
+                                  )
                                 : _buildClassic3StepSwitcher(
                                     c,
                                     isDesktop: isDesktop,
@@ -483,10 +498,14 @@ class _LandingScreenState extends State<LandingScreen> {
 
             // 2. ALWAYS-VISIBLE 3D ZIG-ZAG CATTLE SCROLL-PROGRESS TRACK (IN FRONT OF CARDS!)
             if (widget.enable3DStage)
-              CattleScrollDepthOverlay(
-                scrollController: _scrollController,
-                sectionTitles: _sectionLabels,
-                onJumpToSection: _scrollToSection,
+              DeferredLoader(
+                loadLibrary: stage3d.loadLibrary,
+                builder: () => stage3d.CattleScrollDepthOverlay(
+                  scrollController: _scrollController,
+                  sectionTitles: _sectionLabels,
+                  onJumpToSection: _scrollToSection,
+                ),
+                placeholder: const SizedBox.shrink(),
               ),
 
             // 3. FLOATING MINIMAL GLASS NAVBAR + EMBEDDED MOBILE SCROLL PROGRESS PILL
@@ -525,8 +544,12 @@ class _LandingScreenState extends State<LandingScreen> {
                         const SizedBox(height: 8),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 560),
-                          child: CattleScrollProgressPill(
-                            scrollController: _scrollController,
+                          child: DeferredLoader(
+                            loadLibrary: stage3d.loadLibrary,
+                            builder: () => stage3d.CattleScrollProgressPill(
+                              scrollController: _scrollController,
+                            ),
+                            placeholder: const SizedBox.shrink(),
                           ),
                         ),
                       ],
@@ -777,7 +800,10 @@ class _LandingScreenState extends State<LandingScreen> {
     );
 
     final rightSim = _wrapTilt(
-      const CurvedSticker3DDemo(),
+      DeferredLoader(
+        loadLibrary: stage3d.loadLibrary,
+        builder: () => stage3d.CurvedSticker3DDemo(),
+      ),
       radius: 18,
       maxDeg: 2.3,
     );

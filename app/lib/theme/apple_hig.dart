@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Shared motion tokens following crisp exponential ease-out curves
 /// (never ease-in for UI controls; keep routine transitions under 250ms).
@@ -139,6 +138,8 @@ class HigColors {
 }
 
 class HigTypography {
+  static const String fontFamily = 'Inter';
+
   static TextStyle mono({
     required Color color,
     double fontSize = 12,
@@ -146,7 +147,9 @@ class HigTypography {
     double letterSpacing = 0.2,
     double? height,
   }) {
-    return GoogleFonts.jetBrainsMono(
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: const ['monospace'],
       color: color,
       fontSize: fontSize,
       fontWeight: fontWeight,
@@ -163,7 +166,8 @@ class HigTypography {
     double letterSpacing = -1.8,
     double height = 1.08,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: fontFamily,
       color: color,
       fontSize: fontSize,
       fontWeight: fontWeight,
@@ -179,7 +183,8 @@ class HigTypography {
     double letterSpacing = -0.7,
     double height = 1.2,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: fontFamily,
       color: color,
       fontSize: fontSize,
       fontWeight: fontWeight,
@@ -194,7 +199,15 @@ class AppleHigTheme {
   static ThemeData dark() => _build(HigColors.dark);
 
   static ThemeData _build(HigColors c) {
-    final base = c.isDark ? ThemeData.dark() : ThemeData.light();
+    final base = c.isDark
+        ? ThemeData(
+            brightness: Brightness.dark,
+            fontFamily: HigTypography.fontFamily,
+          )
+        : ThemeData(
+            brightness: Brightness.light,
+            fontFamily: HigTypography.fontFamily,
+          );
     final scheme = ColorScheme(
       brightness: c.isDark ? Brightness.dark : Brightness.light,
       primary: c.accent,
@@ -208,7 +221,8 @@ class AppleHigTheme {
       onSurface: c.label,
     );
 
-    final interTheme = GoogleFonts.interTextTheme(base.textTheme).apply(
+    final interTheme = base.textTheme.apply(
+      fontFamily: HigTypography.fontFamily,
       bodyColor: c.label,
       displayColor: c.label,
     );
@@ -225,6 +239,14 @@ class AppleHigTheme {
         primaryColor: c.accent,
         scaffoldBackgroundColor: c.canvas,
         barBackgroundColor: c.cardSolid,
+        textTheme: CupertinoTextThemeData(
+          primaryColor: c.accent,
+          textStyle: TextStyle(
+            fontFamily: HigTypography.fontFamily,
+            color: c.label,
+            fontSize: 15,
+          ),
+        ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -232,7 +254,8 @@ class AppleHigTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: TextStyle(
+          fontFamily: HigTypography.fontFamily,
           color: c.label,
           fontSize: 17.5,
           fontWeight: FontWeight.w700,
@@ -247,8 +270,13 @@ class AppleHigTheme {
           horizontal: 16,
           vertical: 15,
         ),
-        hintStyle: GoogleFonts.inter(color: c.tertiaryLabel, fontSize: 14.5),
-        labelStyle: GoogleFonts.inter(
+        hintStyle: TextStyle(
+          fontFamily: HigTypography.fontFamily,
+          color: c.tertiaryLabel,
+          fontSize: 14.5,
+        ),
+        labelStyle: TextStyle(
+          fontFamily: HigTypography.fontFamily,
           color: c.secondaryLabel,
           fontSize: 14,
           fontWeight: FontWeight.w500,
@@ -277,7 +305,11 @@ class AppleHigTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.cardElevated,
-        contentTextStyle: GoogleFonts.inter(color: c.label, fontSize: 14),
+        contentTextStyle: TextStyle(
+          fontFamily: HigTypography.fontFamily,
+          color: c.label,
+          fontSize: 14,
+        ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(13),

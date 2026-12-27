@@ -30,9 +30,9 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="manifest" href="manifest.json">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Preload Flutter bootstrap immediately (zero external font DNS stalls!) -->
+  <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <link rel="preconnect" href="https://m-talal-khan--kilomoo-api-fastapi-app.us-east.modal.run" crossorigin>
 
   <title>KiloMoo — Smart Photo Cattle Scale</title>
   <style>
@@ -42,7 +42,7 @@
       width: 100%;
       height: 100dvh;
       background: #F4F6FA;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       overflow: hidden;
       overscroll-behavior: none;
       -webkit-tap-highlight-color: transparent;
@@ -55,57 +55,92 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #F4F6FA;
+      background:
+        radial-gradient(circle at 14% 16%, rgba(43, 159, 248, 0.16), transparent 46%),
+        radial-gradient(circle at 86% 22%, rgba(59, 130, 246, 0.15), transparent 44%),
+        radial-gradient(circle at 24% 84%, rgba(129, 140, 248, 0.14), transparent 46%),
+        #F4F6FA;
       color: #0F172A;
-      transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1);
       z-index: 9999;
+      padding: 24px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .boot-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
     }
     .boot-logo {
-      width: 60px;
-      height: 60px;
+      width: 40px;
+      height: 40px;
       object-fit: contain;
-      margin-bottom: 14px;
-      animation: pulse 1.3s ease-in-out infinite;
     }
     .boot-title {
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.03em;
     }
-    .boot-sub {
-      font-size: 13.5px;
-      color: #526074;
-      margin-top: 4px;
+    .boot-bar {
+      width: 112px;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(37, 99, 235, 0.16);
+      overflow: hidden;
+      position: relative;
+    }
+    .boot-bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 46%;
+      border-radius: 99px;
+      background: #2563EB;
+      animation: glide 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     }
     @media (prefers-color-scheme: dark) {
-      html, body, #boot-loader {
+      html, body {
         background: #141518;
+      }
+      #boot-loader {
+        background:
+          radial-gradient(circle at 14% 16%, rgba(37, 99, 235, 0.20), transparent 46%),
+          radial-gradient(circle at 86% 22%, rgba(14, 165, 233, 0.16), transparent 44%),
+          radial-gradient(circle at 24% 84%, rgba(99, 102, 241, 0.14), transparent 46%),
+          #141518;
         color: #F3F4F6;
       }
-      .boot-sub {
-        color: #949CAD;
+      .boot-bar {
+        background: rgba(96, 165, 250, 0.20);
+      }
+      .boot-bar::after {
+        background: #60A5FA;
       }
     }
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.04); opacity: 0.88; }
+    @keyframes glide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(230%); }
     }
   </style>
 </head>
 <body>
-  <main id="boot-loader" role="status" aria-label="Loading KiloMoo">
-    <img src="icons/Icon-192.png" alt="KiloMoo logo" class="boot-logo" />
-    <div class="boot-title">KiloMoo</div>
-    <div class="boot-sub">Loading Smart Cattle Scale...</div>
+  <main id="boot-loader" role="status" aria-label="KiloMoo">
+    <div class="boot-brand">
+      <img src="icons/Icon-192.png" alt="" class="boot-logo" />
+      <span class="boot-title">KiloMoo</span>
+    </div>
+    <div class="boot-bar"></div>
   </main>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('boot-loader');
       if (el) {
         el.style.opacity = '0';
-        setTimeout(function () { el.remove(); }, 350);
+        setTimeout(function () { el.remove(); }, 190);
       }
-    });
+    }, { once: true });
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

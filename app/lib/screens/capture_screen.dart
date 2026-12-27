@@ -37,6 +37,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
   void initState() {
     super.initState();
     _selectedAnimalId = widget.preselectedAnimalId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppState>().ensureSamplesLoaded();
+      }
+    });
   }
 
   @override
@@ -522,6 +527,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   }
 
   void _openSampleCattleSheet(int? safeAnimalId) {
+    context.read<AppState>().ensureSamplesLoaded();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

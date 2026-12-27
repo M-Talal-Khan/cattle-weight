@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +18,7 @@ class AppState extends ChangeNotifier {
   static const _keyWeightUnit = 'preferred_weight_unit';
   static const _keyModelMemoryMode = 'model_memory_mode_v1';
   static const _keyAuthToken = 'auth_token';
+  static const _keyCachedUser = 'cached_user_v1';
 
   String _serverUrl = defaultServerUrl();
   double _stickerDiameterCm = 20.0;
@@ -417,6 +421,7 @@ class AppState extends ChangeNotifier {
         _authToken = null;
         _currentUser = null;
         await prefs.remove(_keyAuthToken);
+        await prefs.remove(_keyCachedUser);
         _publicRoute = PublicRoute.auth;
       }
       _healthSummary = 'Paired server: $pairedUrl';
@@ -430,32 +435,69 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
 
-    if (fetchRemote) {
-      refreshSamples();
-      if (_authToken != null && _authToken!.isNotEmpty) {
+    // Restore cached user synchronously so signed-in visits open in 0 ms without
+    // blocking on Modal T4 / Neon DB cold starts!
+    if (_authToken != null && _authToken!.isNotEmpty) {
+      final rawUser = prefs.getString(_keyCachedUser);
+      if (rawUser != null && rawUser.isNotEmpty) {
         try {
-          _currentUser = await _client.getMe();
-          if (_modelMemoryMode != ModelMemoryMode.onDemand) {
-            await _syncMemoryModeToBackend();
-          }
-          await refreshHerd();
-        } on ApiException catch (e) {
-          if (e.isUnauthorized) {
-            _authToken = null;
-            _currentUser = null;
-            await prefs.remove(_keyAuthToken);
-          }
-        } catch (_) {
-          // Keep token if backend is temporarily offline on launch.
-        }
+          _currentUser = UserProfile.fromJson(
+            jsonDecode(rawUser) as Map<String, dynamic>,
+          );
+        } catch (_) {}
       }
+      _currentUser ??= UserProfile(
+        id: 0,
+        email: '',
+        fullName: 'Account',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
     }
+
     if (_uriRequestsResearch(Uri.base)) {
       _publicRoute = PublicRoute.research;
       _standaloneResearchView = true;
     }
+
+    // Mark initialized IMMEDIATELY after fast local prefs read (~2 ms) — never
+    // hold the UI behind a spinner waiting on remote cloud cold-start HTTP calls!
     _initialized = true;
     notifyListeners();
+
+    if (fetchRemote && _authToken != null && _authToken!.isNotEmpty) {
+      unawaited(_syncSessionInBackground(prefs));
+    }
+  }
+
+  Future<void> _syncSessionInBackground(SharedPreferences prefs) async {
+    try {
+      final me = await _client.getMe();
+      _currentUser = me;
+      await prefs.setString(_keyCachedUser, jsonEncode(me.toJson()));
+      notifyListeners();
+      if (_modelMemoryMode != ModelMemoryMode.onDemand) {
+        await _syncMemoryModeToBackend();
+      }
+      await refreshHerd();
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        _authToken = null;
+        _currentUser = null;
+        await prefs.remove(_keyAuthToken);
+        await prefs.remove(_keyCachedUser);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Keep cached session if backend is temporarily offline on launch.
+    }
+  }
+
+  bool _samplesRequested = false;
+
+  void ensureSamplesLoaded() {
+    if (_samplesRequested || _sampleImages.isNotEmpty) return;
+    _samplesRequested = true;
+    unawaited(refreshSamples());
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -626,6 +668,7 @@ class AppState extends ChangeNotifier {
     _errorMessage = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAuthToken);
+    await prefs.remove(_keyCachedUser);
     notifyListeners();
   }
 
@@ -635,6 +678,7 @@ class AppState extends ChangeNotifier {
     _browsingPublicWhileAuthed = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAuthToken, session.accessToken);
+    await prefs.setString(_keyCachedUser, jsonEncode(session.user.toJson()));
   }
 
   Future<bool> testConnection() async {

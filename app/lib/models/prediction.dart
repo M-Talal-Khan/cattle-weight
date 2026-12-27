@@ -197,6 +197,13 @@ class UserProfile {
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'email': email,
+    'full_name': fullName,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class AuthSession {

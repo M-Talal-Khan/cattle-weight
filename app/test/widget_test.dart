@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,9 +16,21 @@ import 'package:cattleweight/widgets/cow_scan_slider.dart';
 import 'package:cattleweight/widgets/manual_sticker_editor.dart';
 import 'package:cattleweight/widgets/weight_dialogs.dart';
 
+Future<void> _pumpDeferred(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
+  setUpAll(() async {
+    await preloadDeferredRoutesForTest();
+  });
+
   setUp(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -154,7 +165,8 @@ void main() {
           child: const CattleWeightApp(),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
 
       // 1. Plain, clean, classy Antigravity opening text fold
       expect(
@@ -230,6 +242,15 @@ void main() {
     (tester) async {
       final state = AppState();
       await state.loadSettings(fetchRemote: false);
+      await state.setThemeMode(ThemeMode.dark);
+      state.setAuthenticatedForTest(
+        UserProfile(
+          id: 7,
+          email: 'talal@kilomoo.app',
+          fullName: 'Talal Khan',
+          createdAt: DateTime.utc(2026, 12, 25),
+        ),
+      );
 
       tester.view.physicalSize = const Size(1360, 920);
       tester.view.devicePixelRatio = 1.0;
@@ -239,15 +260,11 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: state,
-          child: MaterialApp(
-            theme: AppleHigTheme.light(),
-            darkTheme: AppleHigTheme.dark(),
-            themeMode: ThemeMode.dark,
-            home: const AdaptiveNavigationShell(),
-          ),
+          child: const CattleWeightApp(),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Explicit HCI-discoverable Home Page nav item + Sign Out
       expect(find.text('Home Page'), findsOneWidget);
@@ -262,7 +279,8 @@ void main() {
 
       // Open Weigh Cattle and verify unified intake + Photo Tips bottom sheet
       await tester.tap(find.text('Weigh Cattle').first);
-      await tester.pump(const Duration(milliseconds: 400));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Choose Photos'), findsOneWidget);
       expect(find.text('Photo Tips'), findsOneWidget);
       await tester.tap(find.text('Photo Tips'));
@@ -273,7 +291,8 @@ void main() {
 
       // Open Sticker Guide and verify both Photo Sticker (Bent Rule) & Tape Measure tabs
       await tester.tap(find.text('Sticker Guide'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Reference Sticker & Photo Guide'), findsOneWidget);
       expect(
         find.text('Touch at Minimum Two Opposite Points (True Circle)'),
@@ -288,8 +307,8 @@ void main() {
 
       // Open Settings and verify Weight Units + progressive-disclosure Advanced Server & AI Memory
       await tester.tap(find.text('Settings'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Maunds / Mann (40 kg)'), findsOneWidget);
       expect(find.text('Pounds (lb)'), findsOneWidget);
       await tester.drag(find.byType(ListView).last, const Offset(0, -450));
@@ -336,7 +355,8 @@ void main() {
           child: const CattleWeightApp(),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Starts inside authenticated dashboard (My Herd) with explicit Home Page button
       expect(find.text('My Herd'), findsWidgets);
@@ -358,8 +378,8 @@ void main() {
 
       // Tapping floating bottom-right Back to Dashboard returns directly to My Herd
       await tester.tap(find.text('Back to Dashboard'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Active Herd'), findsOneWidget);
       expect(state.showPublicPages, isFalse);
