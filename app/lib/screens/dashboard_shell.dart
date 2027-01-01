@@ -516,54 +516,107 @@ class _AdaptiveNavigationShellState extends State<AdaptiveNavigationShell>
           ),
         ),
       ),
-      bottomNavigationBar: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: c.cardSolid.withValues(alpha: 0.90),
-              border: Border(top: BorderSide(color: c.separator, width: 0.8)),
-            ),
-            child: BottomNavigationBar(
-              currentIndex: _tabIndex,
-              onTap: (idx) => _selectTab(idx),
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              selectedItemColor: c.label,
-              unselectedItemColor: c.secondaryLabel,
-              selectedFontSize: 11.5,
-              unselectedFontSize: 11.5,
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.square_grid_2x2),
-                  activeIcon: Icon(CupertinoIcons.square_grid_2x2_fill),
-                  label: 'Herd',
+      bottomNavigationBar: RepaintBoundary(
+        child: shouldSkipRealtimeBackdropBlur(context)
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.cardSolid.withValues(alpha: 0.96),
+                  border: Border(
+                    top: BorderSide(color: c.separator, width: 0.8),
+                  ),
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.viewfinder),
-                  activeIcon: Icon(CupertinoIcons.viewfinder_circle_fill),
-                  label: 'Weigh',
+                child: BottomNavigationBar(
+                  currentIndex: _tabIndex,
+                  onTap: (idx) => _selectTab(idx),
+                  type: BottomNavigationBarType.fixed,
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  selectedItemColor: c.label,
+                  unselectedItemColor: c.secondaryLabel,
+                  selectedFontSize: 11.5,
+                  unselectedFontSize: 11.5,
+                  items: const [
+                    BottomNavigationBarItem(
+                      icon: Icon(CupertinoIcons.square_grid_2x2),
+                      activeIcon: Icon(CupertinoIcons.square_grid_2x2_fill),
+                      label: 'Herd',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(CupertinoIcons.viewfinder),
+                      activeIcon: Icon(CupertinoIcons.viewfinder_circle_fill),
+                      label: 'Weigh',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(CupertinoIcons.circle_grid_hex),
+                      activeIcon: Icon(CupertinoIcons.circle_grid_hex_fill),
+                      label: 'Sticker',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(CupertinoIcons.info_circle),
+                      activeIcon: Icon(CupertinoIcons.info_circle_fill),
+                      label: 'About',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(CupertinoIcons.slider_horizontal_3),
+                      activeIcon: Icon(CupertinoIcons.slider_horizontal_3),
+                      label: 'Settings',
+                    ),
+                  ],
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.circle_grid_hex),
-                  activeIcon: Icon(CupertinoIcons.circle_grid_hex_fill),
-                  label: 'Sticker',
+              )
+            : ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c.cardSolid.withValues(alpha: 0.90),
+                      border: Border(
+                        top: BorderSide(color: c.separator, width: 0.8),
+                      ),
+                    ),
+                    child: BottomNavigationBar(
+                      currentIndex: _tabIndex,
+                      onTap: (idx) => _selectTab(idx),
+                      type: BottomNavigationBarType.fixed,
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      selectedItemColor: c.label,
+                      unselectedItemColor: c.secondaryLabel,
+                      selectedFontSize: 11.5,
+                      unselectedFontSize: 11.5,
+                      items: const [
+                        BottomNavigationBarItem(
+                          icon: Icon(CupertinoIcons.square_grid_2x2),
+                          activeIcon: Icon(CupertinoIcons.square_grid_2x2_fill),
+                          label: 'Herd',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(CupertinoIcons.viewfinder),
+                          activeIcon: Icon(
+                            CupertinoIcons.viewfinder_circle_fill,
+                          ),
+                          label: 'Weigh',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(CupertinoIcons.circle_grid_hex),
+                          activeIcon: Icon(CupertinoIcons.circle_grid_hex_fill),
+                          label: 'Sticker',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(CupertinoIcons.info_circle),
+                          activeIcon: Icon(CupertinoIcons.info_circle_fill),
+                          label: 'About',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(CupertinoIcons.slider_horizontal_3),
+                          activeIcon: Icon(CupertinoIcons.slider_horizontal_3),
+                          label: 'Settings',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.info_circle),
-                  activeIcon: Icon(CupertinoIcons.info_circle_fill),
-                  label: 'About',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.slider_horizontal_3),
-                  activeIcon: Icon(CupertinoIcons.slider_horizontal_3),
-                  label: 'Settings',
-                ),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
       },

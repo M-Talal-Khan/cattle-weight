@@ -63,6 +63,11 @@ class _LandingScreenState extends State<LandingScreen> {
   WeightUnit _previewUnit = WeightUnit.kg;
   static const double _sampleBullKg = 412.0;
 
+  // Stabilizes mobile hero height against Chrome Mobile URL-bar hide/show jitter
+  // during vertical scrolling (`100svh` equivalent — only updates on real width/orientation change).
+  double _lockedMobileViewportW = -1.0;
+  double _lockedMobileHeroHeight = 560.0;
+
   static const _faqs = [
     (
       q: 'Does camera distance affect the weight estimate?',
@@ -146,7 +151,11 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 
   Widget _wrapTilt(Widget child, {double radius = 18, double maxDeg = 2.8}) {
-    if (!widget.enable3DStage) return child;
+    // Skip fine-pointer 3D perspective Matrix4 layers completely on touch/mobile viewports (< 920 px)
+    // so mobile cards composite as flat cached GPU tiles with zero non-affine Matrix4 cost.
+    if (!widget.enable3DStage || MediaQuery.sizeOf(context).width < 920) {
+      return child;
+    }
     return Tilt3DCard(
       borderRadius: radius,
       maxTiltDeg: maxDeg,
@@ -168,10 +177,19 @@ class _LandingScreenState extends State<LandingScreen> {
 
     // Opening viewport height: fills 100% of the initial screen with pure, classy
     // Antigravity-style typography & calm space so no dark media box intrudes on load!
-    final openingHeroHeight = (viewportH - (isDesktop ? 104.0 : 90.0)).clamp(
+    // On mobile, lock height per orientation (`100svh` rule) so Chrome Mobile's
+    // collapsing address bar never triggers a 64px full-page layout jump mid-scroll.
+    final rawHeroHeight = (viewportH - (isDesktop ? 104.0 : 90.0)).clamp(
       480.0,
       920.0,
     );
+    if (!isDesktop && (viewportW - _lockedMobileViewportW).abs() > 24.0) {
+      _lockedMobileViewportW = viewportW;
+      _lockedMobileHeroHeight = rawHeroHeight;
+    }
+    final openingHeroHeight = isDesktop
+        ? rawHeroHeight
+        : _lockedMobileHeroHeight;
 
     return Scaffold(
       body: AuroraBackground(
@@ -198,8 +216,9 @@ class _LandingScreenState extends State<LandingScreen> {
                       // SECTION 0 — ANTIGRAVITY PLAIN-TEXT OPENING VIEWPORT
                       // (100% plain, clean, classy typography & space on load!)
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[0],
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[0],
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             minHeight: openingHeroHeight,
@@ -328,6 +347,7 @@ class _LandingScreenState extends State<LandingScreen> {
                           ),
                         ),
                       ),
+                      ),
 
                       SizedBox(height: isDesktop ? 36 : 24),
 
@@ -335,8 +355,9 @@ class _LandingScreenState extends State<LandingScreen> {
                       // SECTION 1 — INTERACTIVE 4-LEGGED 3D CATTLE STAGE
                       // (3D Mesh | 3D Dots | Photo Split + 9 Connected Points)
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[1],
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[1],
                         child: Column(
                           key: _stage3DKey,
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -372,8 +393,9 @@ class _LandingScreenState extends State<LandingScreen> {
                               child: widget.enable3DStage
                                   ? DeferredLoader(
                                       loadLibrary: stage3d.loadLibrary,
-                                      builder: () =>
-                                          stage3d.Cattle3DHeroStage(),
+                                      builder: () => stage3d.Cattle3DHeroStage(
+                                        pageScrollController: _scrollController,
+                                      ),
                                       placeholder: const AspectRatio(
                                         aspectRatio: 4.0 / 3.0,
                                         child: Center(
@@ -389,17 +411,20 @@ class _LandingScreenState extends State<LandingScreen> {
                           ],
                         ),
                       ),
+                      ),
 
                       SizedBox(height: isDesktop ? 88 : 56),
 
                       // =====================================================
                       // SECTION 2 — WHY WEIGHING CATTLE IS HARD + WHO IT HELPS
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[2],
-                        child: _buildWhyAndAudienceSection(
-                          c,
-                          isDesktop: isDesktop,
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[2],
+                          child: _buildWhyAndAudienceSection(
+                            c,
+                            isDesktop: isDesktop,
+                          ),
                         ),
                       ),
 
@@ -408,21 +433,23 @@ class _LandingScreenState extends State<LandingScreen> {
                       // =====================================================
                       // SECTION 3 — HCI-CLICKABLE 4-STEP 3D VISION STACK
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[3],
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1180),
-                            child: widget.enable3DStage
-                                ? DeferredLoader(
-                                    loadLibrary: stage3d.loadLibrary,
-                                    builder: () =>
-                                        stage3d.Pipeline3DLayerStack(),
-                                  )
-                                : _buildClassic3StepSwitcher(
-                                    c,
-                                    isDesktop: isDesktop,
-                                  ),
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[3],
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1180),
+                              child: widget.enable3DStage
+                                  ? DeferredLoader(
+                                      loadLibrary: stage3d.loadLibrary,
+                                      builder: () =>
+                                          stage3d.Pipeline3DLayerStack(),
+                                    )
+                                  : _buildClassic3StepSwitcher(
+                                      c,
+                                      isDesktop: isDesktop,
+                                    ),
+                            ),
                           ),
                         ),
                       ),
@@ -432,11 +459,13 @@ class _LandingScreenState extends State<LandingScreen> {
                       // =====================================================
                       // SECTION 4 — ORIGINAL CALIBRATION + 3D BENT-STICKER SIM
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[4],
-                        child: _buildCalibrationInnovationsSection(
-                          c,
-                          isDesktop: isDesktop,
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[4],
+                          child: _buildCalibrationInnovationsSection(
+                            c,
+                            isDesktop: isDesktop,
+                          ),
                         ),
                       ),
 
@@ -445,30 +474,32 @@ class _LandingScreenState extends State<LandingScreen> {
                       // =====================================================
                       // SECTION 5 — THREE WAYS TO WEIGH + UNITS + FIELD PROOF
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[5],
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildMethodsAndUnitsSection(
-                              c,
-                              isDesktop: isDesktop,
-                            ),
-                            SizedBox(height: isDesktop ? 76 : 52),
-                            _wrapTilt(
-                              _buildAnatomicalShowcase(
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[5],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildMethodsAndUnitsSection(
                                 c,
-                                state,
                                 isDesktop: isDesktop,
                               ),
-                              radius: 18,
-                              maxDeg: 2.0,
-                            ),
-                            SizedBox(height: isDesktop ? 68 : 46),
-                            _buildPhotoTipsStrip(c, isDesktop: isDesktop),
-                            SizedBox(height: isDesktop ? 68 : 46),
-                            _buildFaqSection(c, isDesktop: isDesktop),
-                          ],
+                              SizedBox(height: isDesktop ? 76 : 52),
+                              _wrapTilt(
+                                _buildAnatomicalShowcase(
+                                  c,
+                                  state,
+                                  isDesktop: isDesktop,
+                                ),
+                                radius: 18,
+                                maxDeg: 2.0,
+                              ),
+                              SizedBox(height: isDesktop ? 68 : 46),
+                              _buildPhotoTipsStrip(c, isDesktop: isDesktop),
+                              SizedBox(height: isDesktop ? 68 : 46),
+                              _buildFaqSection(c, isDesktop: isDesktop),
+                            ],
+                          ),
                         ),
                       ),
 
@@ -477,20 +508,22 @@ class _LandingScreenState extends State<LandingScreen> {
                       // =====================================================
                       // SECTION 6 — 3D TECHNICAL RESEARCH PORTAL + FINAL CTA
                       // =====================================================
-                      KeyedSubtree(
-                        key: _sectionKeys[6],
-                        child: _buildResearchPortalAndCta(
-                          context,
-                          c,
-                          state,
-                          isDesktop: isDesktop,
-                          authed: authed,
+                      RepaintBoundary(
+                        child: KeyedSubtree(
+                          key: _sectionKeys[6],
+                          child: _buildResearchPortalAndCta(
+                            context,
+                            c,
+                            state,
+                            isDesktop: isDesktop,
+                            authed: authed,
+                          ),
                         ),
                       ),
 
                       const SizedBox(height: 36),
 
-                      _buildFooter(context, c, state),
+                      RepaintBoundary(child: _buildFooter(context, c, state)),
                     ],
                   ),
                 ),
@@ -2287,62 +2320,73 @@ class PublicTopBar extends StatelessWidget {
       ],
     );
 
+    final skipBlur = shouldSkipRealtimeBackdropBlur(context);
     if (floatingPill) {
       final pillRadius = BorderRadius.circular(compact ? 18 : 99);
-      return ClipRRect(
-        borderRadius: pillRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 10 : 18,
-              vertical: compact ? 7 : 8,
-            ),
-            decoration: BoxDecoration(
-              color: c.isDark
-                  ? const Color(0xFF141923).withValues(alpha: 0.78)
-                  : Colors.white.withValues(alpha: 0.78),
-              borderRadius: pillRadius,
-              border: Border.all(
-                color: c.isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.white.withValues(alpha: 0.94),
-              ),
-              boxShadow: c.cardShadow,
-            ),
-            child: inner,
-          ),
+      final pillCard = Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 18,
+          vertical: compact ? 7 : 8,
         ),
+        decoration: BoxDecoration(
+          color: c.isDark
+              ? const Color(0xFF141923).withValues(alpha: skipBlur ? 0.94 : 0.78)
+              : Colors.white.withValues(alpha: skipBlur ? 0.95 : 0.78),
+          borderRadius: pillRadius,
+          border: Border.all(
+            color: c.isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : (skipBlur ? c.separator : Colors.white.withValues(alpha: 0.94)),
+          ),
+          boxShadow: c.cardShadow,
+        ),
+        child: inner,
+      );
+      return RepaintBoundary(
+        child: skipBlur
+            ? pillCard
+            : ClipRRect(
+                borderRadius: pillRadius,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: pillCard,
+                ),
+              ),
       );
     }
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.isDark
-                ? const Color(0xFF141923).withValues(alpha: 0.78)
-                : Colors.white.withValues(alpha: 0.78),
-            border: Border(bottom: BorderSide(color: c.separator)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1360),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 14 : horizontalPad,
-                    vertical: compact ? 10 : 14,
-                  ),
-                  child: inner,
-                ),
+    final barContainer = Container(
+      decoration: BoxDecoration(
+        color: c.isDark
+            ? const Color(0xFF141923).withValues(alpha: skipBlur ? 0.94 : 0.78)
+            : Colors.white.withValues(alpha: skipBlur ? 0.95 : 0.78),
+        border: Border(bottom: BorderSide(color: c.separator)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1360),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 14 : horizontalPad,
+                vertical: compact ? 10 : 14,
               ),
+              child: inner,
             ),
           ),
         ),
       ),
+    );
+    return RepaintBoundary(
+      child: skipBlur
+          ? barContainer
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: barContainer,
+              ),
+            ),
     );
   }
 }

@@ -583,4 +583,63 @@ void main() {
       );
     },
   );
+
+  test(
+    'Session auto-logs out after 30 minutes of inactivity (on cold open and after background freeze)',
+    () async {
+      var fakeNow = DateTime.utc(2027, 1, 1, 12, 0).millisecondsSinceEpoch;
+
+      // 1. Cold open within 10 minutes (< 30 min) keeps cached session alive
+      SharedPreferences.setMockInitialValues({
+        'auth_token': 'valid-session-token',
+        'cached_user_v1': jsonEncode({
+          'id': 7,
+          'email': 'talal@kilomoo.app',
+          'full_name': 'Talal Khan',
+          'created_at': '2026-12-25T00:00:00Z',
+        }),
+        'auth_last_active_ms_v1': fakeNow - const Duration(minutes: 10).inMilliseconds,
+      });
+      final activeState = AppState()..debugNowMsProvider = () => fakeNow;
+      await activeState.loadSettings(fetchRemote: false);
+      expect(activeState.isAuthenticated, isTrue);
+
+      // 2. Simulating a 31-minute mobile browser background freeze logs out on next check or tap
+      fakeNow += const Duration(minutes: 31).inMilliseconds;
+      activeState.recordUserActivity();
+      await Future<void>.delayed(Duration.zero);
+      expect(activeState.isAuthenticated, isFalse);
+
+      // 3. Cold open after 45 minutes (>= 30 min) immediately clears session in 0 ms
+      SharedPreferences.setMockInitialValues({
+        'auth_token': 'stale-session-token',
+        'cached_user_v1': jsonEncode({
+          'id': 7,
+          'email': 'talal@kilomoo.app',
+          'full_name': 'Talal Khan',
+          'created_at': '2026-12-25T00:00:00Z',
+        }),
+        'auth_last_active_ms_v1': fakeNow - const Duration(minutes: 45).inMilliseconds,
+      });
+      final coldExpiredState = AppState()..debugNowMsProvider = () => fakeNow;
+      await coldExpiredState.loadSettings(fetchRemote: false);
+      expect(coldExpiredState.isAuthenticated, isFalse);
+
+      // 4. Legacy 7-day JWT without saved last_active_ms issued 2 hours ago also expires on open
+      final twoHoursAgoSec =
+          (fakeNow - const Duration(hours: 2).inMilliseconds) ~/ 1000;
+      final legacyExpSec = twoHoursAgoSec + 7 * 24 * 3600;
+      final headerB64 = base64Url.encode(utf8.encode('{"alg":"HS256"}'));
+      final payloadB64 = base64Url.encode(
+        utf8.encode('{"sub":"7","exp":$legacyExpSec}'),
+      );
+      final legacyJwt = '$headerB64.$payloadB64.sig';
+      SharedPreferences.setMockInitialValues({
+        'auth_token': legacyJwt,
+      });
+      final legacyState = AppState()..debugNowMsProvider = () => fakeNow;
+      await legacyState.loadSettings(fetchRemote: false);
+      expect(legacyState.isAuthenticated, isFalse);
+    },
+  );
 }

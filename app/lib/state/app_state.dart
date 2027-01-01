@@ -19,6 +19,24 @@ class AppState extends ChangeNotifier {
   static const _keyModelMemoryMode = 'model_memory_mode_v1';
   static const _keyAuthToken = 'auth_token';
   static const _keyCachedUser = 'cached_user_v1';
+  static const _keyLastActiveMs = 'auth_last_active_ms_v1';
+
+  /// Automatic inactivity logout window (30 minutes). Prevents stale week-long
+  /// sessions from hitting scaled-to-zero Neon / cold Modal on app re-open.
+  static const Duration sessionIdleTimeout = Duration(minutes: 30);
+  static const int _backendJwtLifetimeMs = 7 * 24 * 60 * 60 * 1000;
+  static const int _activityPersistThrottleMs = 60 * 1000;
+
+  @visibleForTesting
+  int Function()? debugNowMsProvider;
+
+  int _nowMs() =>
+      debugNowMsProvider?.call() ?? DateTime.now().millisecondsSinceEpoch;
+
+  int _lastActiveMs = 0;
+  int _lastPersistedActiveMs = 0;
+  bool _liveWatchdogEnabled = false;
+  Timer? _idleWatchdogTimer;
 
   String _serverUrl = defaultServerUrl();
   double _stickerDiameterCm = 20.0;
@@ -362,9 +380,140 @@ class AppState extends ChangeNotifier {
   }) {
     _authToken = token;
     _currentUser = user;
+    _lastActiveMs = _nowMs();
+    _lastPersistedActiveMs = _lastActiveMs;
     _browsingPublicWhileAuthed = false;
     _initialized = true;
     notifyListeners();
+  }
+
+  /// Decodes a JWT payload locally (without network round-trips) and returns
+  /// its `exp` timestamp in epoch milliseconds, or `null` for non-JWT tokens.
+  static int? decodeJwtExpMs(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final map = jsonDecode(decoded);
+      if (map is Map<String, dynamic>) {
+        final exp = map['exp'];
+        if (exp is num) {
+          return (exp.toDouble() * 1000.0).round();
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Returns `true` if [token] carries a valid JWT `exp` claim that has passed,
+  /// or if [savedLastActiveMs] (or estimated token issue time for legacy sessions)
+  /// exceeds [sessionIdleTimeout].
+  static bool isSessionTimedOut({
+    required String token,
+    required int? savedLastActiveMs,
+    required int nowMs,
+  }) {
+    final expMs = decodeJwtExpMs(token);
+    if (expMs != null && expMs <= nowMs) {
+      return true;
+    }
+    if (savedLastActiveMs != null && savedLastActiveMs > 0) {
+      return (nowMs - savedLastActiveMs) >= sessionIdleTimeout.inMilliseconds;
+    }
+    // Legacy migration: if an older 7-day token was saved before `_keyLastActiveMs`
+    // existed, estimate its issue timestamp (`exp - 7 days`) so day-old stale
+    // sessions also auto-logout immediately on first open!
+    if (expMs != null) {
+      final estimatedIssuedMs = expMs - _backendJwtLifetimeMs;
+      if ((nowMs - estimatedIssuedMs) >= sessionIdleTimeout.inMilliseconds) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Lightweight user-interaction heartbeat called on `onPointerDown`.
+  /// Updates in-memory `_lastActiveMs` immediately (`0` UI rebuilds) and writes
+  /// to `SharedPreferences` at most once per 60 seconds.
+  void recordUserActivity({bool forcePersist = false}) {
+    if (!isAuthenticated) return;
+    final now = _nowMs();
+    // Guard against mobile browser tab-freezing: if >= 30 min already passed
+    // while backgrounded before this touch arrived, sign out instead of resetting!
+    if (_lastActiveMs > 0 &&
+        !_hasPendingQueueWork() &&
+        isSessionTimedOut(
+          token: _authToken!,
+          savedLastActiveMs: _lastActiveMs,
+          nowMs: now,
+        )) {
+      unawaited(signOut());
+      return;
+    }
+    _lastActiveMs = now;
+    if (forcePersist ||
+        (now - _lastPersistedActiveMs) >= _activityPersistThrottleMs) {
+      _lastPersistedActiveMs = now;
+      unawaited(
+        SharedPreferences.getInstance().then(
+          (p) => p.setInt(_keyLastActiveMs, now),
+        ),
+      );
+    }
+  }
+
+  /// Flushes the most recent recorded activity timestamp when the app/tab pauses
+  /// without artificially bumping `_lastActiveMs` to the current clock.
+  Future<void> flushLastActivity() async {
+    if (!isAuthenticated || _lastActiveMs <= 0) return;
+    if (_lastActiveMs == _lastPersistedActiveMs) return;
+    _lastPersistedActiveMs = _lastActiveMs;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyLastActiveMs, _lastActiveMs);
+  }
+
+  /// Checks whether the signed-in session has been inactive for >= 30 minutes
+  /// (or the JWT expired) and signs out cleanly unless a weighing job is active.
+  Future<bool> checkSessionIdleTimeout() async {
+    final token = _authToken;
+    if (token == null || token.isEmpty || _currentUser == null) return false;
+    if (_hasPendingQueueWork()) {
+      // Never auto-logout mid-weighing while photos are awaiting confirmation or calculating!
+      recordUserActivity();
+      return false;
+    }
+    final timedOut = isSessionTimedOut(
+      token: token,
+      savedLastActiveMs: _lastActiveMs > 0 ? _lastActiveMs : null,
+      nowMs: _nowMs(),
+    );
+    if (timedOut) {
+      await signOut();
+      return true;
+    }
+    return false;
+  }
+
+  void _startIdleWatchdogIfEnabled() {
+    _idleWatchdogTimer?.cancel();
+    if (!_liveWatchdogEnabled || !isAuthenticated) return;
+    _idleWatchdogTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(checkSessionIdleTimeout()),
+    );
+  }
+
+  void _stopIdleWatchdog() {
+    _idleWatchdogTimer?.cancel();
+    _idleWatchdogTimer = null;
+  }
+
+  Future<void> _prewarmBackendSilently() async {
+    if (!_liveWatchdogEnabled) return;
+    try {
+      await _client.health();
+    } catch (_) {}
   }
 
   void openResearchMonograph() {
@@ -394,6 +543,9 @@ class AppState extends ChangeNotifier {
     _authStartRegister = register;
     _publicRoute = PublicRoute.auth;
     _errorMessage = null;
+    // Wake scaled-to-zero Neon & Modal silently in the background while the user
+    // types their credentials so Sign In finishes without cold-start lag!
+    unawaited(_prewarmBackendSilently());
     notifyListeners();
   }
 
@@ -405,7 +557,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> loadSettings({bool fetchRemote = true}) async {
+    _liveWatchdogEnabled = fetchRemote;
     final prefs = await SharedPreferences.getInstance();
+    final now = _nowMs();
     final savedUrl = prefs.getString(_keyServerUrl) ?? defaultServerUrl();
     final pairedUrl = parsePairedServerUrl(Uri.base);
     _stickerDiameterCm = prefs.getDouble(_keyStickerCm) ?? 20.0;
@@ -423,6 +577,7 @@ class AppState extends ChangeNotifier {
       prefs.getString(_keyModelMemoryMode),
     );
     _authToken = prefs.getString(_keyAuthToken);
+    final savedLastActive = prefs.getInt(_keyLastActiveMs);
     if (pairedUrl != null) {
       _serverUrl = pairedUrl;
       await prefs.setString(_keyServerUrl, pairedUrl);
@@ -431,6 +586,7 @@ class AppState extends ChangeNotifier {
         _currentUser = null;
         await prefs.remove(_keyAuthToken);
         await prefs.remove(_keyCachedUser);
+        await prefs.remove(_keyLastActiveMs);
         _publicRoute = PublicRoute.auth;
       }
       _healthSummary = 'Paired server: $pairedUrl';
@@ -444,8 +600,29 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
 
-    // Restore cached user synchronously so signed-in visits open in 0 ms without
-    // blocking on Modal T4 / Neon DB cold starts!
+    // Local 0 ms session-timeout check BEFORE mounting the dashboard or firing
+    // any HTTP request against scaled-to-zero Neon / Modal!
+    if (_authToken != null && _authToken!.isNotEmpty) {
+      if (isSessionTimedOut(
+        token: _authToken!,
+        savedLastActiveMs: savedLastActive,
+        nowMs: now,
+      )) {
+        _authToken = null;
+        _currentUser = null;
+        _lastActiveMs = 0;
+        _lastPersistedActiveMs = 0;
+        await prefs.remove(_keyAuthToken);
+        await prefs.remove(_keyCachedUser);
+        await prefs.remove(_keyLastActiveMs);
+      } else {
+        _lastActiveMs = now;
+        _lastPersistedActiveMs = now;
+        await prefs.setInt(_keyLastActiveMs, now);
+      }
+    }
+
+    // Restore cached user synchronously so active signed-in visits open in 0 ms!
     if (_authToken != null && _authToken!.isNotEmpty) {
       final rawUser = prefs.getString(_keyCachedUser);
       if (rawUser != null && rawUser.isNotEmpty) {
@@ -461,6 +638,7 @@ class AppState extends ChangeNotifier {
         fullName: 'Account',
         createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       );
+      _startIdleWatchdogIfEnabled();
     }
 
     if (_uriRequestsResearch(Uri.base)) {
@@ -652,6 +830,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _stopIdleWatchdog();
     for (final token in _activeCancelTokens.values) {
       token.cancel('Signed out');
     }
@@ -665,6 +844,8 @@ class AppState extends ChangeNotifier {
     }
     _authToken = null;
     _currentUser = null;
+    _lastActiveMs = 0;
+    _lastPersistedActiveMs = 0;
     _browsingPublicWhileAuthed = false;
     _publicRoute = PublicRoute.landing;
     _sessionStickerCm = _stickerDiameterCm;
@@ -678,16 +859,22 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAuthToken);
     await prefs.remove(_keyCachedUser);
+    await prefs.remove(_keyLastActiveMs);
     notifyListeners();
   }
 
   Future<void> _persistSession(AuthSession session) async {
+    final now = _nowMs();
     _authToken = session.accessToken;
     _currentUser = session.user;
+    _lastActiveMs = now;
+    _lastPersistedActiveMs = now;
     _browsingPublicWhileAuthed = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAuthToken, session.accessToken);
     await prefs.setString(_keyCachedUser, jsonEncode(session.user.toJson()));
+    await prefs.setInt(_keyLastActiveMs, now);
+    _startIdleWatchdogIfEnabled();
   }
 
   Future<bool> testConnection() async {
@@ -721,7 +908,6 @@ class AppState extends ChangeNotifier {
       _animals = results[0] as List<Animal>;
       _recentMeasurements = results[1] as List<MeasurementRecord>;
       _errorMessage = null;
-      await refreshSamples();
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         await signOut();
@@ -1730,5 +1916,11 @@ class AppState extends ChangeNotifier {
     _loadingLabel = label;
     if (busy) _errorMessage = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _stopIdleWatchdog();
+    super.dispose();
   }
 }

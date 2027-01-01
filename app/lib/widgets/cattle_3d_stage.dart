@@ -17,6 +17,8 @@ class _StageRepaint extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
+class _RepaintSignalAdapter extends _StageRepaint {}
+
 /// Flagship 360-Degree 3D Cattle Stage with 3-Way View Switcher:
 /// - `3D Mesh` (closed Gouraud-lit 3D cattle surface + wireframe, full orbit)
 /// - `3D Dots` (uniform Poisson-disk 3D point cloud)
@@ -24,7 +26,12 @@ class _StageRepaint extends ChangeNotifier {
 /// With all 9 canonical YOLOv8-pose anatomical landmark names snapped onto
 /// the 3D surface and connected via a 1-tap Apple-glass toggle.
 class Cattle3DHeroStage extends StatefulWidget {
-  const Cattle3DHeroStage({super.key});
+  const Cattle3DHeroStage({
+    super.key,
+    this.pageScrollController,
+  });
+
+  final ScrollController? pageScrollController;
 
   @override
   State<Cattle3DHeroStage> createState() => _Cattle3DHeroStageState();
@@ -51,17 +58,102 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
   double _lastInteractionTime = -10.0;
   double _time = 0.0;
   bool _reducedMotion = false;
+  bool _inViewport = true;
+  bool _pageActivelyScrolling = false;
+  ValueNotifier<bool>? _scrollingNotifier;
 
   @override
   void initState() {
     super.initState();
-    _repaint = _StageRepaint();
+    _repaint = _RepaintSignalAdapter();
     _skeletonAnim = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 260),
       value: 1.0,
     )..addListener(_repaint.ping);
     _ticker = createTicker(_onTick);
+    _attachScrollController(widget.pageScrollController);
+  }
+
+  @override
+  void didUpdateWidget(covariant Cattle3DHeroStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageScrollController != widget.pageScrollController) {
+      _detachScrollController(oldWidget.pageScrollController);
+      _attachScrollController(widget.pageScrollController);
+    }
+  }
+
+  void _attachScrollController(ScrollController? sc) {
+    if (sc == null) return;
+    sc.addListener(_onPageScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _bindScrollingNotifier(sc);
+      _checkViewportVisibility();
+    });
+  }
+
+  void _detachScrollController(ScrollController? sc) {
+    sc?.removeListener(_onPageScroll);
+    _scrollingNotifier?.removeListener(_onPageScrollingStateChanged);
+    _scrollingNotifier = null;
+  }
+
+  void _bindScrollingNotifier(ScrollController sc) {
+    if (!sc.hasClients) return;
+    final notifier = sc.position.isScrollingNotifier;
+    if (_scrollingNotifier == notifier) return;
+    _scrollingNotifier?.removeListener(_onPageScrollingStateChanged);
+    _scrollingNotifier = notifier;
+    notifier.addListener(_onPageScrollingStateChanged);
+  }
+
+  void _onPageScrollingStateChanged() {
+    if (!mounted) return;
+    final scrolling = _scrollingNotifier?.value ?? false;
+    if (scrolling != _pageActivelyScrolling) {
+      _pageActivelyScrolling = scrolling;
+      if (!scrolling) {
+        _checkViewportVisibility();
+      }
+      _syncTicker();
+    }
+  }
+
+  void _onPageScroll() {
+    final sc = widget.pageScrollController;
+    if (sc != null && _scrollingNotifier == null && sc.hasClients) {
+      _bindScrollingNotifier(sc);
+    }
+    _checkViewportVisibility();
+  }
+
+  void _checkViewportVisibility() {
+    if (!mounted) return;
+    final ro = context.findRenderObject();
+    if (ro is! RenderBox || !ro.hasSize) return;
+    final viewportH = MediaQuery.maybeSizeOf(context)?.height ?? 900.0;
+    final topY = ro.localToGlobal(Offset.zero).dy;
+    final bottomY = topY + ro.size.height;
+    final visible = bottomY > -80.0 && topY < viewportH + 80.0;
+    if (visible != _inViewport) {
+      _inViewport = visible;
+      _syncTicker();
+    }
+  }
+
+  void _syncTicker() {
+    final shouldRun =
+        !_reducedMotion &&
+        _mode != 2 &&
+        _inViewport &&
+        (_dragging || !_pageActivelyScrolling);
+    if (shouldRun) {
+      if (!_ticker.isActive) _ticker.start();
+    } else {
+      if (_ticker.isActive) _ticker.stop();
+    }
   }
 
   @override
@@ -71,11 +163,9 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     if (disable != _reducedMotion) {
       _reducedMotion = disable;
     }
+    _syncTicker();
     if (_reducedMotion) {
-      if (_ticker.isActive) _ticker.stop();
       _repaint.ping();
-    } else if (!_ticker.isActive) {
-      _ticker.start();
     }
   }
 
@@ -126,6 +216,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
 
   @override
   void dispose() {
+    _detachScrollController(widget.pageScrollController);
     _ticker.dispose();
     _skeletonAnim.dispose();
     _repaint.dispose();
@@ -140,61 +231,70 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
     final compact = viewportW < 720;
     final is3D = _mode != 2;
 
-    final modeSwitcher = ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: compact
-                ? (c.isDark ? const Color(0xFF1D2433) : const Color(0xFFF0F4FA))
-                : const Color(0xA60F172A),
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(
-              color: compact
-                  ? c.separator
-                  : Colors.white.withValues(alpha: 0.22),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _GlassSegmentTab(
-                icon: CupertinoIcons.cube_fill,
-                label: compact ? 'Mesh' : '3D Mesh',
-                active: _mode == 0,
-                compact: compact,
-                lightSurface: compact && !c.isDark,
-                onTap: () {
-                  setState(() => _mode = 0);
-                  _repaint.ping();
-                },
-              ),
-              _GlassSegmentTab(
-                icon: CupertinoIcons.circle_grid_3x3_fill,
-                label: compact ? 'Dots' : '3D Dots',
-                active: _mode == 1,
-                compact: compact,
-                lightSurface: compact && !c.isDark,
-                onTap: () {
-                  setState(() => _mode = 1);
-                  _repaint.ping();
-                },
-              ),
-              _GlassSegmentTab(
-                icon: CupertinoIcons.slider_horizontal_3,
-                label: compact ? 'Split' : 'Photo Split',
-                active: _mode == 2,
-                compact: compact,
-                lightSurface: compact && !c.isDark,
-                onTap: () => setState(() => _mode = 2),
-              ),
-            ],
-          ),
+    final skipBlur = shouldSkipRealtimeBackdropBlur(context);
+    final modeSwitcherInner = Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: compact
+            ? (c.isDark ? const Color(0xFF1D2433) : const Color(0xFFF0F4FA))
+            : const Color(0xBF0F172A),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: compact
+              ? c.separator
+              : Colors.white.withValues(alpha: 0.22),
         ),
       ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _GlassSegmentTab(
+            icon: CupertinoIcons.cube_fill,
+            label: compact ? 'Mesh' : '3D Mesh',
+            active: _mode == 0,
+            compact: compact,
+            lightSurface: compact && !c.isDark,
+            onTap: () {
+              setState(() => _mode = 0);
+              _syncTicker();
+              _repaint.ping();
+            },
+          ),
+          _GlassSegmentTab(
+            icon: CupertinoIcons.circle_grid_3x3_fill,
+            label: compact ? 'Dots' : '3D Dots',
+            active: _mode == 1,
+            compact: compact,
+            lightSurface: compact && !c.isDark,
+            onTap: () {
+              setState(() => _mode = 1);
+              _syncTicker();
+              _repaint.ping();
+            },
+          ),
+          _GlassSegmentTab(
+            icon: CupertinoIcons.slider_horizontal_3,
+            label: compact ? 'Split' : 'Photo Split',
+            active: _mode == 2,
+            compact: compact,
+            lightSurface: compact && !c.isDark,
+            onTap: () {
+              setState(() => _mode = 2);
+              _syncTicker();
+            },
+          ),
+        ],
+      ),
     );
+    final modeSwitcher = skipBlur
+        ? modeSwitcherInner
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: modeSwitcherInner,
+            ),
+          );
 
     final layerToggles = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -401,6 +501,7 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
               _velYaw = 0;
               _velPitch = 0;
               _lastInteractionTime = _time;
+              _syncTicker();
             },
             onPanUpdate: (d) {
               _yaw += d.delta.dx * 0.0072;
@@ -419,10 +520,12 @@ class _Cattle3DHeroStageState extends State<Cattle3DHeroStage>
                 1.6,
               );
               _lastInteractionTime = _time;
+              _syncTicker();
             },
             onPanCancel: () {
               _dragging = false;
               _lastInteractionTime = _time;
+              _syncTicker();
             },
             child: RepaintBoundary(
               child: CustomPaint(
@@ -594,6 +697,12 @@ class _Bull3DMeshPainter extends CustomPainter {
   static final Int32List _vColor = Int32List(_vCount);
   static final Float64List _triDepth = Float64List(_tCount);
   static final Int32List _visTriIdx = Int32List(_tCount);
+  static final List<int> _sortBuf = List<int>.filled(_tCount, 0);
+  static final Float32List _posBuf = Float32List(_tCount * 6);
+  static final Int32List _colBuf = Int32List(_tCount * 3);
+  static final Float32List _wireBuf = Float32List(
+    (HeroBull3DData.wireframeEdges.length ~/ 2) * 4,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -822,37 +931,38 @@ class _Bull3DMeshPainter extends CustomPainter {
         _visTriIdx[visCount++] = ti;
       }
 
-      final sortedTris = List<int>.generate(visCount, (k) => _visTriIdx[k])
+      for (var k = 0; k < visCount; k++) {
+        _sortBuf[k] = _visTriIdx[k];
+      }
+      final activeSlice = _sortBuf.sublist(0, visCount)
         ..sort((a, b) => _triDepth[a].compareTo(_triDepth[b]));
 
-      final posCoords = Float32List(visCount * 6);
-      final vertCols = Int32List(visCount * 3);
       for (var k = 0; k < visCount; k++) {
-        final ti = sortedTris[k];
+        final ti = activeSlice[k];
         final tb = ti * 3;
         final i0 = tris[tb];
         final i1 = tris[tb + 1];
         final i2 = tris[tb + 2];
 
         final pBase = k * 6;
-        posCoords[pBase] = _sx[i0];
-        posCoords[pBase + 1] = _sy[i0];
-        posCoords[pBase + 2] = _sx[i1];
-        posCoords[pBase + 3] = _sy[i1];
-        posCoords[pBase + 4] = _sx[i2];
-        posCoords[pBase + 5] = _sy[i2];
+        _posBuf[pBase] = _sx[i0];
+        _posBuf[pBase + 1] = _sy[i0];
+        _posBuf[pBase + 2] = _sx[i1];
+        _posBuf[pBase + 3] = _sy[i1];
+        _posBuf[pBase + 4] = _sx[i2];
+        _posBuf[pBase + 5] = _sy[i2];
 
         final cBase = k * 3;
-        vertCols[cBase] = _vColor[i0];
-        vertCols[cBase + 1] = _vColor[i1];
-        vertCols[cBase + 2] = _vColor[i2];
+        _colBuf[cBase] = _vColor[i0];
+        _colBuf[cBase + 1] = _vColor[i1];
+        _colBuf[cBase + 2] = _vColor[i2];
       }
 
       if (visCount > 0) {
         final gpuVertices = ui.Vertices.raw(
           ui.VertexMode.triangles,
-          posCoords,
-          colors: vertCols,
+          Float32List.sublistView(_posBuf, 0, visCount * 6),
+          colors: Int32List.sublistView(_colBuf, 0, visCount * 3),
         );
         canvas.drawVertices(gpuVertices, BlendMode.dst, Paint());
       }
@@ -860,22 +970,21 @@ class _Bull3DMeshPainter extends CustomPainter {
       if (showWireframe) {
         const edges = HeroBull3DData.wireframeEdges;
         final edgeCount = edges.length ~/ 2;
-        final wireCoords = Float32List(edgeCount * 4);
         var wLen = 0;
         for (var ei = 0; ei < edgeCount; ei++) {
           final u = edges[ei * 2];
           final v = edges[ei * 2 + 1];
           if (_rnz[u] > 0.06 && _rnz[v] > 0.06) {
-            wireCoords[wLen++] = _sx[u];
-            wireCoords[wLen++] = _sy[u];
-            wireCoords[wLen++] = _sx[v];
-            wireCoords[wLen++] = _sy[v];
+            _wireBuf[wLen++] = _sx[u];
+            _wireBuf[wLen++] = _sy[u];
+            _wireBuf[wLen++] = _sx[v];
+            _wireBuf[wLen++] = _sy[v];
           }
         }
         if (wLen > 0) {
           canvas.drawRawPoints(
             ui.PointMode.lines,
-            Float32List.sublistView(wireCoords, 0, wLen),
+            Float32List.sublistView(_wireBuf, 0, wLen),
             Paint()
               ..color = const Color(0xFFBAE6FD).withValues(alpha: 0.14)
               ..strokeWidth = 0.65,
@@ -2358,25 +2467,33 @@ class _Vertical3DZigZagTrackPainter extends CustomPainter {
 }
 
 class _HorizontalZigZagTapePainter extends CustomPainter {
-  const _HorizontalZigZagTapePainter({
-    required this.progress,
+  _HorizontalZigZagTapePainter({
     required this.colors,
-  });
+    required this.scrollController,
+  }) : super(repaint: scrollController);
 
-  final double progress;
   final HigColors colors;
+  final ScrollController scrollController;
+
+  double _currentProgress() {
+    if (!scrollController.hasClients) return 0.0;
+    final pos = scrollController.position;
+    if (!pos.hasContentDimensions || pos.maxScrollExtent <= 1.0) return 0.0;
+    return (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
     if (w <= 4) return;
+    final curP = _currentProgress();
     const samples = 44;
     final pts = List<Offset>.generate(samples + 1, (i) {
       final u = i / samples;
       return Offset(u * w, h * 0.5 + math.sin(u * math.pi * 8) * (h * 0.30));
     });
-    final activeIdx = (progress.clamp(0.0, 1.0) * samples).round();
+    final activeIdx = (curP.clamp(0.0, 1.0) * samples).round();
 
     final trackPaint = Paint()
       ..color = colors.tertiaryLabel.withValues(alpha: 0.28)
@@ -2403,118 +2520,184 @@ class _HorizontalZigZagTapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HorizontalZigZagTapePainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.colors.isDark != colors.isDark ||
+      oldDelegate.scrollController != scrollController;
 }
 
-class CattleScrollProgressPill extends StatelessWidget {
+/// Zero-rebuild, RepaintBoundary-isolated mobile scroll progress bar.
+/// Drives its custom painters directly from `scrollController` (`super(repaint:)`)
+/// without rebuilding widgets or running `BackdropFilter` on every scroll pixel!
+class CattleScrollProgressPill extends StatefulWidget {
   const CattleScrollProgressPill({super.key, required this.scrollController});
 
   final ScrollController scrollController;
 
-  double _progress() {
-    if (!scrollController.hasClients) return 0.0;
-    final pos = scrollController.position;
-    if (!pos.hasContentDimensions || pos.maxScrollExtent <= 1.0) return 0.0;
-    return (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+  @override
+  State<CattleScrollProgressPill> createState() =>
+      _CattleScrollProgressPillState();
+}
+
+class _CattleScrollProgressPillState extends State<CattleScrollProgressPill> {
+  final ValueNotifier<int> _pctNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<bool> _visibleNotifier = ValueNotifier<bool>(false);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant CattleScrollProgressPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController.removeListener(_onScroll);
+      widget.scrollController.addListener(_onScroll);
+      _onScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_onScroll);
+    _pctNotifier.dispose();
+    _visibleNotifier.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final sc = widget.scrollController;
+    if (!sc.hasClients) return;
+    final pos = sc.position;
+    if (!pos.hasContentDimensions || pos.maxScrollExtent <= 1.0) return;
+    final p = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+    final vis = p > 0.015;
+    if (_visibleNotifier.value != vis) {
+      _visibleNotifier.value = vis;
+    }
+    final pct = (p * 100).round();
+    if (_pctNotifier.value != pct) {
+      _pctNotifier.value = pct;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: scrollController,
-        builder: (context, _) {
-          final p = _progress();
-          final visible = p > 0.015;
-          return AnimatedOpacity(
-            opacity: visible ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 180),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  decoration: BoxDecoration(
-                    color: c.isDark
-                        ? const Color(0xE0141923)
-                        : Colors.white.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: c.isDark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : c.separator,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        height: 19,
-                        child: CustomPaint(
-                          painter: _BullContourProgressPainter(
-                            progress: p,
-                            accent: c.accent,
-                            track: c.tertiaryLabel.withValues(alpha: 0.30),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: SizedBox(
-                          height: 14,
-                          child: CustomPaint(
-                            painter: _HorizontalZigZagTapePainter(
-                              progress: p,
-                              colors: c,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Text(
-                        '${(p * 100).round()}%',
-                        style: TextStyle(
-                          color: c.label,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: const [ui.FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
+    final skipBlur = shouldSkipRealtimeBackdropBlur(context);
+
+    final barInner = Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: c.isDark
+            ? const Color(0xEB141923)
+            : Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: c.isDark
+              ? Colors.white.withValues(alpha: 0.16)
+              : c.separator,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            height: 19,
+            child: CustomPaint(
+              painter: _BullContourProgressPainter(
+                accent: c.accent,
+                track: c.tertiaryLabel.withValues(alpha: 0.30),
+                scrollController: widget.scrollController,
+              ),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: SizedBox(
+              height: 14,
+              child: CustomPaint(
+                painter: _HorizontalZigZagTapePainter(
+                  colors: c,
+                  scrollController: widget.scrollController,
                 ),
               ),
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 9),
+          ValueListenableBuilder<int>(
+            valueListenable: _pctNotifier,
+            builder: (context, pct, _) => Text(
+              '$pct%',
+              style: TextStyle(
+                color: c.label,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _visibleNotifier,
+          child: skipBlur
+              ? barInner
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: barInner,
+                  ),
+                ),
+          builder: (context, visible, child) => AnimatedOpacity(
+            opacity: visible ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 180),
+            child: child,
+          ),
+        ),
       ),
     );
   }
 }
 
 class _BullContourProgressPainter extends CustomPainter {
-  const _BullContourProgressPainter({
-    required this.progress,
+  _BullContourProgressPainter({
+    this.progress = 0.0,
     required this.accent,
     required this.track,
-  });
+    this.scrollController,
+  }) : super(repaint: scrollController);
 
   final double progress;
   final Color accent;
   final Color track;
+  final ScrollController? scrollController;
+
+  double _currentProgress() {
+    final sc = scrollController;
+    if (sc == null) return progress;
+    if (!sc.hasClients) return 0.0;
+    final pos = sc.position;
+    if (!pos.hasContentDimensions || pos.maxScrollExtent <= 1.0) return 0.0;
+    return (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    final curP = _currentProgress();
     final bullPath = CattleOutline.pathIn(Offset.zero & size);
 
     // Base real-photo cow silhouette (soft tonal fill + crisp hairline)
@@ -2528,7 +2711,7 @@ class _BullContourProgressPainter extends CustomPainter {
     // Left-to-right progress fill inside the real cow silhouette
     canvas.save();
     canvas.clipRect(
-      Rect.fromLTWH(0, 0, size.width * progress.clamp(0.08, 1.0), size.height),
+      Rect.fromLTWH(0, 0, size.width * curP.clamp(0.08, 1.0), size.height),
     );
     canvas.drawPath(
       bullPath,
@@ -2550,5 +2733,7 @@ class _BullContourProgressPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BullContourProgressPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.accent != accent;
+      oldDelegate.progress != progress ||
+      oldDelegate.accent != accent ||
+      oldDelegate.scrollController != scrollController;
 }

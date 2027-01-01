@@ -2,11 +2,21 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/apple_hig.dart';
+
+/// Mobile browsers (especially Chrome Mobile over high-DPR WebGL CanvasKit)
+/// pay a steep per-frame framebuffer readback + multi-pass blur penalty whenever
+/// `BackdropFilter` sits above scrolling content. Using high-opacity translucent
+/// frosted surfaces on mobile Web (< 820 px) preserves the crisp look while
+/// eliminating WebGL FBO stalls during touch scrolling.
+bool shouldSkipRealtimeBackdropBlur(BuildContext context) {
+  return kIsWeb && MediaQuery.sizeOf(context).width < 820;
+}
 
 class _RepaintSignal extends ChangeNotifier {
   void ping() => notifyListeners();
@@ -43,6 +53,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   double _time = 0.0;
   Size _lastSize = Size.zero;
   bool _reducedMotion = false;
+  bool _staticBackdrop = false;
 
   @override
   void initState() {
@@ -51,18 +62,41 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     _ticker = createTicker(_onTick);
   }
 
+  void _syncTickerState() {
+    if (_staticBackdrop) {
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final disable = MediaQuery.of(context).disableAnimations;
-    if (disable != _reducedMotion) {
+    final mq = MediaQuery.of(context);
+    final disable = mq.disableAnimations;
+    // On mobile screens (< 760 px) or calm dashboard mode, cache the atmospheric
+    // cloud hue once inside its RepaintBoundary instead of running a 60-120Hz
+    // full-screen WebGL fragment-shader loop during touch scrolling.
+    final nextStatic = disable || widget.calmMode || mq.size.width < 760;
+    if (disable != _reducedMotion || nextStatic != _staticBackdrop) {
       _reducedMotion = disable;
-    }
-    if (_reducedMotion) {
-      if (_ticker.isActive) _ticker.stop();
+      _staticBackdrop = nextStatic;
+      _syncTickerState();
       _repaint.ping();
-    } else if (!_ticker.isActive) {
-      _ticker.start();
+    } else {
+      _syncTickerState();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AuroraBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.calmMode != widget.calmMode) {
+      final width = MediaQuery.sizeOf(context).width;
+      _staticBackdrop = _reducedMotion || widget.calmMode || width < 760;
+      _syncTickerState();
+      _repaint.ping();
     }
   }
 
@@ -71,6 +105,13 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     final dt = (nextTime - _time).clamp(0.0, 0.05);
     _time = nextTime;
     if (_lastSize == Size.zero) return;
+
+    // Pause idle ambient cloud repaints while actively scrolling so 100% of GPU
+    // frame budget goes to smooth 60/120Hz scroll compositing.
+    final sc = widget.scrollController;
+    if (sc != null && sc.hasClients && sc.position.isScrollingNotifier.value) {
+      return;
+    }
 
     final target = _pointer;
     if (target != null) {
@@ -105,9 +146,35 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   @override
   Widget build(BuildContext context) {
     final c = HigColors.of(context);
-    final mergedRepaint = widget.scrollController != null
+    final isMobileViewport = MediaQuery.sizeOf(context).width < 760;
+    // Never merge scrollController into full-screen cloud repaints on mobile —
+    // keeping `repaint` quiet lets the phone GPU reuse the cached RepaintBoundary texture!
+    final mergedRepaint =
+        (!isMobileViewport && !widget.calmMode && widget.scrollController != null)
         ? Listenable.merge([_repaint, widget.scrollController!])
         : _repaint;
+
+    if (isMobileViewport) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: c.canvas),
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _AtmosphericCloudHuePainter(
+                timeProvider: () => 0.0,
+                scrollProvider: () => 0.0,
+                pointerProvider: () => null,
+                colors: c,
+                calmMode: widget.calmMode,
+                repaint: _repaint,
+              ),
+            ),
+          ),
+          widget.child,
+        ],
+      );
+    }
 
     return Listener(
       behavior: HitTestBehavior.translucent,
@@ -178,8 +245,28 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     required Color tint,
     required double alpha,
     required double phase,
+    bool singlePass = false,
   }) {
     if (alpha <= 0.002) return;
+    if (singlePass) {
+      final a = (alpha * 0.96).clamp(0.0, 1.0);
+      final rect = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              tint.withValues(alpha: a),
+              tint.withValues(alpha: a * 0.56),
+              tint.withValues(alpha: a * 0.18),
+              tint.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.34, 0.68, 1.0],
+          ).createShader(rect),
+      );
+      return;
+    }
     // Multi-lobed soft cloud cluster (3 overlapping airy circular puffs — zero linear banding!)
     final offsets = <Offset>[
       Offset.zero,
@@ -218,7 +305,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     final h = size.height;
     final t = timeProvider();
     final scroll = scrollProvider();
-    final isMobile = w < 600;
+    final isMobile = w < 760;
     final ptr = isMobile ? null : pointerProvider();
     final intensity = calmMode ? 0.45 : 1.0;
 
@@ -227,6 +314,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
     final pyShift = ptr != null ? (ptr.dy - h * 0.5) : 0.0;
 
     double wrapParallaxY(double baseFrac, double speed) {
+      if (isMobile) return h * baseFrac;
       final span = h * 1.5;
       final raw = h * baseFrac - (scroll * speed);
       return ((raw % span) + span) % span - h * 0.25;
@@ -245,6 +333,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
       tint: colors.isDark ? const Color(0xFF2563EB) : const Color(0xFF2B9FF8),
       alpha: (colors.isDark ? 0.28 : 0.29) * intensity,
       phase: t * 0.16,
+      singlePass: isMobile,
     );
 
     // Cloud 2 — Clean Cobalt-Sapphire (Upper-Right)
@@ -258,6 +347,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
       tint: colors.isDark ? const Color(0xFF0EA5E9) : const Color(0xFF3B82F6),
       alpha: (colors.isDark ? 0.24 : 0.27) * intensity,
       phase: t * 0.14 + 1.5,
+      singlePass: isMobile,
     );
 
     // Cloud 3 — Soft Lavender-Periwinkle Mist (Lower-Left Horizon)
@@ -271,6 +361,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
       tint: colors.isDark ? const Color(0xFF6366F1) : const Color(0xFF818CF8),
       alpha: (colors.isDark ? 0.21 : 0.24) * intensity,
       phase: t * 0.13 + 2.8,
+      singlePass: isMobile,
     );
 
     // Cloud 4 — Warm Airy Rose-Pearl Accent (Lower-Right Drift)
@@ -285,6 +376,7 @@ class _AtmosphericCloudHuePainter extends CustomPainter {
       tint: colors.isDark ? const Color(0xFF4F46E5) : const Color(0xFFD8B4FE),
       alpha: (colors.isDark ? 0.14 : 0.16) * intensity,
       phase: t * 0.12 + 4.1,
+      singlePass: isMobile,
     );
 
     // Center Luminance Veil (Light Mode): keeps text crisp while letting deepened blue clouds breathe
@@ -378,72 +470,75 @@ class _AppleGlassCapsuleState extends State<AppleGlassCapsule> {
       iconCol = widget.active ? c.accent : c.secondaryLabel;
     }
 
-    final pill = ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          curve: HigMotion.easeOut,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.compact ? 8.8 : 13.0,
-            vertical: widget.compact ? 5.5 : 7.5,
-          ),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: borderCol, width: 1.0),
-            boxShadow: widget.active && !isDarkGlass
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.showStatusDot) ...[
-                Container(
-                  width: 6.0,
-                  height: 6.0,
-                  decoration: BoxDecoration(
-                    color: widget.active
-                        ? (isDarkGlass
-                              ? const Color(0xFF93C5FD)
-                              : c.accent)
-                        : (isDarkGlass
-                              ? Colors.white.withValues(alpha: 0.36)
-                              : c.tertiaryLabel.withValues(alpha: 0.5)),
-                    shape: BoxShape.circle,
-                  ),
+    final skipBlur = shouldSkipRealtimeBackdropBlur(context);
+    final pillBody = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: HigMotion.easeOut,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.compact ? 8.8 : 13.0,
+        vertical: widget.compact ? 5.5 : 7.5,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: borderCol, width: 1.0),
+        boxShadow: widget.active && !isDarkGlass
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.07),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-                const SizedBox(width: 6.5),
-              ] else if (widget.icon != null) ...[
-                Icon(
-                  widget.icon,
-                  size: widget.compact ? 13.0 : 14.0,
-                  color: iconCol,
-                ),
-                const SizedBox(width: 6.0),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: widget.compact ? 12.0 : 12.8,
-                  fontWeight: widget.active ? FontWeight.w700 : FontWeight.w600,
-                  letterSpacing: -0.12,
-                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.showStatusDot) ...[
+            Container(
+              width: 6.0,
+              height: 6.0,
+              decoration: BoxDecoration(
+                color: widget.active
+                    ? (isDarkGlass ? const Color(0xFF93C5FD) : c.accent)
+                    : (isDarkGlass
+                          ? Colors.white.withValues(alpha: 0.36)
+                          : c.tertiaryLabel.withValues(alpha: 0.5)),
+                shape: BoxShape.circle,
               ),
-            ],
+            ),
+            const SizedBox(width: 6.5),
+          ] else if (widget.icon != null) ...[
+            Icon(
+              widget.icon,
+              size: widget.compact ? 13.0 : 14.0,
+              color: iconCol,
+            ),
+            const SizedBox(width: 6.0),
+          ],
+          Text(
+            widget.label,
+            style: TextStyle(
+              color: fg,
+              fontSize: widget.compact ? 12.0 : 12.8,
+              fontWeight: widget.active ? FontWeight.w700 : FontWeight.w600,
+              letterSpacing: -0.12,
+            ),
           ),
-        ),
+        ],
       ),
     );
+
+    final pill = skipBlur
+        ? pillBody
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: pillBody,
+            ),
+          );
 
     if (!interactive) return pill;
 
@@ -526,63 +621,117 @@ class _FloatingBackToDashboardPillState
               scale: _pressed ? 0.96 : (_hovered ? 1.02 : 1.0),
               duration: const Duration(milliseconds: 120),
               curve: HigMotion.easeOut,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    curve: HigMotion.easeOut,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 15 : 18,
-                      vertical: compact ? 11 : 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _hovered
-                          ? c.accent
-                          : const Color(0xEB0F172A),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.24),
-                        width: 1.0,
+              child: shouldSkipRealtimeBackdropBlur(context)
+                  ? AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      curve: HigMotion.easeOut,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 15 : 18,
+                        vertical: compact ? 11 : 12,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0F172A).withValues(alpha: 0.28),
-                          blurRadius: 22,
-                          offset: const Offset(0, 8),
+                      decoration: BoxDecoration(
+                        color: _hovered ? c.accent : const Color(0xF00F172A),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.24),
+                          width: 1.0,
                         ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.square_grid_2x2_fill,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Back to Dashboard',
-                          style: TextStyle(
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF0F172A,
+                            ).withValues(alpha: 0.28),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.square_grid_2x2_fill,
+                            size: 15,
                             color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.15,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Back to Dashboard',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.15,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            CupertinoIcons.arrow_right,
+                            size: 13.5,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          curve: HigMotion.easeOut,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 15 : 18,
+                            vertical: compact ? 11 : 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _hovered
+                                ? c.accent
+                                : const Color(0xEB0F172A),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.24),
+                              width: 1.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(
+                                  0xFF0F172A,
+                                ).withValues(alpha: 0.28),
+                                blurRadius: 22,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                CupertinoIcons.square_grid_2x2_fill,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Back to Dashboard',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.15,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                CupertinoIcons.arrow_right,
+                                size: 13.5,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          CupertinoIcons.arrow_right,
-                          size: 13.5,
-                          color: Colors.white.withValues(alpha: 0.85),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         ),

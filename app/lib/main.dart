@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,8 +33,53 @@ Future<void> preloadDeferredRoutesForTest() => Future.wait([
   research_lib.loadLibrary(),
 ]);
 
-class CattleWeightApp extends StatelessWidget {
+class CattleWeightApp extends StatefulWidget {
   const CattleWeightApp({super.key});
+
+  @override
+  State<CattleWeightApp> createState() => _CattleWeightAppState();
+}
+
+class _CattleWeightAppState extends State<CattleWeightApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (!mounted) return;
+    final appState = context.read<AppState>();
+    if (lifecycleState == AppLifecycleState.resumed) {
+      unawaited(appState.checkSessionIdleTimeout());
+    } else if (lifecycleState == AppLifecycleState.paused ||
+        lifecycleState == AppLifecycleState.inactive) {
+      unawaited(appState.flushLastActivity());
+    }
+  }
+
+  ScrollPhysics _platformScrollPhysics() {
+    // Use native ClampingScrollPhysics on Android & Chrome Mobile so touch
+    // scrolling matches Chrome's native fling deceleration without rubber-band drag;
+    // keep BouncingScrollPhysics strictly for iOS / macOS.
+    final isApple =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+    if (isApple) {
+      return const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      );
+    }
+    return const ClampingScrollPhysics();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +93,15 @@ class CattleWeightApp extends StatelessWidget {
       themeAnimationDuration: HigMotion.panel,
       themeAnimationCurve: HigMotion.easeOut,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
+        physics: _platformScrollPhysics(),
       ),
+      builder: (context, child) {
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => context.read<AppState>().recordUserActivity(),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: !state.initialized
           ? const _SplashScreen()
           : AnimatedSwitcher(

@@ -836,6 +836,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 HigSection(
                   header: 'Credits & Session',
+                  footer:
+                      'For fast startup when cloud databases sleep, sessions sign out automatically after 30 minutes of inactivity.',
                   children: [
                     if (isApkDownloadAvailable)
                       HigRow(
