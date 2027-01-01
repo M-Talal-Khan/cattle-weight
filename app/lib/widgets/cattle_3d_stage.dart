@@ -1690,23 +1690,34 @@ class _PlateMiniDiagramPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       );
     } else if (stageIndex == 2) {
+      // Exact 9 canonical YOLOv8s-pose landmarks + 5 predict.py measurement vectors
+      final withers = Offset(11, cy - 8);
+      final shoulder = Offset(8, cy - 1);
+      final fgTop = Offset(17, cy - 8);
+      final fgBot = Offset(17, cy + 4);
+      final rgTop = Offset(29, cy - 8.5);
+      final rgBot = Offset(29, cy + 3);
+      final htTop = Offset(33, cy - 8.5);
+      final htBot = Offset(33, cy + 10.5);
+      final pinBone = Offset(38, cy - 4.5);
       final pts = [
-        Offset(8, cy - 5),
-        Offset(18, cy - 7),
-        Offset(28, cy - 7),
-        Offset(38, cy - 5),
-        Offset(10, cy + 4),
-        Offset(18, cy + 6),
-        Offset(28, cy + 5),
+        withers,
+        pinBone,
+        shoulder,
+        fgTop,
+        fgBot,
+        rgTop,
+        rgBot,
+        htTop,
+        htBot,
       ];
-      canvas.drawLine(pts[0], pts[1], stroke);
-      canvas.drawLine(pts[1], pts[2], stroke);
-      canvas.drawLine(pts[2], pts[3], stroke);
-      canvas.drawLine(pts[4], pts[3], stroke);
-      canvas.drawLine(pts[1], pts[5], stroke);
-      canvas.drawLine(pts[2], pts[6], stroke);
+      canvas.drawLine(withers, pinBone, stroke);
+      canvas.drawLine(shoulder, pinBone, stroke);
+      canvas.drawLine(fgTop, fgBot, stroke);
+      canvas.drawLine(rgTop, rgBot, stroke);
+      canvas.drawLine(htTop, htBot, stroke);
       for (final p in pts) {
-        canvas.drawCircle(p, 1.9, Paint()..color = col);
+        canvas.drawCircle(p, 1.65, Paint()..color = col);
       }
     } else {
       for (var k = -1; k <= 1; k++) {

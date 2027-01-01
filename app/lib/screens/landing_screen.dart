@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
+import '../utils/apk_downloader.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/cattle_3d_stage.dart' deferred as stage3d;
 import '../widgets/cow_scan_slider.dart';
@@ -1742,14 +1743,30 @@ class _LandingScreenState extends State<LandingScreen> {
                 ],
               ),
             ),
-            HigButton(
-              label: 'Start Weighing Now',
-              trailingIcon: CupertinoIcons.arrow_right,
-              expand: false,
-              height: 46,
-              onPressed: authed
-                  ? state.openDashboard
-                  : () => state.openAuth(register: false),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                HigButton(
+                  label: 'Start Weighing Now',
+                  trailingIcon: CupertinoIcons.arrow_right,
+                  expand: false,
+                  height: 46,
+                  onPressed: authed
+                      ? state.openDashboard
+                      : () => state.openAuth(register: false),
+                ),
+                if (isApkDownloadAvailable)
+                  HigButton(
+                    label: 'Download Android APK',
+                    icon: CupertinoIcons.arrow_down_circle,
+                    secondary: true,
+                    expand: false,
+                    height: 46,
+                    onPressed: () => downloadAndroidApk(context),
+                  ),
+              ],
             ),
           ],
         ),
@@ -1870,6 +1887,19 @@ class _LandingScreenState extends State<LandingScreen> {
             spacing: 14,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (isApkDownloadAvailable)
+                TextButton.icon(
+                  onPressed: () => downloadAndroidApk(context),
+                  icon: Icon(
+                    CupertinoIcons.arrow_down_to_line,
+                    size: 14,
+                    color: c.secondaryLabel,
+                  ),
+                  label: Text(
+                    'Download Android APK',
+                    style: TextStyle(color: c.secondaryLabel, fontSize: 13.8),
+                  ),
+                ),
               TextButton(
                 onPressed: state.openResearchMonograph,
                 child: Text(

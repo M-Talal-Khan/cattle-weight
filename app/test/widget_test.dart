@@ -11,8 +11,10 @@ import 'package:cattleweight/main.dart';
 import 'package:cattleweight/models/prediction.dart';
 import 'package:cattleweight/state/app_state.dart';
 import 'package:cattleweight/theme/apple_hig.dart';
+import 'package:cattleweight/utils/apk_downloader.dart';
 import 'package:cattleweight/widgets/cattle_3d_stage.dart';
 import 'package:cattleweight/widgets/cow_scan_slider.dart';
+import 'package:cattleweight/widgets/hero_bull_3d_data.dart';
 import 'package:cattleweight/widgets/manual_sticker_editor.dart';
 import 'package:cattleweight/widgets/weight_dialogs.dart';
 
@@ -484,6 +486,101 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       });
       expect(applied, isNotNull);
+    },
+  );
+
+  testWidgets(
+    '3D bull 9-keypoint anatomical alignment & Web-only Android APK download button',
+    (tester) async {
+      // 1. Verify all 9 canonical YOLOv8s-pose keypoints & 5 biometric vectors on 3D bull
+      const kps = HeroBull3DData.keypoints;
+      expect(
+        kps.keys.toSet(),
+        equals({
+          'withers',
+          'pin_bone',
+          'shoulder_bone',
+          'front_girth_top',
+          'front_girth_bottom',
+          'rear_girth_top',
+          'rear_girth_bottom',
+          'height_top',
+          'height_bottom',
+        }),
+      );
+      // pin_bone sits on lateral upper pelvic haunch (never on midline hanging tail!)
+      final pin = kps['pin_bone']!;
+      expect(pin[0], lessThanOrEqualTo(0.96));
+      expect(pin[1], lessThanOrEqualTo(-0.25));
+      expect(pin[2], greaterThanOrEqualTo(0.13));
+
+      // Girth & sacral-height chords are strictly vertical (dx == 0)
+      expect(
+        (kps['front_girth_top']![0] - kps['front_girth_bottom']![0]).abs(),
+        lessThan(1e-4),
+      );
+      expect(
+        (kps['rear_girth_top']![0] - kps['rear_girth_bottom']![0]).abs(),
+        lessThan(1e-4),
+      );
+      expect(
+        (kps['height_top']![0] - kps['height_bottom']![0]).abs(),
+        lessThan(1e-4),
+      );
+      expect(HeroBull3DData.landmarkEdges.length, 5);
+
+      // 2. Native Android default (kIsWeb == false): APK download button is hidden
+      tester.view.physicalSize = const Size(1400, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(() {
+        debugForceShowApkDownload = false;
+        debugOnApkDownloadTriggered = null;
+      });
+
+      debugForceShowApkDownload = false;
+      final nativeState = AppState();
+      await nativeState.loadSettings(fetchRemote: false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: nativeState,
+          child: const CattleWeightApp(),
+        ),
+      );
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Download Android APK'), findsNothing);
+
+      // 3. Web mode: APK download button renders in bottom CTA & footer and triggers download
+      String? downloadedUrl;
+      debugForceShowApkDownload = true;
+      debugOnApkDownloadTriggered = (url) => downloadedUrl = url;
+
+      final webState = AppState();
+      await webState.loadSettings(fetchRemote: false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: webState,
+          child: const CattleWeightApp(),
+        ),
+      );
+      await _pumpDeferred(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final apkButtons = find.text('Download Android APK');
+      expect(apkButtons, findsNWidgets(2));
+
+      await tester.ensureVisible(apkButtons.first);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(apkButtons.first);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(downloadedUrl, '/downloads/KiloMoo.apk');
+      expect(
+        find.textContaining('Downloading KiloMoo.apk'),
+        findsOneWidget,
+      );
     },
   );
 }

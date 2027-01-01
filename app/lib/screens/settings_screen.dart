@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/prediction.dart';
 import '../state/app_state.dart';
 import '../theme/apple_hig.dart';
+import '../utils/apk_downloader.dart';
 import '../widgets/hig_widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -836,6 +837,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HigSection(
                   header: 'Credits & Session',
                   children: [
+                    if (isApkDownloadAvailable)
+                      HigRow(
+                        icon: CupertinoIcons.arrow_down_circle_fill,
+                        iconTint: c.accent,
+                        title: 'Download Android App (.apk)',
+                        subtitle:
+                            'Install KiloMoo natively on your Android phone for field weighing.',
+                        onTap: () => downloadAndroidApk(context),
+                      ),
                     HigRow(
                       icon: CupertinoIcons.doc_text,
                       iconTint: c.accent,

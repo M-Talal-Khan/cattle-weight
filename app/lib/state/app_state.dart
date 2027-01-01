@@ -285,6 +285,15 @@ class AppState extends ChangeNotifier {
 
   static const String hostedResearchUrl = 'https://kilomoo.vercel.app/research';
   static const String hostedWebAppUrl = 'https://kilomoo.vercel.app';
+  static const String _defaultApkPath = '/downloads/KiloMoo.apk';
+
+  /// Direct URL for the standalone Android Release APK (`--dart-define=APK_DOWNLOAD_URL=...`
+  /// allows switching to a GitHub Releases CDN link anytime without UI changes).
+  static String get apkDownloadUrl {
+    const defined = String.fromEnvironment('APK_DOWNLOAD_URL');
+    final trimmed = defined.trim();
+    return trimmed.isNotEmpty ? trimmed : _defaultApkPath;
+  }
 
   String get webPairingUrl =>
       '$hostedWebAppUrl/?server=${Uri.encodeComponent(_serverUrl)}';

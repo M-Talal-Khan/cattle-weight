@@ -40,6 +40,8 @@ sample_images/*.png
 !docs/**/*.csv
 
 # Flutter / Dart / Mobile
+*.apk
+app/web/downloads/
 app/.dart_tool/
 app/.flutter-plugins
 app/.flutter-plugins-dependencies
